@@ -1,5 +1,5 @@
 diff --git a/couchsubs-android/app/build.gradle b/couchsubs-android/app/build.gradle
-index 013add4..0e3c51a 100644
+index 013add4..3215245 100644
 --- a/couchsubs-android/app/build.gradle
 +++ b/couchsubs-android/app/build.gradle
 @@ -53,6 +53,8 @@ android {
@@ -11,6 +11,15 @@ index 013add4..0e3c51a 100644
          minSdk 26
          targetSdk 36
          // Masaüstü sürüm çizgisiyle aynı ad; kod beta numarasıdır ve her yayında artar. CI etiketten verebilir:
+@@ -161,7 +163,7 @@ tasks.register('copyCouchSubsAssets', Copy) {
+     from("$repoRoot/core/Sources/CouchSubsCore/Resources") { include 'ai-models.json', 'glossary-en-tr.json', 'obs-overlay.html', 'second-screen.html' }
+     // Açılır reklam promo.json indirilemezse uygulamayla gelen reklam (Mac, Windows ve iPhone ile aynı dosya ve görsel).
+     // Alt reklam şeridinin simgeleri de (Cebbin, Gramla, Bakkal; iPhone ile aynı dosyalar).
+-    from("$repoRoot/design/yeni-arayuz") { include 'reklamlar.json', 'reklam/popup-*.jpg', 'reklam/*.png' }
++    from("$repoRoot/design/yeni-arayuz") { include 'reklam-yok' }
+ }
+ 
+ // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 index d6c81f6..a79d3f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
@@ -273,20 +282,43 @@ index cc3cee1..984588b 100644
                          }
                      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72..6822411 100644
+index 575ce72..41d561b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-@@ -494,7 +494,7 @@ private fun AccountAvatar(badge: String, icon: ImageVector, on: Boolean) {
-     Box(Modifier.size(44.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-         if (on) {
-             Box(Modifier.size(44.dp).border(1.5.dp, Tokens.Color.accent, CircleShape))
--            Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Color(0xFFFFCB63), Tokens.Color.peach)), CircleShape),
-+            Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Color(0xFF1ED760), Color(0xFF1DB954))), CircleShape),
-                 contentAlignment = Alignment.Center) {
-                 Text(badge, style = Tokens.Type.label.copy(fontWeight = FontWeight.ExtraBold), color = Tokens.Color.onAccent)
-             }
+@@ -390,30 +390,7 @@ object AdCatalog {
+  */
+ @Composable
+ fun AdBand() {
+-    val context = LocalContext.current
+-    val items = remember { AdCatalog.band(context) }
+-    if (items.isEmpty()) return
+-    val gate = motionGate()
+-    var index by remember { mutableIntStateOf(0) }
+-    if (items.size > 1 && Tokens.foreground) LaunchedEffect(items.size) {
+-        while (true) {
+-            delay(DesignTokens.Motion.adRotate.toLong())
+-            index = (index + 1) % items.size
+-        }
+-    }
+-    val shape = RoundedCornerShape(Tokens.Radius.tileSmall + 2.dp)
+-    val adLabel = stringResource(R.string.ad_label)
+-    Box(Modifier.fillMaxWidth().heightIn(min = Tokens.Control.adBand).perdeCard(shape).clip(shape)
+-        .semantics(mergeDescendants = false) { contentDescription = adLabel }) {
+-        AnimatedContent(items[index.coerceIn(0, items.lastIndex)], transitionSpec = {
+-            if (gate.reduced) fadeIn(tween(Tokens.Motion.reduced)) togetherWith fadeOut(tween(Tokens.Motion.reduced))
+-            else (fadeIn(tween(Tokens.Motion.page)) + slideInVertically(tween(Tokens.Motion.page, easing = PerdeEasing.enter)) { it / 6 }) togetherWith
+-                (fadeOut(tween(Tokens.Motion.page / 2)) + slideOutVertically(tween(Tokens.Motion.page / 2)) { -it / 6 })
+-        }, label = "ad") { ad -> AdRow(ad) }
+-        Text(adLabel.uppercase(java.util.Locale.forLanguageTag("tr")), style = Tokens.Type.mono.copy(fontSize = 9.sp, letterSpacing = 0.9.sp,
+-            fontWeight = FontWeight.SemiBold), color = Tokens.Color.tertiary,
+-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 12.dp).clearAndSetSemantics { })
+-    }
++    // ST STUDIO: reklam yok.
+ }
+ 
+ @Composable
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..7258acd 100644
+index 2f822ad..33c6120 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -396,7 +396,7 @@ private fun LookTiles() {
@@ -313,44 +345,15 @@ index 2f822ad..7258acd 100644
          }
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
-@@ -484,11 +492,36 @@ private fun PlacementTile() {
+@@ -484,6 +492,7 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
-+/** Ayarlar › Okuma: "Altyazı" ve "Altyazı okuma" kartları. */
-+@Composable
-+private fun SubtitleReadingTiles() {
-+    val settings = Services.settings
-+    var stackPrevious by remember { mutableStateOf(settings.stackPrevious) }
-+    var fastReading by remember { mutableStateOf(settings.fastSubtitleDetection) }
-+    var misreadWait by remember { mutableStateOf(settings.misreadWaitMs) }
-+    var partialWait by remember { mutableStateOf(settings.partialWaitMs) }
-+    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+        SectionTitle(stringResource(R.string.ss_subtitles))
-+        SwitchRow(stringResource(R.string.settings_stack_previous), stringResource(R.string.settings_stack_previous_note), stackPrevious) {
-+            stackPrevious = it; settings.stackPrevious = it
-+        }
-+    }
-+    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+        SectionTitle("Altyazı okuma")
-+        WaitSlider(stringResource(R.string.set_misread), stringResource(R.string.set_misread_note), misreadWait) { misreadWait = it; settings.misreadWaitMs = it }
-+        WaitSlider(stringResource(R.string.set_partial), stringResource(R.string.set_partial_note), partialWait) { partialWait = it; settings.partialWaitMs = it }
-+        SwitchRow(stringResource(R.string.set_fast_check), stringResource(R.string.settings_fast_reading_short), fastReading) {
-+            fastReading = it; settings.fastSubtitleDetection = it
-+        }
-+    }
-+}
 +
  @Composable
  private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      val settings = Services.settings
-     var resets by remember { mutableStateOf(0) }
-     androidx.compose.runtime.key(resets) { AreaTile() }
-+    SubtitleReadingTiles()
-     // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
-     SecondaryButton(stringResource(R.string.set_reset_areas)) {
-         settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
-@@ -633,7 +666,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -633,7 +642,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -359,44 +362,6 @@ index 2f822ad..7258acd 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -1170,19 +1203,8 @@ private fun AdvancedPage() {
-     // Varsayılana dönünce sayfa kayıttan yeniden okunur.
-     var resets by remember { mutableStateOf(0) }
-     androidx.compose.runtime.key(resets) {
--        var fastReading by remember { mutableStateOf(settings.fastSubtitleDetection) }
--        var misreadWait by remember { mutableStateOf(settings.misreadWaitMs) }
--        var partialWait by remember { mutableStateOf(settings.partialWaitMs) }
-         var beside by remember { mutableStateOf(settings.screenTextBeside) }
-         var setTextApart by remember { mutableStateOf(settings.setTextApart) }
--        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
--            SectionTitle(stringResource(R.string.set_reading))
--            WaitSlider(stringResource(R.string.set_misread), stringResource(R.string.set_misread_note), misreadWait) { misreadWait = it; settings.misreadWaitMs = it }
--            WaitSlider(stringResource(R.string.set_partial), stringResource(R.string.set_partial_note), partialWait) { partialWait = it; settings.partialWaitMs = it }
--            SwitchRow(stringResource(R.string.set_fast_check), stringResource(R.string.settings_fast_reading_short), fastReading) {
--                fastReading = it; settings.fastSubtitleDetection = it
--            }
--        }
-         Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-             SectionTitle(stringResource(R.string.ss_screen_text))
-             SwitchRow(stringResource(R.string.settings_screen_text_beside), stringResource(R.string.ss_beside_note), beside) {
-@@ -1207,7 +1229,6 @@ private fun AdvancedPage() {
-         }
-     }
-     var shape by remember { mutableStateOf(settings.tvBackgroundShape) }
--    var stackPrevious by remember { mutableStateOf(settings.stackPrevious) }
-     var displayMode by remember { mutableStateOf(settings.tvDisplayMode) }
-     var overlayZoom by remember { mutableStateOf(settings.tvOverlayZoom) }
-     val context = LocalContext.current
-@@ -1220,9 +1241,6 @@ private fun AdvancedPage() {
-                 settings.tvBackgroundShape = shape
-             }
-         }
--        SwitchRow(stringResource(R.string.settings_stack_previous), stringResource(R.string.settings_stack_previous_note), stackPrevious) {
--            stackPrevious = it; settings.stackPrevious = it
--        }
-         // Yalnız Android TV uygulaması kullanır: bazı TV'lerde (ör. TCL) uygulama içindeki PS5 görüntüsü siyah kalıyor. Seçim
-         // yalnız eşli TV Android TV iken görünür (öteki markalarda etkisi yok; iPhone ile aynı).
-         if (settings.installedTv?.brand == TvBrand.ANDROID_TV) SettingUnit(stringResource(R.string.settings_display_mode),
 diff --git a/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png b/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png
 index 8c933bc7a4fc3f18c563ab9266623e0da31e3846..b807caaf096e669ae9e5505f8c5b07c2d7ce5e68 100644
 GIT binary patch
@@ -1676,10 +1641,10 @@ index 4946f64..fb4e8c3 100644
          assertEquals(1000L, ReadPace.intervalMs(3))
          assertEquals(1000L, ReadPace.intervalMs(6))
 diff --git a/design/yeni-arayuz/tasarim.json b/design/yeni-arayuz/tasarim.json
-index 43db598..c03d680 100644
+index 43db598..9ec0f86 100644
 --- a/design/yeni-arayuz/tasarim.json
 +++ b/design/yeni-arayuz/tasarim.json
-@@ -17,24 +17,24 @@
+@@ -17,12 +17,12 @@
      "onCharcoal": { "light": "#F3EEE4", "dark": "#1D1E22" },
      "logoBack": { "light": "#5A5D66", "dark": "#5A5D66" },
      "logoSeat": { "light": "#2B2D33", "dark": "#8A8D96" },
@@ -1695,16 +1660,9 @@ index 43db598..c03d680 100644
 +    "amberText": { "light": "#1F6F68", "dark": "#74CEC4" },
 +    "amberSoft": { "light": "#74CEC42E", "dark": "#74CEC424" },
      "switchOff": { "light": "#D6D0C4", "dark": "#4A4D55" },
--    "success": { "light": "#1F9D55", "dark": "#4FC987" },
--    "successText": { "light": "#157040", "dark": "#62C990" },
--    "successSoft": { "light": "#1F9D5524", "dark": "#4FC98729" },
--    "successRing": { "light": "#1F9D5559", "dark": "#4FC98759" },
-+    "success": { "light": "#1DB954", "dark": "#1DB954" },
-+    "successText": { "light": "#10733A", "dark": "#1ED760" },
-+    "successSoft": { "light": "#1DB95424", "dark": "#1DB95429" },
-+    "successRing": { "light": "#1DB95459", "dark": "#1DB95459" },
-     "live": { "light": "#D9542F", "dark": "#F07A55" },
-     "liveText": { "light": "#AD3A1C", "dark": "#F28B6B" },
+     "success": { "light": "#1F9D55", "dark": "#4FC987" },
+     "successText": { "light": "#157040", "dark": "#62C990" },
+@@ -33,8 +33,8 @@
      "liveSoft": { "light": "#D9542F1F", "dark": "#F07A5529" },
      "liveRing": { "light": "#D9542F59", "dark": "#F07A5559" },
      "liveDot": { "light": "#FF5A5A", "dark": "#FF5A5A" },
