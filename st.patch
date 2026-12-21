@@ -75,6 +75,19 @@ index 1a49d2d..1ddf2c1 100644
      val names = listOf(
          Swatch("Amber", "#F5B83D"), Swatch("Turquoise", "#4FD1C5"), Swatch("Pink", "#FF8FAB"), Swatch("Purple", "#B794F6"),
          Swatch("Green", "#68D391"), Swatch("Orange", "#F6874F"), Swatch("Red", "#F56565"), Swatch("Blue", "#63B3ED"),
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
+index 1d1a660..aaa5f71 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
+@@ -251,7 +251,7 @@ class AppSettings(context: Context) : AreaStore {
+         get() = com.couchsubs.mobile.translation.LocalAiServer.of(localAiBaseUrl, localAiModel)
+ 
+     var packsEnabled: Boolean
+-        get() = prefs.getBoolean("packsEnabled", true)
++        get() = prefs.getBoolean("packsEnabled", false)
+         set(value) = prefs.edit().putBoolean("packsEnabled", value).apply()
+ 
+     /**
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 index 8005cb5..91ee407 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
@@ -150,8 +163,130 @@ index 8005cb5..91ee407 100644
          )
      }
  }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
+index 4e68a49..fa65ccb 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
+@@ -33,7 +33,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
+ import androidx.navigation.compose.rememberNavController
+ import com.couchsubs.mobile.Services
+ import com.couchsubs.mobile.account.Telemetry
+-import com.couchsubs.mobile.promo.PromoController
+ import com.couchsubs.mobile.promo.PromoPolicy
+ import com.couchsubs.mobile.service.LiveState
+ import com.couchsubs.mobile.service.TranslationService
+@@ -97,12 +96,6 @@ class MainActivity : ComponentActivity() {
+         Tokens.appearance = settings.appearance
+         Tokens.transitionAnimations = settings.transitionAnimations
+         applySystemBars(Tokens.dark)
+-        // Tanıtım popup'ı: uygulama ön plana her geldiğinde (soğuk açılışta hemen, sonra en çok günde bir) promo.json'a
+-        // arka planda bakılır; ağ hatası sessizdir. Kurulum ya da ilk tur bitmediyse bu açılışta hazırlanmaz.
+-        lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
+-            if (event == androidx.lifecycle.Lifecycle.Event.ON_START)
+-                PromoController.refresh(applicationContext, Services.scope, setupDone = Routes.next() == Routes.MAIN && settings.tourShown)
+-        })
+         setContent {
+             CouchSubsTheme(forceDark = inPip) {
+                 // Görünüm değişince durum ve gezinme çubuğu simgeleri de zemine uyar (koyu zeminde açık, açık zeminde koyu).
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
+index d92f4b1..0e5c702 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
+@@ -102,7 +102,6 @@ import kotlinx.coroutines.withContext
+ private enum class TourStep(val title: Int, val body: Int, val radius: Dp) {
+     START(R.string.tour1_title, R.string.tour1_body, Tokens.Radius.control),
+     TARGET(R.string.tour2_title, R.string.tour2_body, Tokens.Radius.tile),
+-    PACKS(R.string.tour3_title, R.string.tour3_body, Tokens.Radius.tile),
+     PROFILE(R.string.tour4_title, R.string.tour4_body, Tokens.Radius.control),
+ }
+ 
+@@ -252,22 +251,6 @@ fun MainScreen(
+                             it.then(mark(TourStep.TARGET)), status = targetStatus,
+                             statusOk = targetReady, iconTone = IconTone.AMBER, onClick = onTarget) },
+                     )
+-                    // Paket karosu: kapak yığını, başlık ve not tek satır, sağda `›`; paketler kapalıysa nötr "Kapalı" etiketi.
+-                    Box(mark(TourStep.PACKS)) {
+-                        Tile(Modifier.fillMaxWidth(), onClick = onPacks) {
+-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+-                                CoverStack(coverTitles)
+-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
+-                                    Text(stringResource(R.string.main_packs_title), style = Tokens.Type.headline, color = Tokens.Color.text,
+-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+-                                    Text(stringResource(R.string.main_packs_games), style = Tokens.Type.caption, color = Tokens.Color.secondary,
+-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+-                                }
+-                                if (!settings.packsEnabled) Pill(stringResource(R.string.main_packs_off))
+-                                Chevron()
+-                            }
+-                        }
+-                    }
+                     // Çeviri motoru ve son oturum durum değil ayar bilgisidir: tek bilgi karosunda iki satır.
+                     InfoCard(listOf(
+                         { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
+index cc3cee1..984588b 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
+@@ -71,9 +71,9 @@ import kotlinx.coroutines.withContext
+ /** Karşılama: üç sayfa, yatay kaydırma, nokta göstergesi; otomatik geçiş yok. */
+ @Composable
+ fun WelcomeScreen(onDemo: () -> Unit = {}, onDone: () -> Unit) {
+-    val pager = rememberPagerState { 3 }
++    val pager = rememberPagerState { 2 }
+     val scope = rememberCoroutineScope()
+-    val last = pager.currentPage == 2
++    val last = pager.currentPage == 1
+     // Açılış sesi yalnız ilk açılışta ve Ayarlar › Temel › Açılış Sesi açıkken (Mac ve iPhone ile aynı).
+     LaunchedEffect(Unit) { if (Services.settings.startupSound && !Services.settings.welcomeSeen) StartupChime.play() }
+     // Perde: karşılamada ortam ışığı; başlık üstte, örnek kart altında; ilerleme noktaları (etkin nokta amber ve uzun).
+@@ -85,7 +85,7 @@ fun WelcomeScreen(onDemo: () -> Unit = {}, onDone: () -> Unit) {
+         }
+     }, bottom = {
+         Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.inline)) {
+-            repeat(3) { index ->
++            repeat(2) { index ->
+                 val on = pager.currentPage == index
+                 val width by animateDpAsState(if (on) 24.dp else 8.dp, perdeTween(Tokens.Motion.medium, gate), label = "dot")
+                 Box(Modifier.size(width, 8.dp).background(if (on) Tokens.Color.accent else Tokens.Color.borderStrong, CircleShape))
+@@ -107,23 +107,6 @@ fun WelcomeScreen(onDemo: () -> Unit = {}, onDone: () -> Unit) {
+                             Text(stringResource(R.string.welcome1_sample_tr), style = Tokens.Type.cardTitle, color = Tokens.Color.text)
+                             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.inline)) {
+                                 StatusChip(stringResource(R.string.perde_paired), ChipTone.OK)
+-                                StatusChip(stringResource(R.string.perde_ready_translation), ChipTone.AMBER, dot = false)
+-                            }
+-                        }
+-                    }
+-                    1 -> {
+-                        Heading(stringResource(R.string.welcome2_title), stringResource(R.string.welcome2_body))
+-                        // Tipografik kapak rafı: hazır paketli oyunlar (gerçek kapak görseli yok).
+-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+-                            listOf("Grand Theft Auto V" to stringResource(R.string.welcome2_gta),
+-                                "Red Dead Redemption 2" to stringResource(R.string.welcome2_rdr_lines),
+-                                "Mafia" to stringResource(R.string.welcome2_maf_lines)).forEachIndexed { index, (title, lines) ->
+-                                BoxWithConstraints(Modifier.weight(1f)) { val coverWidth = maxWidth
+-                                    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.titleToBody)) {
+-                                        GameCover(title, selected = index == 0, width = coverWidth)
+-                                        Text(lines, style = Tokens.Type.captionNumeric, color = Tokens.Color.secondary, maxLines = 2)
+-                                    }
+-                                }
+                             }
+                         }
+                     }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
+index 575ce72..6822411 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
+@@ -494,7 +494,7 @@ private fun AccountAvatar(badge: String, icon: ImageVector, on: Boolean) {
+     Box(Modifier.size(44.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+         if (on) {
+             Box(Modifier.size(44.dp).border(1.5.dp, Tokens.Color.accent, CircleShape))
+-            Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Color(0xFFFFCB63), Tokens.Color.peach)), CircleShape),
++            Box(Modifier.size(36.dp).background(Brush.linearGradient(listOf(Color(0xFF1ED760), Color(0xFF1DB954))), CircleShape),
+                 contentAlignment = Alignment.Center) {
+                 Text(badge, style = Tokens.Type.label.copy(fontWeight = FontWeight.ExtraBold), color = Tokens.Color.onAccent)
+             }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..2159503 100644
+index 2f822ad..7258acd 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -396,7 +396,7 @@ private fun LookTiles() {
@@ -178,7 +313,44 @@ index 2f822ad..2159503 100644
          }
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
-@@ -633,7 +641,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -484,11 +492,36 @@ private fun PlacementTile() {
+ 
+ // MARK: Okuma
+ 
++/** Ayarlar › Okuma: "Altyazı" ve "Altyazı okuma" kartları. */
++@Composable
++private fun SubtitleReadingTiles() {
++    val settings = Services.settings
++    var stackPrevious by remember { mutableStateOf(settings.stackPrevious) }
++    var fastReading by remember { mutableStateOf(settings.fastSubtitleDetection) }
++    var misreadWait by remember { mutableStateOf(settings.misreadWaitMs) }
++    var partialWait by remember { mutableStateOf(settings.partialWaitMs) }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle(stringResource(R.string.ss_subtitles))
++        SwitchRow(stringResource(R.string.settings_stack_previous), stringResource(R.string.settings_stack_previous_note), stackPrevious) {
++            stackPrevious = it; settings.stackPrevious = it
++        }
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Altyazı okuma")
++        WaitSlider(stringResource(R.string.set_misread), stringResource(R.string.set_misread_note), misreadWait) { misreadWait = it; settings.misreadWaitMs = it }
++        WaitSlider(stringResource(R.string.set_partial), stringResource(R.string.set_partial_note), partialWait) { partialWait = it; settings.partialWaitMs = it }
++        SwitchRow(stringResource(R.string.set_fast_check), stringResource(R.string.settings_fast_reading_short), fastReading) {
++            fastReading = it; settings.fastSubtitleDetection = it
++        }
++    }
++}
++
+ @Composable
+ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+     val settings = Services.settings
+     var resets by remember { mutableStateOf(0) }
+     androidx.compose.runtime.key(resets) { AreaTile() }
++    SubtitleReadingTiles()
+     // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
+     SecondaryButton(stringResource(R.string.set_reset_areas)) {
+         settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
+@@ -633,7 +666,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -187,6 +359,44 @@ index 2f822ad..2159503 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
+@@ -1170,19 +1203,8 @@ private fun AdvancedPage() {
+     // Varsayılana dönünce sayfa kayıttan yeniden okunur.
+     var resets by remember { mutableStateOf(0) }
+     androidx.compose.runtime.key(resets) {
+-        var fastReading by remember { mutableStateOf(settings.fastSubtitleDetection) }
+-        var misreadWait by remember { mutableStateOf(settings.misreadWaitMs) }
+-        var partialWait by remember { mutableStateOf(settings.partialWaitMs) }
+         var beside by remember { mutableStateOf(settings.screenTextBeside) }
+         var setTextApart by remember { mutableStateOf(settings.setTextApart) }
+-        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+-            SectionTitle(stringResource(R.string.set_reading))
+-            WaitSlider(stringResource(R.string.set_misread), stringResource(R.string.set_misread_note), misreadWait) { misreadWait = it; settings.misreadWaitMs = it }
+-            WaitSlider(stringResource(R.string.set_partial), stringResource(R.string.set_partial_note), partialWait) { partialWait = it; settings.partialWaitMs = it }
+-            SwitchRow(stringResource(R.string.set_fast_check), stringResource(R.string.settings_fast_reading_short), fastReading) {
+-                fastReading = it; settings.fastSubtitleDetection = it
+-            }
+-        }
+         Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+             SectionTitle(stringResource(R.string.ss_screen_text))
+             SwitchRow(stringResource(R.string.settings_screen_text_beside), stringResource(R.string.ss_beside_note), beside) {
+@@ -1207,7 +1229,6 @@ private fun AdvancedPage() {
+         }
+     }
+     var shape by remember { mutableStateOf(settings.tvBackgroundShape) }
+-    var stackPrevious by remember { mutableStateOf(settings.stackPrevious) }
+     var displayMode by remember { mutableStateOf(settings.tvDisplayMode) }
+     var overlayZoom by remember { mutableStateOf(settings.tvOverlayZoom) }
+     val context = LocalContext.current
+@@ -1220,9 +1241,6 @@ private fun AdvancedPage() {
+                 settings.tvBackgroundShape = shape
+             }
+         }
+-        SwitchRow(stringResource(R.string.settings_stack_previous), stringResource(R.string.settings_stack_previous_note), stackPrevious) {
+-            stackPrevious = it; settings.stackPrevious = it
+-        }
+         // Yalnız Android TV uygulaması kullanır: bazı TV'lerde (ör. TCL) uygulama içindeki PS5 görüntüsü siyah kalıyor. Seçim
+         // yalnız eşli TV Android TV iken görünür (öteki markalarda etkisi yok; iPhone ile aynı).
+         if (settings.installedTv?.brand == TvBrand.ANDROID_TV) SettingUnit(stringResource(R.string.settings_display_mode),
 diff --git a/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png b/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png
 index 8c933bc7a4fc3f18c563ab9266623e0da31e3846..b807caaf096e669ae9e5505f8c5b07c2d7ce5e68 100644
 GIT binary patch
@@ -1466,10 +1676,10 @@ index 4946f64..fb4e8c3 100644
          assertEquals(1000L, ReadPace.intervalMs(3))
          assertEquals(1000L, ReadPace.intervalMs(6))
 diff --git a/design/yeni-arayuz/tasarim.json b/design/yeni-arayuz/tasarim.json
-index 43db598..16a2bf3 100644
+index 43db598..c03d680 100644
 --- a/design/yeni-arayuz/tasarim.json
 +++ b/design/yeni-arayuz/tasarim.json
-@@ -17,12 +17,12 @@
+@@ -17,24 +17,24 @@
      "onCharcoal": { "light": "#F3EEE4", "dark": "#1D1E22" },
      "logoBack": { "light": "#5A5D66", "dark": "#5A5D66" },
      "logoSeat": { "light": "#2B2D33", "dark": "#8A8D96" },
@@ -1485,8 +1695,26 @@ index 43db598..16a2bf3 100644
 +    "amberText": { "light": "#1F6F68", "dark": "#74CEC4" },
 +    "amberSoft": { "light": "#74CEC42E", "dark": "#74CEC424" },
      "switchOff": { "light": "#D6D0C4", "dark": "#4A4D55" },
-     "success": { "light": "#1F9D55", "dark": "#4FC987" },
-     "successText": { "light": "#157040", "dark": "#62C990" },
+-    "success": { "light": "#1F9D55", "dark": "#4FC987" },
+-    "successText": { "light": "#157040", "dark": "#62C990" },
+-    "successSoft": { "light": "#1F9D5524", "dark": "#4FC98729" },
+-    "successRing": { "light": "#1F9D5559", "dark": "#4FC98759" },
++    "success": { "light": "#1DB954", "dark": "#1DB954" },
++    "successText": { "light": "#10733A", "dark": "#1ED760" },
++    "successSoft": { "light": "#1DB95424", "dark": "#1DB95429" },
++    "successRing": { "light": "#1DB95459", "dark": "#1DB95459" },
+     "live": { "light": "#D9542F", "dark": "#F07A55" },
+     "liveText": { "light": "#AD3A1C", "dark": "#F28B6B" },
+     "liveSoft": { "light": "#D9542F1F", "dark": "#F07A5529" },
+     "liveRing": { "light": "#D9542F59", "dark": "#F07A5559" },
+     "liveDot": { "light": "#FF5A5A", "dark": "#FF5A5A" },
+-    "stopFill": { "light": "#C8442A", "dark": "#D9542F" },
+-    "onStop": { "light": "#FFFFFF", "dark": "#FFFFFF" },
++    "stopFill": { "light": "#74CEC4", "dark": "#74CEC4" },
++    "onStop": { "light": "#101115", "dark": "#101115" },
+     "screenFrame": { "light": "#5A5D66", "dark": "#3A3D45" },
+     "scrim": { "light": "#17181B73", "dark": "#00000099" },
+     "peach": { "light": "#EE8F5E", "dark": "#F4A27A" },
 @@ -47,8 +47,8 @@
      "segPill": { "light": "#FFFFFF", "dark": "#3A3C44" },
      "borderStrong": { "light": "#D6CFC3", "dark": "#FFECD224" },
