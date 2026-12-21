@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: ST STUDIO APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Değişiklikleri uygula
+        run: |
+          cp st.patch "$RUNNER_TEMP/st.patch"
+          git checkout -q 85b573e5f178dacd896a32e1d2f97a6a6dff99f6
+          git apply "$RUNNER_TEMP/st.patch"
+          git submodule update --init --depth 1 third-party/chiaki-ng
+          git -C third-party/chiaki-ng submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Araçlar
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler > /dev/null
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet protobuf grpcio-tools
+          echo "COUCHSUBS_PYTHON=$RUNNER_TEMP/venv/bin/python3" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      - name: Derle
+        working-directory: couchsubs-android
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: gradle assembleDebug -Pcouchsubs.patchChiaki=true --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CouchSubs-ST-STUDIO
+          path: couchsubs-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
