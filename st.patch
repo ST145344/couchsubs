@@ -1123,10 +1123,10 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..498719c
+index 0000000..4432693
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,292 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -1136,6 +1136,7 @@ index 0000000..498719c
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
 +import androidx.compose.runtime.remember
@@ -1155,12 +1156,13 @@ index 0000000..498719c
 +import com.couchsubs.mobile.core.SubtitlePalette
 +import com.couchsubs.mobile.core.SubtitlePlacement
 +import com.couchsubs.mobile.core.SubtitleTextColor
++import com.couchsubs.mobile.service.LiveState
 +import com.couchsubs.mobile.service.PlayedGame
 +import com.couchsubs.mobile.service.TranslationService
 +
 +/** [area]: 0 oyuna özel, 1 alt, 2 tam ekran. [screen]: ScreenTextChoice.SELECTABLE sırası. */
 +enum class StGame(val region: CropRegion, val screen: Int) {
-+    GTA6(CropRegion(), 1),
++    GTA6(CropRegion(), 2),
 +    RDR2(CropRegion(), 1),
 +    /** Konuşma seçenekleri sağ ortada (%60-68), ad ve altyazı altta. */
 +    PHANTOM(CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86), 0),
@@ -1248,7 +1250,7 @@ index 0000000..498719c
 +    if (s.nameAbove) s.showSpeakerNames = true
 +    val gta = game == StGame.GTA6
 +    if (gta && p.getBoolean("$id.panel", true)) s.setGamePhoneChoice(GamePhoneChoice.PANEL)
-+    if (gta && p.getBoolean("$id.plain", true)) {
++    if (gta && p.getBoolean("$id.plain", false)) {
 +        s.screenTextHelp = false
 +        s.screenTextMenus = false
 +        s.screenTextOther = false
@@ -1319,8 +1321,8 @@ index 0000000..498719c
 +}
 +
 +@Composable
-+private fun GtaSwitch(p: SharedPreferences, key: String, title: String, note: String, changed: () -> Unit) {
-+    var on by remember { mutableStateOf(p.getBoolean(key, true)) }
++private fun GtaSwitch(p: SharedPreferences, key: String, title: String, note: String, changed: () -> Unit, initial: Boolean = true) {
++    var on by remember { mutableStateOf(p.getBoolean(key, initial)) }
 +    SwitchRow(title, note, on) {
 +        on = it
 +        p.edit().putBoolean(key, it).apply()
@@ -1353,11 +1355,21 @@ index 0000000..498719c
 +            StProfiles.sync(context, PlayedGame.sense.current?.name)
 +        }
 +    }
++    if (game == StGame.GTA6) Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        // Telefon ve bu sayfanın ayarları ancak uygulama oyunu GTA 6 olarak biliyorsa çalışır.
++        val playing = LiveState.status.collectAsState().value.game
++        val known = StProfiles.matches(playing, game)
++        SectionTitle(if (known) "GTA 6 algılandı" else "GTA 6 algılanmadı")
++        Text(if (known) "Kalibrasyon ve telefon çevirisi etkin."
++            else "Algılanan oyun: ${playing ?: "yok"}. Çeviriyi başlatıp aşağıdaki düğmeye basın.",
++            style = Tokens.Type.caption, color = if (known) Tokens.Color.secondary else Tokens.Color.warning)
++        if (!known) SecondaryButton("Şu an GTA 6 oynuyorum", Modifier.fillMaxWidth()) { PlayedGame.choose("GTA 6") }
++    }
 +    if (game == StGame.GTA6) Tile(Modifier.fillMaxWidth()) {
 +        GtaSwitch(p, "$id.panel", "Sohbet telefonun yanında", "Mesajlar solda, büyük Türkçe panelde.", ::changed)
 +        GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed)
 +        GtaSwitch(p, "$id.smart", "Akıllı altyazı yeri", "Telefon açıkken altyazı sol alta geçer.", ::changed)
-+        GtaSwitch(p, "$id.plain", "Sade mod", "Tuş ipuçları, yardım kutuları, menü ve diğer yazılar çevrilmez.", ::changed)
++        GtaSwitch(p, "$id.plain", "Sade mod", "Açılırsa tuş ipuçları, yardım kutuları, MENÜLER ve diğer yazılar çevrilmez.", ::changed, initial = false)
 +    }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Altyazının okunacağı alan")
