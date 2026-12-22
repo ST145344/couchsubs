@@ -33,6 +33,101 @@ index 4551964..7353b39 100644
          android:largeHeap="true"
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
+new file mode 100644
+index 0000000..b24afd2
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
+@@ -0,0 +1,89 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
++package com.couchsubs.mobile.core
++
++import java.util.Locale
++
++object GtaMode {
++    /** GTA 6 kalibrasyonu uygulanmış durumda (StProfiles açar/kapatır). */
++    @Volatile var on = false
++    @Volatile var words = false
++    @Volatile var smartSubtitle = false
++
++    @Volatile private var phone: CropRegion? = null
++    @Volatile private var phoneAt = 0L
++
++    /** Telefon izleyicisinin gördüğü telefon; [PHONE_HOLD_MS] boyunca geçerli sayılır. */
++    fun sawPhone(bounds: CropRegion) {
++        phone = bounds
++        phoneAt = monotonicClock()
++    }
++
++    fun phoneGone() { phone = null }
++
++    private const val PHONE_HOLD_MS = 1500L
++    private const val MARGIN = 0.015
++    private const val MIN_ROOM = 0.22
++    private const val WIDTH = 0.34
++
++    /** Telefon açıkken altyazı sol alta taşınır; yer yoksa ya da telefon kapalıysa olduğu yerde kalır. */
++    fun place(box: TextBox): TextBox {
++        if (!on || !smartSubtitle) return box
++        val handset = phone ?: return box
++        if (monotonicClock() - phoneAt > PHONE_HOLD_MS) return box
++        val room = handset.left - 2 * MARGIN
++        if (room < MIN_ROOM) return box
++        return TextBox(MARGIN, box.top, MARGIN + minOf(WIDTH, room), box.bottom)
++    }
++}
++
++/**
++ * Sabit GTA sözlüğü: telefon, harita ve menüdeki tam satırlar motora gitmeden karşılanır. Konuşma altyazısında
++ * kullanılmaz. Özel adlar kendileriyle eşlenir (çevrilmez).
++ */
++object GtaWords {
++    private val names = listOf(
++        "Paradise Taxi", "Three Sheets Liquor", "Rusty Anchor", "Chuck's Gun Shop", "Inked Mermaid", "Key Lento",
++        "Jason", "Lucia", "Brian", "Joey", "Shirley", "Jason Healthy", "Leonida",
++    )
++
++    private val entries: Map<String, String> = mapOf(
++        "Settings" to "Ayarlar", "Wallpaper" to "Duvar Kağıdı", "Ringtone" to "Zil Sesi",
++        "Third-Party Plugins" to "Üçüncü Taraf Eklentiler", "Contacts" to "Kişiler", "All Contacts" to "Tüm Kişiler",
++        "Suggested" to "Önerilenler", "Messages" to "Mesajlar", "Camera" to "Kamera", "Photos" to "Fotoğraflar",
++        "Phone" to "Telefon", "Call" to "Ara", "Incoming Call" to "Gelen Arama", "Reply" to "Yanıtla",
++        "Send" to "Gönder", "Delete" to "Sil", "Select" to "Seç", "Back" to "Geri", "Exit" to "Çık",
++        "Story" to "Hikâye", "Map" to "Harita", "Set Destination" to "Hedef Belirle", "Add Marker" to "İşaret Ekle",
++        "Recenter" to "Ortala", "Strength Workout" to "Güç Antrenmanı", "Cardio Workout" to "Kardiyo Antrenmanı",
++        "Workout complete" to "Antrenman tamamlandı", "Focus" to "Odaklanma",
++    )
++
++    private val table: Map<String, String> =
++        (entries + names.associateWith { it }).mapKeys { it.key.lowercase(Locale.ROOT) }
++
++    fun lookup(text: String): String? {
++        val source = text.trim()
++        val found = table[source.replace('’', '\'').lowercase(Locale.ROOT)] ?: return null
++        val letters = source.filter { it.isLetter() }
++        return if (letters.isNotEmpty() && letters.all { it.isUpperCase() }) found.uppercase(Locale("tr")) else found
++    }
++
++    /** Ekran ve telefon yazılarının çevirmeni; GTA 6 kalibrasyonu kapalıyken [base] aynen çalışır. */
++    fun wrap(base: TextTranslator): TextTranslator = object : TextTranslator {
++        private fun fixed(text: String) = if (GtaMode.on && GtaMode.words) lookup(text) else null
++
++        override fun translate(text: String) = fixed(text) ?: base.translate(text)
++
++        override fun translateAll(texts: List<String>): List<String> {
++            val ready = texts.map(::fixed)
++            val rest = texts.filterIndexed { index, _ -> ready[index] == null }
++            val done = if (rest.isEmpty()) emptyList() else base.translateAll(rest)
++            var next = 0
++            return ready.map { it ?: done[next++] }
++        }
++
++        override val translatesTogether: Boolean get() = base.translatesTogether
++        override fun noteSpeaker(name: String) = base.noteSpeaker(name)
++        override fun cachedTranslation(text: String) = fixed(text) ?: base.cachedTranslation(text)
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 new file mode 100644
 index 0000000..c9d805f
@@ -197,6 +292,19 @@ index 8e640c4..7282f1b 100644
              return total
          }
  
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
+index 9c840ad..47c8a47 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
+@@ -350,6 +350,8 @@ object ScreenPhoneCard {
+             val left = if (right) phone.right + GAP else phone.left - GAP - width
+             return TextBox(left, phone.top, left + width, phone.bottom)
+         }
++        // GTA 6 kalibrasyonu: sağ altta tuş ipuçları durur, panel solda açılır.
++        if (GtaMode.on) side(false)?.let { return it }
+         // Önce daha geniş yan (telefon kenardaysa ekranın ortasına doğru); öbür yan ancak kart orada da daralmıyorsa ve başka
+         // çevirilerin üstüne daha az biniyorsa seçilir: kart ekranın kenarına sıkışıp daralmaz (X, beta-106). Mac ile aynı.
+         val candidates = listOfNotNull(side(roomLeft < roomRight), side(roomLeft >= roomRight))
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 index 1803b06..476cb65 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
@@ -335,7 +443,7 @@ index d5e13a1..57f271d 100644
                  missionRegion = mission.region
              }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5..4098228 100644
+index 69d31b5..f0fb561 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -349,6 +349,12 @@ class SubtitleServer(
@@ -351,30 +459,32 @@ index 69d31b5..4098228 100644
          fun clearFrame() = frame("clear", emptyMap())
  
          /**
-@@ -741,7 +747,12 @@ class SubtitleServer(
+@@ -741,7 +747,14 @@ class SubtitleServer(
              legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
          }
          val keep = synchronized(lock) { objective }
 -        broadcast(subtitleFrame(text, durationMs, box, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
 +        // ST STUDIO: satırlar burada bölünür (TV "\n" olan metni yeniden bölmez), her konuşma aynı düzende görünür.
-+        val shown = fixedLines(text)
++        // GTA 6 telefonu açıkken satır sol alta, daha dar taşınır.
++        val placed = box?.let { GtaMode.place(it) }
++        val shown = fixedLines(text, if (placed != box) 34 else 50)
 +        // Oyundan okunan satır (yeri belli) İngilizcesi kalkınca `clear` ile kapanır; süre dolduğu için erken kaybolmaz.
 +        val hold = if (box != null) maxOf(durationMs, 20000) else durationMs
 +        synchronized(lock) { sentAt = System.currentTimeMillis() }
-+        broadcast(subtitleFrame(shown, hold, box?.let { overhang(it) }, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
++        broadcast(subtitleFrame(shown, hold, placed?.let { overhang(it) }, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
          onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
      }
  
-@@ -772,7 +783,7 @@ class SubtitleServer(
+@@ -772,7 +785,7 @@ class SubtitleServer(
       * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
       */
      override fun sendSubtitleBox(box: TextBox) =
 -        broadcast(frame("subtitle-box", mapOf("box" to boxJson(box))), subtitle = true)
-+        broadcast(frame("subtitle-box", mapOf("box" to boxJson(overhang(box)))), subtitle = true)
++        broadcast(frame("subtitle-box", mapOf("box" to boxJson(overhang(GtaMode.place(box))))), subtitle = true)
  
      override fun clear() {
          val frame = clearFrame()
-@@ -790,6 +801,36 @@ class SubtitleServer(
+@@ -790,6 +803,36 @@ class SubtitleServer(
              }
          }
          onEvent?.invoke(SubtitleEvent.Cleared)
@@ -402,20 +512,47 @@ index 69d31b5..4098228 100644
 +        }
 +    }
 +
-+    private fun fixedLines(text: String): String {
++    private fun fixedLines(text: String, width: Int): String {
 +        val length = text.codePointCount(0, text.length)
-+        if (length <= 50 || text.contains('\n')) return text
++        if (length <= width || text.contains('\n')) return text
 +        val words = SubtitleWrap.tokens(text)
 +        if (words.size < 2) return text
-+        return SubtitleWrap.balance(words, minOf(3, (length + 49) / 50, words.size))
++        return SubtitleWrap.balance(words, minOf(3, (length + width - 1) / width, words.size))
      }
  
      private var legacyHoldUntil = 0L
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..1ce5f85 100644
+index c48df41..277b5d3 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-@@ -1414,7 +1414,11 @@ class TranslationService : Service() {
+@@ -686,6 +686,7 @@ class TranslationService : Service() {
+         }
+         phoneSeen = seen
+         phoneBounds = seenBounds
++        seenBounds?.let { com.couchsubs.mobile.core.GtaMode.sawPhone(it) }
+         // Telefon indirildi (yerindeki sahne değişti): TV'deki telefon kutusu beklemeden kalkar; başka kapanışta kutu kısa süre
+         // tutulur, telefon aynı yerde yeniden açılınca yeniden gönderilmez ([com.couchsubs.mobile.core.PhoneRegionSession.CLOSE_HOLD_MS];
+         // Mac/iPhone ve Windows aynı).
+@@ -703,6 +704,7 @@ class TranslationService : Service() {
+         regionWatcher?.closePhone()
+         phoneSeen = false
+         phoneBounds = null
++        com.couchsubs.mobile.core.GtaMode.phoneGone()
+         setPhoneOpen(false)
+     }
+ 
+@@ -1148,8 +1150,8 @@ class TranslationService : Service() {
+         // ortak havuza önerilmez (arayüz yazıları havuzu kirletmesin). Mac ve iPhone ile aynı.
+         val areaReader = SubtitleReader(settings.sourceLanguage).also { regionReader = it }
+         // Ön okuma, bulut kotasını tüketmemeli veya paketin son eşleşmesini (oyun tanıma) değiştirmemeli.
+-        val areaTranslator = engineTranslator(free.separate())
+-        val earlyTranslator = if (settings.engine == EngineChoice.FREE && packTitles == null) engineTranslator(free.separate()) else null
++        val areaTranslator = com.couchsubs.mobile.core.GtaWords.wrap(engineTranslator(free.separate()))
++        val earlyTranslator = if (settings.engine == EngineChoice.FREE && packTitles == null) com.couchsubs.mobile.core.GtaWords.wrap(engineTranslator(free.separate())) else null
+         regionWatcher = com.couchsubs.mobile.core.RegionWatcher({ crop -> (regionReader ?: areaReader).read(crop.pixels as RegionPixels) },
+             areaTranslator, subtitleServer,
+             prefetchWork = regionPrefetch,
+@@ -1414,7 +1416,11 @@ class TranslationService : Service() {
              PlayedGame.packTitles = { packTitles?.filterKeys { it != GameSense.GENERAL_PACK }?.values?.toList() ?: emptyList() }
              // Elle seçilen oyunda satırlar yalnız o oyunun paketinde aranır, paketi yoksa hiç aranmaz (#218).
              PlayedGame.packs = library
@@ -427,7 +564,16 @@ index c48df41..1ce5f85 100644
                  resetGamePhone()
                  regionWatcher?.reset()
                  playedGame = game?.name
-@@ -1939,6 +1943,8 @@ class TranslationService : Service() {
+@@ -1881,7 +1887,7 @@ class TranslationService : Service() {
+                 val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
+                 val reading = echo.filter(read, geometry = echo.hasRecent)
+                 // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
+-                val translator = engineTranslator(free.separate())
++                val translator = com.couchsubs.mobile.core.GtaWords.wrap(engineTranslator(free.separate()))
+                 // Yazıların içindeki kumanda simgeleri okunan kareden kesilir (ButtonIcons). Çeviriler özgün yazının
+                 // stilinde kendi yerlerine çizilir; GTA 6 telefonunun yazıları yanında mesaj kartında (ScreenPhoneCard).
+                 val phone = com.couchsubs.mobile.core.ScreenPhoneCard.phone(
+@@ -1939,6 +1945,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -436,7 +582,7 @@ index c48df41..1ce5f85 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -2191,6 +2197,7 @@ class TranslationService : Service() {
+@@ -2191,6 +2199,7 @@ class TranslationService : Service() {
  
      private fun releaseParts() = synchronized(lifecycle) {
          PlayedGame.stop()
@@ -977,15 +1123,16 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..19f34d7
+index 0000000..498719c
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,280 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
 +
 +import android.content.Context
++import android.content.SharedPreferences
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
@@ -1000,6 +1147,9 @@ index 0000000..19f34d7
 +import com.couchsubs.mobile.Services
 +import com.couchsubs.mobile.core.AreaPreset
 +import com.couchsubs.mobile.core.CropRegion
++import com.couchsubs.mobile.core.GamePhoneChoice
++import com.couchsubs.mobile.core.GtaMode
++import com.couchsubs.mobile.settings.AppSettings
 +import com.couchsubs.mobile.core.ScreenTextChoice
 +import com.couchsubs.mobile.core.SubtitleBackgroundShape
 +import com.couchsubs.mobile.core.SubtitlePalette
@@ -1049,7 +1199,15 @@ index 0000000..19f34d7
 +        p.edit()
 +            .putString("region", "${s.region.top},${s.region.bottom},${s.region.left},${s.region.right}")
 +            .putString("preset", s.areaPreset.name)
-+            .putString("screenText", s.screenTextChoice.name)
++            .putBoolean("autoScreen", s.autoScreenText)
++            .putBoolean("areaPresets", s.gameAreaPresets)
++            .putBoolean("kMission", s.screenTextMission)
++            .putBoolean("kHelp", s.screenTextHelp)
++            .putBoolean("kMenus", s.screenTextMenus)
++            .putBoolean("kOther", s.screenTextOther)
++            .putBoolean("kPhone", s.screenTextPhone)
++            .putBoolean("autoPhone", s.autoReadGamePhone)
++            .putBoolean("panel", s.phoneMessagesPanel)
 +            .putString("placement", s.tvPlacement.name)
 +            .putString("shape", s.tvBackgroundShape.name)
 +            .putInt("background", s.tvBackground)
@@ -1064,6 +1222,8 @@ index 0000000..19f34d7
 +            .putInt("font", s.fontSize)
 +            .apply()
 +    }
++    // Kapatılan bir GTA seçeneği genel değere dönsün diye önce genel ayarlar geri yazılır.
++    restoreScreen(s, p)
 +    when (p.getInt("$id.area", 0)) {
 +        1 -> s.selectAreaPreset(AreaPreset.BOTTOM)
 +        2 -> s.selectAreaPreset(AreaPreset.FULL)
@@ -1086,6 +1246,16 @@ index 0000000..19f34d7
 +    s.screenTextBeside = false
 +    s.nameAbove = game == StGame.PHANTOM && p.getBoolean("$id.nameAbove", true)
 +    if (s.nameAbove) s.showSpeakerNames = true
++    val gta = game == StGame.GTA6
++    if (gta && p.getBoolean("$id.panel", true)) s.setGamePhoneChoice(GamePhoneChoice.PANEL)
++    if (gta && p.getBoolean("$id.plain", true)) {
++        s.screenTextHelp = false
++        s.screenTextMenus = false
++        s.screenTextOther = false
++    }
++    GtaMode.words = gta && p.getBoolean("$id.words", true)
++    GtaMode.smartSubtitle = gta && p.getBoolean("$id.smart", true)
++    GtaMode.on = gta
 +    p.edit().putString("active", id).apply()
 +}
 +
@@ -1093,13 +1263,13 @@ index 0000000..19f34d7
 +private fun restore(context: Context) {
 +    val s = Services.settings
 +    val p = store(context)
++    GtaMode.on = false
 +    if (p.getString("active", null) == null) return
 +    runCatching {
 +        val r = p.getString("region", "")!!.split(",").map { it.toDouble() }
 +        s.setCustomRegion(CropRegion(r[0], r[1], r[2], r[3]))
 +        s.areaPreset = AreaPreset.valueOf(p.getString("preset", "BOTTOM")!!)
-+        val choice = ScreenTextChoice.valueOf(p.getString("screenText", "OFF")!!)
-+        if (choice in ScreenTextChoice.SELECTABLE) s.setScreenTextChoice(choice)
++        restoreScreen(s, p)
 +        s.tvPlacement = SubtitlePlacement.valueOf(p.getString("placement", "COVER")!!)
 +        s.tvBackgroundShape = SubtitleBackgroundShape.valueOf(p.getString("shape", "FIT")!!)
 +        s.tvBackground = p.getInt("background", 90)
@@ -1119,6 +1289,20 @@ index 0000000..19f34d7
 +    p.edit().remove("active").apply()
 +}
 +
++/** Ekran yazısı ve telefon anahtarlarını saklanan genel değerlere döndürür. */
++private fun restoreScreen(s: AppSettings, p: SharedPreferences) {
++    if (!p.contains("autoScreen")) return
++    s.autoScreenText = p.getBoolean("autoScreen", false)
++    s.gameAreaPresets = p.getBoolean("areaPresets", false)
++    s.screenTextMission = p.getBoolean("kMission", true)
++    s.screenTextHelp = p.getBoolean("kHelp", true)
++    s.screenTextMenus = p.getBoolean("kMenus", false)
++    s.screenTextOther = p.getBoolean("kOther", false)
++    s.screenTextPhone = p.getBoolean("kPhone", true)
++    s.autoReadGamePhone = p.getBoolean("autoPhone", true)
++    s.phoneMessagesPanel = p.getBoolean("panel", true)
++}
++
 +@Composable
 +internal fun CalibrationMenu(onOpen: (SettingsPageId) -> Unit) {
 +    val context = LocalContext.current
@@ -1131,6 +1315,16 @@ index 0000000..19f34d7
 +            val on = store(context).getBoolean("${game.name}.enabled", true)
 +            SettingsLinkRow(title, if (on) "Oyun açılınca" else "Kapalı") { onOpen(page) }
 +        }
++    }
++}
++
++@Composable
++private fun GtaSwitch(p: SharedPreferences, key: String, title: String, note: String, changed: () -> Unit) {
++    var on by remember { mutableStateOf(p.getBoolean(key, true)) }
++    SwitchRow(title, note, on) {
++        on = it
++        p.edit().putBoolean(key, it).apply()
++        changed()
 +    }
 +}
 +
@@ -1158,6 +1352,12 @@ index 0000000..19f34d7
 +            enabled = it; p.edit().putBoolean("$id.enabled", it).apply()
 +            StProfiles.sync(context, PlayedGame.sense.current?.name)
 +        }
++    }
++    if (game == StGame.GTA6) Tile(Modifier.fillMaxWidth()) {
++        GtaSwitch(p, "$id.panel", "Sohbet telefonun yanında", "Mesajlar solda, büyük Türkçe panelde.", ::changed)
++        GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed)
++        GtaSwitch(p, "$id.smart", "Akıllı altyazı yeri", "Telefon açıkken altyazı sol alta geçer.", ::changed)
++        GtaSwitch(p, "$id.plain", "Sade mod", "Tuş ipuçları, yardım kutuları, menü ve diğer yazılar çevrilmez.", ::changed)
 +    }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Altyazının okunacağı alan")
