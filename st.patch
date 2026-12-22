@@ -230,7 +230,7 @@ index c48df41..b5972c0 100644
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 1d1a660..79c517c 100644
+index 1d1a660..849b0e9 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -251,7 +251,7 @@ class AppSettings(context: Context) : AreaStore {
@@ -258,7 +258,7 @@ index 1d1a660..79c517c 100644
      /** Hızlı konuşmada önceki satırları üstte tut: varsayılan açık (Windows, Mac ve iPhone ile aynı). */
 +    /** ST STUDIO: üstteki konuşan adı cümleye eklenir ([com.couchsubs.mobile.core.NameAbove]). */
 +    var nameAbove: Boolean
-+        get() = prefs.getBoolean("nameAbove", false)
++        get() = prefs.getBoolean("nameAbove", true)
 +        set(value) = prefs.edit().putBoolean("nameAbove", value).apply()
 +
      var stackPrevious: Boolean
@@ -604,7 +604,7 @@ index 2f822ad..0c2d31b 100644
      "Dark Gray" -> R.string.set_color_dark_gray
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..fae7b24
+index 0000000..2b61449
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 @@ -0,0 +1,201 @@
@@ -717,7 +717,7 @@ index 0000000..fae7b24
 +        s.textColor = SubtitleTextColor.valueOf(p.getString("textColor", "WHITE")!!)
 +        s.fontSize = p.getInt("font", s.fontSize)
 +    }
-+    s.nameAbove = false
++    s.nameAbove = true
 +    s.keepAllRows = false
 +    // Oyunların kendi ayarları kalır; yalnız "açık" işareti silinir.
 +    p.edit().remove("active").apply()
