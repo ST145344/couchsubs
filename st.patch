@@ -20,6 +20,19 @@ index 013add4..3215245 100644
  }
  
  // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
+diff --git a/couchsubs-android/app/src/main/AndroidManifest.xml b/couchsubs-android/app/src/main/AndroidManifest.xml
+index 4551964..7353b39 100644
+--- a/couchsubs-android/app/src/main/AndroidManifest.xml
++++ b/couchsubs-android/app/src/main/AndroidManifest.xml
+@@ -24,7 +24,7 @@
+         android:allowBackup="false"
+         android:enableOnBackInvokedCallback="true"
+         android:icon="@mipmap/icon"
+-        android:label="CouchSubs"
++        android:label="ST Subs"
+         android:largeHeap="true"
+         android:theme="@style/Theme.CouchSubs"
+         android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 new file mode 100644
 index 0000000..0ea682c
@@ -216,6 +229,61 @@ index d5e13a1..57f271d 100644
                  missionChanged = true
                  missionRegion = mission.region
              }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
+index 69d31b5..476a7da 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
+@@ -741,7 +741,12 @@ class SubtitleServer(
+             legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
+         }
+         val keep = synchronized(lock) { objective }
+-        broadcast(subtitleFrame(text, durationMs, box, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
++        // ST STUDIO: satırlar burada bölünür (TV "\n" olan metni yeniden bölmez), her konuşma aynı düzende görünür.
++        val shown = fixedLines(text)
++        // Oyundan okunan satır (yeri belli) İngilizcesi kalkınca `clear` ile kapanır; süre dolduğu için erken kaybolmaz.
++        val hold = if (box != null) maxOf(durationMs, 20000) else durationMs
++        synchronized(lock) { sentAt = System.currentTimeMillis() }
++        broadcast(subtitleFrame(shown, hold, box, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
+         onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
+     }
+ 
+@@ -790,6 +795,36 @@ class SubtitleServer(
+             }
+         }
+         onEvent?.invoke(SubtitleEvent.Cleared)
++        hideNow()
++    }
++
++    private var sentAt = 0L
++
++    /**
++     * ST STUDIO: TV uygulaması `clear` gelse de satırı 5 sn'ye kadar tutuyor. Boş bir "ekran yazısı" olayı satırı hemen
++     * kaldırır; satır bir an görünüp kaybolmasın diye en az 1,2 sn beklenir. Araya yeni satır girerse gönderilmez.
++     */
++    private fun hideNow() {
++        if (!sendsToTv) return
++        val (wait, generation) = synchronized(lock) { (sentAt + 1200 - System.currentTimeMillis()) to legacyHoldGeneration }
++        try {
++            legacyTimer.schedule({
++                val free = synchronized(lock) {
++                    generation == legacyHoldGeneration &&
++                        screenShown?.let { it.first.isNotEmpty() && it.second > monotonicClock() } != true
++                }
++                if (free) broadcast(screenFrame(emptyList(), 1), subtitle = true)
++            }, maxOf(0L, wait), TimeUnit.MILLISECONDS)
++        } catch (error: java.util.concurrent.RejectedExecutionException) {
++        }
++    }
++
++    private fun fixedLines(text: String): String {
++        val length = text.codePointCount(0, text.length)
++        if (length <= 50 || text.contains('\n')) return text
++        val words = SubtitleWrap.tokens(text)
++        if (words.size < 2) return text
++        return SubtitleWrap.balance(words, minOf(3, (length + 49) / 50, words.size))
+     }
+ 
+     private var legacyHoldUntil = 0L
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 index c48df41..b5972c0 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
@@ -264,16 +332,47 @@ index 1d1a660..849b0e9 100644
      var stackPrevious: Boolean
          get() = prefs.getBoolean("stackPrevious", true)
          set(value) = prefs.edit().putBoolean("stackPrevious", value).apply()
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
+index 2287e79..d56d240 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
+@@ -174,9 +174,9 @@ object SamsungLogin {
+         }
+ 
+         private fun respond(output: java.io.OutputStream, status: Int, signedIn: Boolean) {
+-            val page = if (signedIn) "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>CouchSubs</title>" +
++            val page = if (signedIn) "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>ST Subs</title>" +
+                 "<body style=\"font-family:system-ui;padding:2em\"><h2>Giriş tamam / Signed in</h2>" +
+-                "<p>CouchSubs'a dönebilirsiniz.<br>You can return to CouchSubs.</p>"
++                "<p>ST Subs'a dönebilirsiniz.<br>You can return to ST Subs.</p>"
+             else "Not found"
+             val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; else -> "Not Found" }
+             val body = page.toByteArray(Charsets.UTF_8)
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
+index 38eff14..b751565 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
+@@ -89,7 +89,7 @@ fun PipSubtitleView(status: LiveStatus) {
+         if (image != null) {
+             Image(image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+         } else {
+-            Text("CouchSubs", color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
++            Text("ST Subs", color = Color.White.copy(alpha = 0.5f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                 modifier = Modifier.align(Alignment.Center))
+         }
+         val line = status.current.trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
-index 8005cb5..91ee407 100644
+index 8005cb5..bed0318 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
-@@ -7,32 +7,29 @@ package com.couchsubs.mobile.ui
+@@ -7,32 +7,30 @@ package com.couchsubs.mobile.ui
  import android.content.ActivityNotFoundException
  import android.content.Intent
  import android.net.Uri
 -import androidx.compose.foundation.Image
  import androidx.compose.foundation.clickable
++import androidx.compose.foundation.isSystemInDarkTheme
++import androidx.compose.ui.graphics.Color
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.fillMaxWidth
@@ -295,7 +394,6 @@ index 8005cb5..91ee407 100644
  import androidx.compose.ui.semantics.onClick
  import androidx.compose.ui.semantics.role
 +import androidx.compose.ui.text.font.FontWeight
-+import androidx.compose.ui.text.style.TextAlign
  import androidx.compose.ui.unit.dp
 +import androidx.compose.ui.unit.sp
  import com.couchsubs.mobile.R
@@ -305,7 +403,7 @@ index 8005cb5..91ee407 100644
  
  @Composable
  fun DeveloperSignature() {
-@@ -40,13 +37,10 @@ fun DeveloperSignature() {
+@@ -40,15 +38,13 @@ fun DeveloperSignature() {
      val label = stringResource(R.string.developer_a11y)
      fun open() {
          try {
@@ -319,8 +417,11 @@ index 8005cb5..91ee407 100644
 -    val logo = if (Tokens.Color.bg.luminance() < 0.5f) R.drawable.enmera_logo_white else R.drawable.enmera_logo_black
      Column(
          Modifier.fillMaxWidth().padding(top = Tokens.Space.screen)
++            .clickable(onClick = ::open)
              .clearAndSetSemantics {
-@@ -58,10 +52,14 @@ fun DeveloperSignature() {
+                 contentDescription = label
+                 role = Role.Button
+@@ -58,10 +54,9 @@ fun DeveloperSignature() {
          verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair),
      ) {
          Text(stringResource(R.string.developer_label), style = Tokens.Type.caption, color = Tokens.Color.secondary)
@@ -329,16 +430,49 @@ index 8005cb5..91ee407 100644
 -            modifier = Modifier.clickable(onClick = ::open).padding(horizontal = Tokens.Space.tile, vertical = Tokens.Space.gap)
 -                .height(20.dp).alpha(0.85f),
 +        Text(
-+            "ST STUDIO", style = Tokens.Type.caption.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = 2.sp),
-+            color = Tokens.Color.accentText,
-+        )
-+        Text(
-+            "CouchSubs © 2026 Sinan Yorulmaz · AGPL-3.0\nST STUDIO tarafından değiştirildi: 2026-12-22",
-+            style = Tokens.Type.caption, color = Tokens.Color.secondary, textAlign = TextAlign.Center,
-+            modifier = Modifier.clickable(onClick = ::open).padding(Tokens.Space.gap),
++            "ST Studio", style = Tokens.Type.caption.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp, letterSpacing = 2.sp),
++            color = if (isSystemInDarkTheme()) Color.White else Tokens.Color.text,
          )
      }
  }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
+index 1f189b1..a2e7520 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
+@@ -91,6 +91,9 @@ private fun GameAskCard() {
+         Text(stringResource(R.string.game_ask_body), style = Tokens.Type.caption, color = Tokens.Color.secondary)
+         Field(query, { query = it }, stringResource(R.string.game_ask_search),
+             keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
++        if (last != null && typed.isEmpty()) {
++            SecondaryButton("Son oynanan oyun: $last", Modifier.fillMaxWidth()) { PlayedGame.choose(last) }
++        }
+         Column {
+             suggestions.forEachIndexed { index, name ->
+                 if (index > 0) HorizontalDivider(color = Tokens.Color.border)
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
+index 24114e0..3e487b3 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
+@@ -101,5 +101,5 @@ private fun HistoryRow(entry: SubtitleHistory.Entry) {
+ }
+ 
+ private fun copy(context: Context, text: String) {
+-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("CouchSubs", text))
++    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ST Subs", text))
+ }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
+index 9d9bb28..7c888ce 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
+@@ -103,7 +103,7 @@ internal fun shareLogs(context: Context) {
+         val uri = FileProvider.getUriForFile(app, "${app.packageName}.logs", file)
+         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+             .putExtra(Intent.EXTRA_STREAM, uri)
+-            .putExtra(Intent.EXTRA_SUBJECT, "CouchSubs ${LogShare.FILE_NAME}")
++            .putExtra(Intent.EXTRA_SUBJECT, "ST Subs ${LogShare.FILE_NAME}")
+             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+         send.clipData = ClipData.newRawUri(LogShare.FILE_NAME, uri)
+         Handler(Looper.getMainLooper()).post {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 index 4e68a49..fa65ccb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
@@ -400,7 +534,7 @@ index d92f4b1..0e5c702 100644
                      InfoCard(listOf(
                          { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
-index cc3cee1..984588b 100644
+index cc3cee1..d569a6b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 @@ -71,9 +71,9 @@ import kotlinx.coroutines.withContext
@@ -448,6 +582,31 @@ index cc3cee1..984588b 100644
                              }
                          }
                      }
+@@ -454,7 +437,7 @@ private fun ObsOnlyAddress() {
+             Text(shown, style = Tokens.Type.caption.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace), color = Tokens.Color.text)
+         }
+         SecondaryButton(stringResource(if (copied) R.string.history_copied else R.string.history_copy), Modifier.fillMaxWidth()) {
+-            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("CouchSubs", shown))
++            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("ST Subs", shown))
+             copied = true
+         }
+     }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
+index ae6cf01..6b842b9 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
+@@ -958,9 +958,9 @@ fun LogoMark(height: Dp = 24.dp) {
+ /** Logo + "CouchSubs" (ana ekranın üst satırı). */
+ @Composable
+ fun Brand() {
+-    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "CouchSubs" }, verticalAlignment = Alignment.CenterVertically,
++    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "ST Subs" }, verticalAlignment = Alignment.CenterVertically,
+         horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+         LogoMark(24.dp)
+-        Text("CouchSubs", style = Tokens.Type.headline.copy(fontWeight = FontWeight.Bold), color = Tokens.Color.text)
++        Text("ST Subs", style = Tokens.Type.headline.copy(fontWeight = FontWeight.Bold), color = Tokens.Color.text)
+     }
+ }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 index 575ce72..b11dfeb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
@@ -503,8 +662,21 @@ index 575ce72..b11dfeb 100644
      SettingsPageId.ADVANCED -> Tokens.Color.live
      SettingsPageId.DUBBING -> Tokens.Color.plum
      SettingsPageId.EXTRA_AREAS -> Tokens.Color.teal
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
+index 6acf20f..ed27616 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
+@@ -172,7 +172,7 @@ class PhoneSubtitleActivity : ComponentActivity() {
+                     }
+                     // Altyazı ekranın tamamını kullanır (ipucu satırının yeri dahil); sığmazsa küçülür, taşınınca ekrandan
+                     // çıkmaz; altyazı varken ipucu gizlenir (#1903).
+-                    val currentText = status.current.ifEmpty { if (status.running) "" else "CouchSubs" }
++                    val currentText = status.current.ifEmpty { if (status.running) "" else "ST Subs" }
+                     PhoneSubtitleStack(
+                         previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
+                         current = currentText, showHint = status.current.isEmpty(),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-index ba21f10..f22466a 100644
+index ba21f10..6c8289a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 @@ -104,7 +104,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
@@ -516,8 +688,53 @@ index ba21f10..f22466a 100644
              { SectionRow(item.icon, item.tint(), stringResource(item.title), stringResource(item.hint)) { page = item.name } }
          })
          // Künye (iPhone ile aynı): logo, uygulama adı, sürüm ve telif (Enmera adına), hesapsız ve ücretsiz.
+@@ -112,7 +112,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
+             modifier = Modifier.padding(top = Tokens.Space.inline)) {
+             LogoMark(28.dp)
+             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.micro)) {
+-                Text("CouchSubs", style = Tokens.Type.headline, color = Tokens.Color.text)
++                Text("ST Subs", style = Tokens.Type.headline, color = Tokens.Color.text)
+                 Text("${BuildConfig.VERSION_NAME} · " + stringResource(R.string.settings_copyright), style = Tokens.Type.small, color = Tokens.Color.secondary)
+                 Text(stringResource(R.string.perde_free_no_account), style = Tokens.Type.small, color = Tokens.Color.tertiary)
+             }
+@@ -219,10 +219,11 @@ internal fun AboutDialog(onDismiss: () -> Unit) {
+     if (sendingLog) LogSendDialog { sendingLog = false }
+     androidx.compose.material3.AlertDialog(
+         onDismissRequest = onDismiss,
+-        title = { Text("CouchSubs ${BuildConfig.VERSION_NAME}") },
++        title = { Text("ST Subs ${BuildConfig.VERSION_NAME}") },
+         text = {
+             Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Tokens.Space.inline)) {
+-                Text("© 2026 Enmera", style = Tokens.Type.caption, color = Tokens.Color.secondary)
++                Text("© 2026 Enmera\nCouchSubs © 2026 Sinan Yorulmaz · AGPL-3.0\nST Studio tarafından değiştirildi: 2026-12-22",
++                    style = Tokens.Type.caption, color = Tokens.Color.secondary)
+                 Text(stringResource(R.string.about_body), style = Tokens.Type.body, color = Tokens.Color.secondary)
+                 // Uygulamanın günlükleri tek dosyada, kişisel veri maskelenmiş (iPhone'da da aynı; masaüstünde "Günlük
+                 // dosyasını göster").
+@@ -266,7 +267,7 @@ internal fun LogSendDialog(onDismiss: () -> Unit) {
+                         Text(stringResource(R.string.log_sent, done.code), style = Tokens.Type.headline, color = Tokens.Color.text)
+                         androidx.compose.material3.OutlinedButton({
+                             context.getSystemService(android.content.ClipboardManager::class.java)
+-                                ?.setPrimaryClip(android.content.ClipData.newPlainText("CouchSubs", done.code))
++                                ?.setPrimaryClip(android.content.ClipData.newPlainText("ST Subs", done.code))
+                             copied = true
+                         }) { Text(stringResource(if (copied) R.string.history_copied else R.string.history_copy)) }
+                         Text(stringResource(R.string.log_sent_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
+index d5c226c..8c8c3af 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
+@@ -65,7 +65,7 @@ fun SecondScreenTile(modifier: Modifier = Modifier, version: Int = 0) {
+             Text(address, style = Tokens.Type.caption.copy(fontFamily = FontFamily.Monospace), color = Tokens.Color.text)
+         }
+         SecondaryButton(stringResource(if (copied) R.string.history_copied else R.string.history_copy)) {
+-            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("CouchSubs", address))
++            context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("ST Subs", address))
+             copied = true
+         }
+         Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..0c2d31b 100644
+index 2f822ad..353d49d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -107,14 +107,18 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
@@ -602,6 +819,15 @@ index 2f822ad..0c2d31b 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
+@@ -842,7 +859,7 @@ private fun ObsAddress() {
+         }
+         Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+             SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
+-                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("CouchSubs", shown))
++                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("ST Subs", shown))
+                 addressCopied = true
+             }
+             SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
 index 0000000..2b61449
@@ -809,6 +1035,19 @@ index 0000000..2b61449
 +    }
 +    if (active) SecondaryButton("Kapat (genel ayarlar)", Modifier.fillMaxWidth()) { restore(context); active = false }
 +}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
+index 1156b11..7cf2225 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
+@@ -612,7 +612,7 @@ internal fun phoneIpv4Address(networks: Iterable<NetworkAddressCandidate>): Stri
+ 
+ internal fun shareLog(context: Context, file: File) {
+     val text = runCatching { file.readText().takeLast(60_000) }.getOrDefault("")
+-    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "CouchSubs tvinstall.log")
++    val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "ST Subs tvinstall.log")
+         .putExtra(Intent.EXTRA_TEXT, text)
+     runCatching { context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+ }
 diff --git a/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png b/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png
 index 8c933bc7a4fc3f18c563ab9266623e0da31e3846..b807caaf096e669ae9e5505f8c5b07c2d7ce5e68 100644
 GIT binary patch
@@ -2049,10 +2288,267 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e5..e9462b0 100644
+index 06343e5..80c76c6 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
-@@ -581,7 +581,7 @@
+@@ -3,7 +3,7 @@
+ <!-- İngilizce arayüz (cihaz dili İngilizceyken). Türkçesi values/strings.xml; yeni metin ikisine birden eklenir. -->
+ <resources>
+     <string name="channel_translation">Subtitle translation</string>
+-    <string name="notification_title">CouchSubs is translating</string>
++    <string name="notification_title">ST Subs is translating</string>
+     <string name="notification_text">Reading subtitles and translating them into Turkish; keeps going while the screen is locked</string>
+     <string name="stop">Stop translation</string>
+     <string name="start">Start translation</string>
+@@ -30,7 +30,7 @@
+     <string name="phase_rejected_code">The PS5 rejected the connection (code %1$s). Another Remote Play app (PS Remote Play) may be open, or the PS5 may be in another session. Close PS Remote Play, restart the PS5, then try again.</string>
+     <string name="phase_rejected">The PS5 didn\'t start the session. Another Remote Play app (PS Remote Play) may be open, or the PS5 may be in another session. Close PS Remote Play, restart the PS5, then try again.</string>
+     <string name="phase_registration_invalid">The PS5 didn\'t accept this pairing. Pair the PS5 again with the second account in Settings.</string>
+-    <string name="phase_console_closed_repeatedly">The PS5 ended Remote Play. While playing, choose your own main account on the PS5; don\'t play with the second account CouchSubs uses.</string>
++    <string name="phase_console_closed_repeatedly">The PS5 ended Remote Play. While playing, choose your own main account on the PS5; don\'t play with the second account ST Subs uses.</string>
+     <string name="phase_reconnect_gave_up">The connection to the PS5 kept dropping, so reconnecting stopped. Make sure the PS5 is on and on the same network, then press Reconnect.</string>
+     <string name="phase_unreachable">Can\'t reach the PS5. It will reconnect on its own when the PS5 is back on the network.</string>
+     <string name="phase_console_closed">The PS5 ended Remote Play. This usually happens when the user is switched on the PS5 during the game. Reconnecting…</string>
+@@ -45,7 +45,7 @@
+     <string name="error_not_paired">Sign in to PSN and pair your PS5 first.</string>
+     <string name="error_native">The Remote Play library could not be loaded on this device.</string>
+     <string name="error_port">The subtitle server could not start (port 8787 is in use).</string>
+-    <string name="server_port_busy">Port 8787 is being used by another app (the TV may not find you); close that app and reopen CouchSubs.</string>
++    <string name="server_port_busy">Port 8787 is being used by another app (the TV may not find you); close that app and reopen ST Subs.</string>
+     <string name="error_translation">Translation is unavailable right now; retrying.</string>
+     <string name="error_model">The free translation model could not be downloaded. Try again and share the error log if it persists.</string>
+     <string name="error_model_network">The translation model download failed due to a network issue. Check your connection and DNS/VPN settings, then try again.</string>
+@@ -89,7 +89,7 @@
+     <string name="psn_browser">Open in browser</string>
+     <string name="psn_browser_reopen">Open the browser again</string>
+     <string name="psn_browser_title">Sign in in the browser</string>
+-    <string name="psn_browser_body">Sign in with your second account in the browser that opens. When you finish, the browser does not come back to the app by itself: it stays on a remoteplay.dl.playstation.net page that only says \"redirect\". Tap the address bar, copy the whole address and switch back to CouchSubs. The app picks up the copied address by itself; if it does not, paste it below and tap Next.</string>
++    <string name="psn_browser_body">Sign in with your second account in the browser that opens. When you finish, the browser does not come back to the app by itself: it stays on a remoteplay.dl.playstation.net page that only says \"redirect\". Tap the address bar, copy the whole address and switch back to ST Subs. The app picks up the copied address by itself; if it does not, paste it below and tap Next.</string>
+     <string name="psn_browser_google">Google sign-in does not open inside the app (Google does not allow it), so sign-in moved to the browser. You can choose \"Continue with Google\" there again.</string>
+     <string name="psn_browser_field">Page address</string>
+     <string name="psn_browser_wrong">This address has no sign-in code. It should start with https://remoteplay.dl.playstation.net/remoteplay/redirect?code=</string>
+@@ -120,7 +120,7 @@
+     <string name="pair_failed">Pairing failed: %1$s</string>
+     <string name="target_title">Where should subtitles appear?</string>
+     <string name="target_tv">On the TV, over the game</string>
+-    <string name="target_tv_body">The CouchSubs TV app finds this phone by itself when opened. You can install the TV app from this phone in Settings; no computer needed.</string>
++    <string name="target_tv_body">The ST Subs TV app finds this phone by itself when opened. You can install the TV app from this phone in Settings; no computer needed.</string>
+     <string name="target_phone">On this phone</string>
+     <string name="target_both">Both</string>
+     <string name="target_both_note">On the TV and on this phone</string>
+@@ -129,7 +129,7 @@
+     <string name="target_obs_body">Subtitles go only to OBS. The TV is not searched for and this phone shows no subtitle screen. In OBS on a computer on the same Wi-Fi, add a Browser source with this address (width 1920, height 1080).</string>
+     <string name="main_target_both">%1$s and this phone</string>
+     <string name="target_tvs_none">No TV seen on the network (it may be off; that\'s fine).</string>
+-    <string name="target_tvs_none_help">No TV seen on the network. Is the TV on and on the same Wi-Fi? If the CouchSubs app is not on the TV, tap “Install the TV app from this phone” below. Using a monitor or a non-smart TV? Choose “On this phone”.</string>
++    <string name="target_tvs_none_help">No TV seen on the network. Is the TV on and on the same Wi-Fi? If the ST Subs app is not on the TV, tap “Install the TV app from this phone” below. Using a monitor or a non-smart TV? Choose “On this phone”.</string>
+ 
+     <string name="main_phone_view">Subtitle screen</string>
+     <string name="main_target">Subtitles</string>
+@@ -220,7 +220,7 @@
+     <string name="settings_display_mode_auto">Automatic</string>
+     <string name="settings_display_mode_in_app">Inside the app</string>
+     <string name="settings_display_mode_overlay">Overlay</string>
+-    <string name="settings_display_mode_note">Automatic uses Overlay whenever the TV app allows it: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. On some TVs the picture stays black inside the CouchSubs TV app. To show the PS5 inside the CouchSubs TV app instead, choose Inside the app; the TV app then never switches to Overlay by itself: if no picture arrives, it reopens the HDMI input and lists the inputs, and you can choose Overlay there. With Overlay the TV also keeps its picture mode, Game mode and HDR. The TV app from Google Play has no Overlay mode: there Automatic stays inside the app, and the TV says so on screen if Overlay is chosen.</string>
++    <string name="settings_display_mode_note">Automatic uses Overlay whenever the TV app allows it: the TV shows the PS5 on its own HDMI input and the subtitles appear on top. On some TVs the picture stays black inside the ST Subs TV app. To show the PS5 inside the ST Subs TV app instead, choose Inside the app; the TV app then never switches to Overlay by itself: if no picture arrives, it reopens the HDMI input and lists the inputs, and you can choose Overlay there. With Overlay the TV also keeps its picture mode, Game mode and HDR. The TV app from Google Play has no Overlay mode: there Automatic stays inside the app, and the TV says so on screen if Overlay is chosen.</string>
+     <string name="settings_overlay_zoom">Does the TV zoom the picture?</string>
+     <string name="settings_overlay_zoom_auto">Not sure</string>
+     <string name="settings_overlay_zoom_none">No, it doesn\'t zoom</string>
+@@ -230,7 +230,7 @@
+     <string name="settings_screen_on">Keep screen on</string>
+     <string name="settings_screen_on_note">Translation to the TV keeps going when the phone is locked or the screen turns off. While the screen is off, though, Wi-Fi switches to power saving, and on some phones the connection can slow down or drop. The most reliable way is to leave the screen on and turn the brightness down.</string>
+     <string name="background_limit_title">Translation may stop when the phone locks</string>
+-    <string name="background_limit_body">Battery restrictions are on for CouchSubs on this phone. When the screen turns off, the phone\'s battery saver can slow down or cut the connection, or stop translation. In the settings that open, set CouchSubs to Unrestricted under Battery. On Vivo, Xiaomi and Oppo, also allow it to run in the background and to auto-start.</string>
++    <string name="background_limit_body">Battery restrictions are on for ST Subs on this phone. When the screen turns off, the phone\'s battery saver can slow down or cut the connection, or stop translation. In the settings that open, set ST Subs to Unrestricted under Battery. On Vivo, Xiaomi and Oppo, also allow it to run in the background and to auto-start.</string>
+     <string name="background_limit_button">Open battery settings</string>
+     <string name="close">Close</string>
+     <!-- Kendi ürünlerimizin tanıtım popup'ı (promo.json) -->
+@@ -264,11 +264,11 @@
+     <string name="psn_password_safe_note">Sign-in happens on Sony\'s page</string>
+     <string name="psn_why">Why a second account?</string>
+     <string name="psn_why_body">When Remote Play connects with the same account, it takes over your session and controller. The second account only receives the picture; you keep playing with your own account and controller. The account is free, no PS Plus needed.</string>
+-    <string name="subtitle_off_tip">Turn on the game\'s own subtitles: CouchSubs reads the English subtitles on screen, not the audio.</string>
++    <string name="subtitle_off_tip">Turn on the game\'s own subtitles: ST Subs reads the English subtitles on screen, not the audio.</string>
+     <string name="game_phone_hint">The phone translation is off. Turn it on?</string>
+     <string name="game_phone_hint_turn_on">Turn On</string>
+-    <string name="psn_main_account_steps">To play without the connection dropping: 1. On the PS5, start the game with your MAIN account first. 2. Then start translating. 3. Don\'t switch users during the game; when you turn on the controller, choose your MAIN account. Don\'t play with the second account CouchSubs signs in with, or the controller will turn off by itself or won\'t work in the game.</string>
+-    <string name="psn_main_account">When you turn on the controller to play, choose your MAIN account on the PS5. Don\'t play with the second account CouchSubs signs in with, or the controller will turn off by itself or won\'t work in the game.</string>
++    <string name="psn_main_account_steps">To play without the connection dropping: 1. On the PS5, start the game with your MAIN account first. 2. Then start translating. 3. Don\'t switch users during the game; when you turn on the controller, choose your MAIN account. Don\'t play with the second account ST Subs signs in with, or the controller will turn off by itself or won\'t work in the game.</string>
++    <string name="psn_main_account">When you turn on the controller to play, choose your MAIN account on the PS5. Don\'t play with the second account ST Subs signs in with, or the controller will turn off by itself or won\'t work in the game.</string>
+     <string name="pair_found">%1$s found</string>
+     <string name="pair_same_wifi">%1$s · same Wi-Fi</string>
+     <string name="pair_code_note">The code is valid for 5 minutes. If something fails, the reason appears here.</string>
+@@ -292,12 +292,12 @@
+     <string name="target_unlisted">My TV isn\'t listed</string>
+     <string name="target_unlisted_note">Supported TVs</string>
+     <string name="target_unlisted_title">My TV isn\'t listed</string>
+-    <string name="target_unlisted_body">CouchSubs works with LG (webOS 4+), Samsung (Tizen, 2019+) and Android TV / Google TV. Type the TV\'s IP address, or choose Android TV: its CouchSubs app finds this phone by itself.</string>
++    <string name="target_unlisted_body">ST Subs works with LG (webOS 4+), Samsung (Tizen, 2019+) and Android TV / Google TV. Type the TV\'s IP address, or choose Android TV: its ST Subs app finds this phone by itself.</string>
+     <string name="target_ip_hint">IP address, e.g. 192.168.1.20</string>
+     <string name="target_connect">Connect</string>
+     <string name="target_search_again">Search again</string>
+     <string name="target_tv_selected_note">This TV is used when translating. The first time, the TV asks for permission: accept it with the remote.</string>
+-    <string name="target_android_tv_found">The CouchSubs app on Android TV finds this phone by itself when it is opened.</string>
++    <string name="target_android_tv_found">The ST Subs app on Android TV finds this phone by itself when it is opened.</string>
+     <string name="main_ready">Ready</string>
+     <string name="main_ready_body">Open the game on your PS5, then start.</string>
+     <string name="main_ready_body_xbox">Open the game on your Xbox, then start.</string>
+@@ -413,16 +413,16 @@
+     <string name="settings_ps5">PS5 and connection</string>
+     <string name="settings_passcode">PS5 login passcode</string>
+     <string name="settings_passcode_field">4 digits</string>
+-    <string name="settings_passcode_note">Only needed if the second account has a login passcode on the PS5. CouchSubs enters it when the PS5 asks; it is stored encrypted on the phone.</string>
++    <string name="settings_passcode_note">Only needed if the second account has a login passcode on the PS5. ST Subs enters it when the PS5 asks; it is stored encrypted on the phone.</string>
+     <string name="settings_about">About</string>
+     <string name="settings_copyright">© 2026 Enmera · AGPL-3.0</string>
+-    <string name="about_body">CouchSubs is free and open source (AGPL-3.0). Remote Play uses chiaki-ng (AGPL-3.0).</string>
++    <string name="about_body">ST Subs is free and open source (AGPL-3.0). Remote Play uses chiaki-ng (AGPL-3.0).</string>
+     <string name="about_source">Source code</string>
+     <string name="share_logs">Share logs</string>
+     <string name="share_logs_note">Attach this file to your GitHub issue when reporting a problem, or send it to us.</string>
+     <string name="log_send">Send log</string>
+     <string name="log_send_title">Send the log?</string>
+-    <string name="log_send_body">The log is sent to the CouchSubs server and deleted after 30 days. It contains device and network details (local addresses, PS5/Xbox name), settings and game text read from the screen. Your account password, PSN/Xbox session keys and translation engine keys are not sent.</string>
++    <string name="log_send_body">The log is sent to the ST Subs server and deleted after 30 days. It contains device and network details (local addresses, PS5/Xbox name), settings and game text read from the screen. Your account password, PSN/Xbox session keys and translation engine keys are not sent.</string>
+     <string name="log_send_confirm">Send</string>
+     <string name="log_sending">Sending…</string>
+     <string name="log_sent">Sent. Your code: %1$s</string>
+@@ -433,20 +433,20 @@
+     <string name="main_packs_off">Off</string>
+     <string name="packs_free">Free</string>
+     <string name="packs_free_count">Free · %1$d games</string>
+-    <string name="profile_no_account">CouchSubs has no accounts: your settings stay only on this phone. The app and game packs are free.</string>
++    <string name="profile_no_account">ST Subs has no accounts: your settings stay only on this phone. The app and game packs are free.</string>
+     <string name="notify_disconnect">When the PS5 connection drops</string>
+     <string name="notify_disconnect_xbox">When the Xbox connection drops</string>
+     <string name="settings_background_pip">Keep translating in the background (Picture in Picture)</string>
+-    <string name="settings_background_pip_short">When you leave CouchSubs while translating, the game picture and the live subtitle stay in a small window; reading and sending to the TV continue.</string>
++    <string name="settings_background_pip_short">When you leave ST Subs while translating, the game picture and the live subtitle stay in a small window; reading and sending to the TV continue.</string>
+     <string name="tvinstall_entry">Install the TV app from this phone</string>
+-    <string name="tvinstall_any_body">Installs and updates the CouchSubs TV app on your Samsung, LG or Android TV from this phone, without a computer. Looking for the TV on your network; you can change the brand later.</string>
++    <string name="tvinstall_any_body">Installs and updates the ST Subs TV app on your Samsung, LG or Android TV from this phone, without a computer. Looking for the TV on your network; you can change the brand later.</string>
+     <string name="tvapp_update_title">A new version of the TV app is available</string>
+-    <string name="tvapp_update_body">CouchSubs on the %1$s TV is %2$s, this phone has %3$s. Updating takes about a minute; keep the TV on and on the same Wi-Fi.</string>
++    <string name="tvapp_update_body">ST Subs on the %1$s TV is %2$s, this phone has %3$s. Updating takes about a minute; keep the TV on and on the same Wi-Fi.</string>
+     <string name="tvapp_update_button">Update the TV app</string>
+     <string name="tvapp_update_short">Update available: %1$s</string>
+-    <string name="tvapp_stale_running">CouchSubs on the TV is still running an old version (%1$s). On the TV, close CouchSubs and open it again.</string>
++    <string name="tvapp_stale_running">ST Subs on the TV is still running an old version (%1$s). On the TV, close ST Subs and open it again.</string>
+     <string name="tvinstall_title">Install the TV app</string>
+-    <string name="tvinstall_body">Installs the CouchSubs TV app on your Samsung TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
++    <string name="tvinstall_body">Installs the ST Subs TV app on your Samsung TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
+     <string name="tvinstall_supported">Samsung TVs and smart monitors (2016 and later; 2016–2018 models are experimental).</string>
+     <string name="tvinstall_tvs">Samsung TVs on the network</string>
+     <string name="tvinstall_searching">Looking for TVs…</string>
+@@ -466,7 +466,7 @@
+     <string name="tvinstall_step4">4. Restart the TV: hold the power button on the remote and keep holding until the TV turns off and comes back on with the Samsung logo (about 5 seconds); letting go when it turns off only puts it on standby. If no logo appears, unplug the TV for 30 seconds.</string>
+     <string name="tvinstall_phone_ip_unknown">Could not find this phone\'s address; is it on Wi-Fi?</string>
+     <string name="tvinstall_signin_note">The first install asks you to sign in once with a free Samsung account: Samsung only accepts the app signed with a certificate made for your TV. If the phone\'s address changes, repeat the Host PC IP step.</string>
+-    <string name="tvinstall_source_switch">If the TV keeps switching to HDMI 1 or another source while the CouchSubs TV app is open, turn off Anynet+ (HDMI-CEC) and Auto Source Switching on the TV: Settings › All Settings › Connection › External Device Manager.</string>
++    <string name="tvinstall_source_switch">If the TV keeps switching to HDMI 1 or another source while the ST Subs TV app is open, turn off Anynet+ (HDMI-CEC) and Auto Source Switching on the TV: Settings › All Settings › Connection › External Device Manager.</string>
+     <string name="tvinstall_button">Install and open</string>
+     <string name="tvinstall_retry">Try again</string>
+     <string name="tvinstall_step_connecting">Connecting to the TV…</string>
+@@ -478,10 +478,10 @@
+     <string name="tvinstall_step_uninstalling">Removing the old copy from the TV…</string>
+     <string name="tvinstall_step_launching">Opening the app on the TV…</string>
+     <string name="tvinstall_step_play">The Google Play page opened on the TV: press Install (or Update) with the TV remote. The app opens by itself once it is installed.</string>
+-    <string name="tvinstall_done">Installed: CouchSubs %1$s is opening on the TV.</string>
+-    <string name="tvinstall_next">CouchSubs opens its waiting screen on the TV. Even if it mentions a computer, that is not an error: the TV is waiting for the phone. Now tap Start translation on the home screen; the TV finds this phone by itself.</string>
++    <string name="tvinstall_done">Installed: ST Subs %1$s is opening on the TV.</string>
++    <string name="tvinstall_next">ST Subs opens its waiting screen on the TV. Even if it mentions a computer, that is not an error: the TV is waiting for the phone. Now tap Start translation on the home screen; the TV finds this phone by itself.</string>
+     <string name="tvinstall_go_home">Go to the home screen</string>
+-    <string name="tvinstall_up_to_date">CouchSubs %1$s is already on the TV; opening it.</string>
++    <string name="tvinstall_up_to_date">ST Subs %1$s is already on the TV; opening it.</string>
+     <string name="tvinstall_details">Details: %1$s</string>
+     <string name="tvinstall_share_log">Share the install log</string>
+     <string name="tvinstall_signin_title">Samsung sign-in</string>
+@@ -489,32 +489,32 @@
+     <string name="tvinstall_signin_loading">Opening Samsung\'s sign-in page…</string>
+     <string name="tvinstall_signin_loading_hint">If the page doesn\'t appear, tap Open in browser above to sign in in your phone\'s browser.</string>
+     <string name="tvinstall_signin_failed">Samsung\'s sign-in page didn\'t open</string>
+-    <string name="tvinstall_signin_failed_hint">You can try again, or sign in in your phone\'s browser. When you\'re done, come back to CouchSubs; the install continues by itself.</string>
++    <string name="tvinstall_signin_failed_hint">You can try again, or sign in in your phone\'s browser. When you\'re done, come back to ST Subs; the install continues by itself.</string>
+     <string name="webview_out_of_memory">The phone ran out of memory for the in-app browser. Close apps running in the background and try again, or sign in in your browser.</string>
+     <string name="tvinstall_maintenance">If the TV shows “Server under maintenance”, it cannot reach Samsung\'s servers: check the TV\'s internet connection and its date and time, restart the TV and try again.</string>
+-    <string name="tvinstall_samsung_server">If the TV shows “Unable to connect to Samsung server” (AS400): this warning comes from the TV itself; the TV can\'t reach Samsung\'s servers. Check the TV\'s internet connection, unplug the TV and plug it back in after 30 seconds. To install CouchSubs, enter this device\'s address as Host PC IP.</string>
++    <string name="tvinstall_samsung_server">If the TV shows “Unable to connect to Samsung server” (AS400): this warning comes from the TV itself; the TV can\'t reach Samsung\'s servers. Check the TV\'s internet connection, unplug the TV and plug it back in after 30 seconds. To install ST Subs, enter this device\'s address as Host PC IP.</string>
+     <string name="tvinstall_err_unreachable">The TV did not accept this phone. In the TV\'s Developer mode window, check that Host PC IP is this phone\'s address (%1$s), then restart the TV fully: hold the power button until the Samsung logo appears (about 5 seconds), or unplug the TV for 30 seconds.</string>
+     <string name="tvinstall_err_other_network">The TV (%1$s) and this phone (%2$s) are on different networks, so the TV refuses the phone. Connect both to the same Wi-Fi (not a guest network or a second router), type the phone\'s new address as Host PC IP on the TV, then restart the TV fully (hold the power button until the Samsung logo appears, about 5 seconds).</string>
+     <string name="tvinstall_err_not_restarted">The TV\'s settings are right (Developer mode on, Host PC IP %1$s), but the TV has not fully restarted since then, so it does not accept the phone yet. Hold the power button on the remote until the TV turns off and comes back on with the Samsung logo (about 5 seconds), or unplug the TV for 30 seconds, then try again.</string>
+     <string name="tvinstall_err_other_ip">The TV\'s Host PC IP is %1$s, but this phone\'s address is %2$s. In the TV\'s Developer mode window, set Host PC IP to %2$s, then restart the TV fully (hold the power button until the Samsung logo appears, about 5 seconds).</string>
+     <string name="tvinstall_err_dev_off">Developer mode is off on the TV. Turn it on with the steps above, type this phone\'s address (%1$s) as Host PC IP, then restart the TV fully (hold the power button until the Samsung logo appears, about 5 seconds).</string>
+     <string name="tvinstall_host_pc_steps">On the TV: Apps › press 1 2 3 4 5 › Developer mode On, Host PC IP = this device\'s IP (%1$s), then restart the TV.</string>
+-    <string name="tvinstall_err_too_old">This Samsung TV is too old for the CouchSubs TV app (2016 models and later are supported).</string>
++    <string name="tvinstall_err_too_old">This Samsung TV is too old for the ST Subs TV app (2016 models and later are supported).</string>
+     <string name="tvinstall_err_login">Samsung sign-in did not complete. Try again and finish signing in on the page that opens.</string>
+     <string name="tvinstall_err_certificate">Samsung did not issue the signing certificate. Try again in a few minutes.</string>
+     <string name="tvinstall_err_space">The TV is out of free space. Remove an app you do not use from the TV and try again.</string>
+-    <string name="tvinstall_err_mismatch">A CouchSubs TV app signed on another device is still on the TV and could not be removed. On the TV, open Apps, select CouchSubs, delete it and try again.</string>
+-    <string name="tvinstall_err_rejected">The TV did not accept the signing certificate. Make sure the TV is connected to the internet (it checks the certificate with Samsung) and its date and time are right (Settings › General › System Manager › Time), then try again. CouchSubs gets a new certificate, so you sign in to Samsung once more.</string>
++    <string name="tvinstall_err_mismatch">A ST Subs TV app signed on another device is still on the TV and could not be removed. On the TV, open Apps, select ST Subs, delete it and try again.</string>
++    <string name="tvinstall_err_rejected">The TV did not accept the signing certificate. Make sure the TV is connected to the internet (it checks the certificate with Samsung) and its date and time are right (Settings › General › System Manager › Time), then try again. ST Subs gets a new certificate, so you sign in to Samsung once more.</string>
+     <string name="tvinstall_err_clock">The TV\'s clock is behind, so the new certificate is not valid for it yet. Set the TV\'s date and time (Settings › General › System Manager › Time) or wait a few minutes, then try again.</string>
+-    <string name="tvinstall_err_blocked">The TV refuses CouchSubs because an earlier CouchSubs is still registered on it (Tizen error 118, -22), even if it no longer appears among the apps. If CouchSubs is among the TV\'s apps, delete it there and try again. Otherwise reset Smart Hub (Settings › Support › Device Care › Self Diagnosis › Reset Smart Hub) and try again. Resetting Smart Hub also removes the other apps you downloaded.</string>
++    <string name="tvinstall_err_blocked">The TV refuses ST Subs because an earlier ST Subs is still registered on it (Tizen error 118, -22), even if it no longer appears among the apps. If ST Subs is among the TV\'s apps, delete it there and try again. Otherwise reset Smart Hub (Settings › Support › Device Care › Self Diagnosis › Reset Smart Hub) and try again. Resetting Smart Hub also removes the other apps you downloaded.</string>
+     <string name="tvinstall_err_connection">The connection to the TV dropped during the install. Keep the TV on and on the same Wi-Fi as this phone, keep the phone\'s screen on, then try again.</string>
+     <string name="tvinstall_err_failed">The TV app could not be installed. Try again; if it fails again, send us the install log.</string>
+     <string name="tvinstall_err_package_missing">This phone app does not contain the TV package. Update the app and try again.</string>
+     <string name="tvinstall_brand_samsung">Samsung</string>
+     <string name="tvinstall_brand_android">Android TV</string>
+     <string name="tvinstall_brand_lg">LG</string>
+-    <string name="tvinstall_lg_body">Installs the CouchSubs TV app on your LG TV (webOS) from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
+-    <string name="tvinstall_lg_supported">Needs LG\'s Developer Mode app on the TV and a free LG developer account. CouchSubs extends the developer mode session for you.</string>
++    <string name="tvinstall_lg_body">Installs the ST Subs TV app on your LG TV (webOS) from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
++    <string name="tvinstall_lg_supported">Needs LG\'s Developer Mode app on the TV and a free LG developer account. ST Subs extends the developer mode session for you.</string>
+     <string name="tvinstall_lg_tvs">LG TVs on the network</string>
+     <string name="tvinstall_lg_none">No LG TV found. Is the TV on and on the same Wi-Fi? You can also type its address below (on the TV: Settings › General › Network › the connected network).</string>
+     <string name="tvinstall_lg_passphrase">Passphrase (on the TV screen, 6 characters)</string>
+@@ -526,7 +526,7 @@
+     <string name="tvinstall_lg_step2">2. On the TV, install the Developer Mode app from the LG Content Store, open it, sign in with your account and turn on Dev Mode Status. The TV restarts.</string>
+     <string name="tvinstall_lg_step3">3. Open the Developer Mode app again and turn on Key Server. Leave the app on screen; a 6-character Passphrase appears at the bottom left.</string>
+     <string name="tvinstall_lg_step4">4. Type the Passphrase above and press Install and open. The passphrase is only needed for the first install.</string>
+-    <string name="tvinstall_lg_session_note">Developer mode stays on for at most 1000 hours. CouchSubs extends it by itself once a day while the phone can reach the TV.</string>
++    <string name="tvinstall_lg_session_note">Developer mode stays on for at most 1000 hours. ST Subs extends it by itself once a day while the phone can reach the TV.</string>
+     <string name="tvinstall_lg_tv_says">TV says: %1$s</string>
+     <string name="tvinstall_lg_err_unreachable">The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that Dev Mode Status is on in the Developer Mode app.</string>
+     <string name="tvinstall_lg_err_restart_needed">Developer mode looks on (the TV\'s Key Server answers), but the TV refuses the install connection. Unplug the TV for 30 seconds and plug it back in (or press RESTART in the Developer Mode app), then open the Developer Mode app, check that Dev Mode Status is on, turn on Key Server and try again. On some TVs that use webOS Hub this connection may be closed in the TV\'s software; the TV app then cannot be installed this way.</string>
+@@ -540,7 +540,7 @@
+     <string name="tvinstall_step_pairing">Pairing with the TV…</string>
+     <string name="tvinstall_step_approve">On the TV, answer Allow to “Allow USB debugging?” (tick “Always allow from this device”).</string>
+     <string name="tvinstall_step_key">Getting the developer key from the TV…</string>
+-    <string name="tvinstall_android_body">Installs the CouchSubs Android TV app on your Android TV or Google TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
++    <string name="tvinstall_android_body">Installs the ST Subs Android TV app on your Android TV or Google TV from this phone, without a computer. The phone and the TV must be on the same Wi-Fi.</string>
+     <string name="tvinstall_android_supported">Debugging must be on in the TV\'s developer options. Leave it on so updates can be installed.</string>
+     <string name="tvinstall_android_tvs">Android TVs on the network</string>
+     <string name="tvinstall_android_none">No Android TV found. Is the TV on and on the same Wi-Fi? You can also type its address below (on the TV: Settings › Network &amp; Internet › the connected network).</string>
+@@ -560,11 +560,11 @@
+     <string name="tvinstall_android_step1">1. Turn on developer options: on the TV, open Settings › System (or Device Preferences) › About and press the Android TV OS build row 7 times.</string>
+     <string name="tvinstall_android_step2">2. In Settings › System › Developer options, turn on USB debugging. Some TVs also have “Network debugging” or “ADB over network”; turn that on too.</string>
+     <string name="tvinstall_android_step3">3. Press Install and open. When the TV asks “Allow USB debugging?”, tick “Always allow from this device” and choose Allow. If it cannot connect, try the Wireless debugging option (Android 11 and later, Google TV).</string>
+-    <string name="tvinstall_android_wireless_step2">2. Open Settings › Developer options › Wireless debugging and turn it on. Type the “IP address &amp; Port” at the top of that screen as the TV\'s address. If you type only the IP address, CouchSubs looks up the port itself.</string>
++    <string name="tvinstall_android_wireless_step2">2. Open Settings › Developer options › Wireless debugging and turn it on. Type the “IP address &amp; Port” at the top of that screen as the TV\'s address. If you type only the IP address, ST Subs looks up the port itself.</string>
+     <string name="tvinstall_android_wireless_step3">3. The first time, press “Pair device with pairing code”; type the “IP address &amp; Port” and the “Wi-Fi pairing code” from that window (its port is different from the one above), and press Install and open while the window is still open.</string>
+     <string name="tvinstall_android_replace">Remove the TV\'s copy and install</string>
+     <string name="tvinstall_foreign_title">Another App Is Installed</string>
+-    <string name="tvinstall_foreign_body">Another app on this TV is using the CouchSubs identity. Remove it and install CouchSubs?</string>
++    <string name="tvinstall_foreign_body">Another app on this TV is using the ST Subs identity. Remove it and install ST Subs?</string>
+     <string name="tvinstall_foreign_replace">Remove And Install</string>
+     <string name="tvinstall_android_err_unreachable">The TV did not respond. Make sure the TV is on and on the same Wi-Fi as this phone, and that debugging is on in its developer options. With wireless debugging the port changes every time; type the one on the screen.</string>
+     <string name="tvinstall_android_try_wireless">Try with wireless debugging</string>
+@@ -572,16 +572,16 @@
+     <string name="tvinstall_android_err_not_approved">Debugging was not allowed on the TV. Try again and choose Allow on the TV.</string>
+     <string name="tvinstall_android_err_not_paired">The TV does not know this phone. With wireless debugging, pair first: press “Pair device with pairing code” on the TV, type the address and the code from that window and try again.</string>
+     <string name="tvinstall_android_err_pairing">Pairing failed: the code is wrong or the pairing window on the TV closed. Open the window again, type the new code and port and try again.</string>
+-    <string name="tvinstall_android_err_play_copy">CouchSubs on the TV was installed from Google Play and this version could not be installed over it. You can keep using the Play version; Play brings the update itself. To install this version now, the button below removes the TV\'s copy and installs the new one (the TV app\'s settings are deleted).</string>
+-    <string name="tvinstall_android_err_other_copy">CouchSubs TV on the TV is signed with another key (0.9.18 and earlier were signed with an old key) or is newer than this phone\'s, so this version cannot be installed over it. The button below removes the TV\'s copy and installs the new one; the TV app\'s settings are deleted. If that fails, on the TV go to Settings › Apps › CouchSubs TV › Uninstall, then press Install and open here.</string>
+-    <string name="tvinstall_android_err_remove_manually">The old CouchSubs TV could not be removed from the TV, so the new one cannot be installed. Remove it on the TV yourself: Settings › Apps › See all apps › CouchSubs TV › Uninstall. Then press Install and open here.</string>
++    <string name="tvinstall_android_err_play_copy">ST Subs on the TV was installed from Google Play and this version could not be installed over it. You can keep using the Play version; Play brings the update itself. To install this version now, the button below removes the TV\'s copy and installs the new one (the TV app\'s settings are deleted).</string>
++    <string name="tvinstall_android_err_other_copy">ST Subs TV on the TV is signed with another key (0.9.18 and earlier were signed with an old key) or is newer than this phone\'s, so this version cannot be installed over it. The button below removes the TV\'s copy and installs the new one; the TV app\'s settings are deleted. If that fails, on the TV go to Settings › Apps › ST Subs TV › Uninstall, then press Install and open here.</string>
++    <string name="tvinstall_android_err_remove_manually">The old ST Subs TV could not be removed from the TV, so the new one cannot be installed. Remove it on the TV yourself: Settings › Apps › See all apps › ST Subs TV › Uninstall. Then press Install and open here.</string>
+     <string name="history">History</string>
+     <string name="history_note">The last %1$d translated lines are kept on this phone.</string>
+     <string name="history_empty">No subtitles yet. Lines translated in this and earlier sessions appear here.</string>
      <string name="history_copied">Copied</string>
      <string name="history_copy">Copy</string>
      <string name="developer_label">Developer</string>
@@ -2061,6 +2557,101 @@ index 06343e5..e9462b0 100644
      <string name="history_clear">Clear</string>
      <string name="history_clear_title">Clear the history?</string>
      <string name="history_clear_body">All saved lines are removed from this phone.</string>
+@@ -635,8 +635,8 @@
+     <string name="metrics_delay">Delay %1$d ms</string>
+     <string name="settings_test_subtitle">Test on TV</string>
+     <string name="settings_test_needs_start">Start translation first; the test subtitle shows once the TV app connects to the phone.</string>
+-    <string name="settings_test_tv_not_connected">The test subtitle did not reach the TV because the TV app is not connected. Open CouchSubs on the TV. If the TV shows a 6-digit code, don\'t type it anywhere: approve it in the “Pair this TV?” window that opens on this phone, then test again.</string>
+-    <string name="settings_pair_tv_note">Pairing is open for 2 minutes. Open CouchSubs on the TV; if the TV says pairing did not finish, press OK on its remote. When the TV shows a code, approve it in the window that opens on this phone.</string>
++    <string name="settings_test_tv_not_connected">The test subtitle did not reach the TV because the TV app is not connected. Open ST Subs on the TV. If the TV shows a 6-digit code, don\'t type it anywhere: approve it in the “Pair this TV?” window that opens on this phone, then test again.</string>
++    <string name="settings_pair_tv_note">Pairing is open for 2 minutes. Open ST Subs on the TV; if the TV says pairing did not finish, press OK on its remote. When the TV shows a code, approve it in the window that opens on this phone.</string>
+     <string name="test_subtitle_text">This is a test subtitle. Can you see it on top of the game?</string>
+     <!-- Xbox (Beta) -->
+     <string name="error_xbox_not_ready">Sign in with your Microsoft account and choose your Xbox first.</string>
+@@ -671,7 +671,7 @@
+     <string name="xbox_login_button">Sign in with Microsoft</string>
+     <string name="xbox_login_code">Your code (tap to copy):</string>
+     <string name="xbox_login_how">Tap the button to get a code. The Microsoft sign-in page doesn\'t open inside the app: you enter the code at microsoft.com/link in your browser.</string>
+-    <string name="xbox_login_steps">1. The code is copied and microsoft.com/link is open in your browser. If it didn\'t open, tap the link above.\n2. Paste the code, sign in with the Microsoft account you use on your Xbox and allow access.\n3. Come back to CouchSubs; sign-in finishes on its own.</string>
++    <string name="xbox_login_steps">1. The code is copied and microsoft.com/link is open in your browser. If it didn\'t open, tap the link above.\n2. Paste the code, sign in with the Microsoft account you use on your Xbox and allow access.\n3. Come back to ST Subs; sign-in finishes on its own.</string>
+     <string name="xbox_login_copy">Copy the code</string>
+     <string name="xbox_login_no_browser">Couldn\'t open a browser. Open %1$s on another device and enter the code there.</string>
+     <string name="xbox_login_open">Open the Microsoft page</string>
+@@ -704,10 +704,10 @@
+     <string name="channel_connection">Connection</string>
+     <string name="connection_lost_title">PS5 connection lost</string>
+     <string name="connection_lost_title_xbox">Xbox connection lost</string>
+-    <string name="connection_lost_body">Subtitles stopped. Open CouchSubs to reconnect.</string>
++    <string name="connection_lost_body">Subtitles stopped. Open ST Subs to reconnect.</string>
+     <string name="tv_lost_away_title">TV connection lost</string>
+-    <string name="tv_lost_away_body">The TV lost the connection while CouchSubs was in the background. Keep CouchSubs open while you play; open it now and it reconnects by itself.</string>
+-    <string name="tv_lost_away_note">Keep CouchSubs open: the TV lost the connection while CouchSubs was in the background, so subtitles stayed on the phone. Keep the app on screen while you play; it reconnects to the TV by itself.</string>
++    <string name="tv_lost_away_body">The TV lost the connection while ST Subs was in the background. Keep ST Subs open while you play; open it now and it reconnects by itself.</string>
++    <string name="tv_lost_away_note">Keep ST Subs open: the TV lost the connection while ST Subs was in the background, so subtitles stayed on the phone. Keep the app on screen while you play; it reconnects to the TV by itself.</string>
+     <string name="psn_sign_out">Sign out of PSN and reset the account</string>
+     <string name="psn_sign_out_title">Sign out of PSN?</string>
+     <string name="psn_sign_out_body">The second PSN account and the PS5 pairing are removed from this phone. To translate again, sign in with Sony and pair the PS5 again.</string>
+@@ -743,21 +743,21 @@
+     <string name="second_screen_offline">Connect to Wi-Fi to show subtitles on another device.</string>
+     <string name="tv_pair_expired">The pairing request expired. Try again on the TV.</string>
+     <!-- TV uygulamasını kendiliğinden açma: ana ekrandaki yönlendirme ve kurulumun son adımı (Mac/iPhone/Windows ile aynı). -->
+-    <string name="tv_open_on_tv_android">If CouchSubs didn\'t open on the TV by itself, open it on the TV: on Android TV it\'s under Apps.</string>
+-    <string name="tv_open_on_tv_app_list">If CouchSubs didn\'t open on the TV by itself, open it on the TV: it\'s in the TV\'s app list.</string>
++    <string name="tv_open_on_tv_android">If ST Subs didn\'t open on the TV by itself, open it on the TV: on Android TV it\'s under Apps.</string>
++    <string name="tv_open_on_tv_app_list">If ST Subs didn\'t open on the TV by itself, open it on the TV: it\'s in the TV\'s app list.</string>
+     <string name="tv_open_unreachable">Couldn\'t open it automatically: the TV didn\'t answer. Is the TV on and on the same Wi-Fi as this device?</string>
+     <string name="tv_open_not_paired">Couldn\'t open it automatically: this device has no permission from the TV yet. Connect the TV again and allow it on the TV.</string>
+     <string name="tv_open_debug_off">Couldn\'t open it automatically: the TV can\'t be reached for debugging. Is the TV on, with network debugging on in Developer options?</string>
+     <string name="tv_open_debug_not_approved">Couldn\'t open it automatically: the TV hasn\'t allowed debugging from this device. Reinstall the TV app and allow it on the TV.</string>
+-    <string name="tv_open_not_opened">Couldn\'t open it automatically: the TV got the open command but didn\'t open CouchSubs. Open it on the TV with the remote.</string>
+-    <string name="tv_open_host_pc_changed">Couldn\'t open it automatically: this phone\'s address is now %1$s, but the TV\'s Host PC IP is still %2$s, so the TV refuses the phone. Set Host PC IP on the TV to %1$s and restart the TV, or give this phone a fixed IP in the modem so the address doesn\'t change (also turn off the random MAC address for this Wi-Fi on the phone). Until then, open CouchSubs on the TV with the remote.</string>
+-    <string name="tv_open_lg_dev_mode_expired">Couldn\'t open it automatically: the TV answers, but its Developer Mode is off. LG Developer Mode may have expired; when it expires, the TV removes the CouchSubs TV app. On the TV, open the Developer Mode app and sign in (turn Dev Mode Status on if it\'s off), press Extend to extend the session, then reinstall the TV app.</string>
+-    <string name="tv_open_source_switch">The TV switches to the PS5 input by itself and closes CouchSubs. On the TV, turn off Anynet+ (HDMI-CEC) in External Device Manager.</string>
++    <string name="tv_open_not_opened">Couldn\'t open it automatically: the TV got the open command but didn\'t open ST Subs. Open it on the TV with the remote.</string>
++    <string name="tv_open_host_pc_changed">Couldn\'t open it automatically: this phone\'s address is now %1$s, but the TV\'s Host PC IP is still %2$s, so the TV refuses the phone. Set Host PC IP on the TV to %1$s and restart the TV, or give this phone a fixed IP in the modem so the address doesn\'t change (also turn off the random MAC address for this Wi-Fi on the phone). Until then, open ST Subs on the TV with the remote.</string>
++    <string name="tv_open_lg_dev_mode_expired">Couldn\'t open it automatically: the TV answers, but its Developer Mode is off. LG Developer Mode may have expired; when it expires, the TV removes the ST Subs TV app. On the TV, open the Developer Mode app and sign in (turn Dev Mode Status on if it\'s off), press Extend to extend the session, then reinstall the TV app.</string>
++    <string name="tv_open_source_switch">The TV switches to the PS5 input by itself and closes ST Subs. On the TV, turn off Anynet+ (HDMI-CEC) in External Device Manager.</string>
+     <string name="tvinstall_host_pc_fixed">If this phone\'s address keeps changing, give it a fixed IP in the modem (DHCP reservation); on the phone, also turn off the random (private) MAC address for this Wi-Fi network. Then Host PC IP doesn\'t need changing again.</string>
+-    <string name="tv_open_not_installed">Couldn\'t open it automatically: the TV didn\'t confirm that the CouchSubs TV app is installed, so no open command was sent. Install the TV app, then try again. If the TV shows “Unable to connect to Samsung server” (AS400), the TV can\'t reach Samsung\'s servers: check its internet connection and unplug it for 30 seconds.</string>
++    <string name="tv_open_not_installed">Couldn\'t open it automatically: the TV didn\'t confirm that the ST Subs TV app is installed, so no open command was sent. Install the TV app, then try again. If the TV shows “Unable to connect to Samsung server” (AS400), the TV can\'t reach Samsung\'s servers: check its internet connection and unplug it for 30 seconds.</string>
+     <string name="tv_open_try">Try opening automatically</string>
+     <string name="tv_reconnecting">Lost the TV connection, reconnecting…</string>
+-    <string name="tv_open_wizard_note">Every time you start translating, CouchSubs tries to open the TV app by itself. If it doesn\'t open, open CouchSubs on the TV.</string>
++    <string name="tv_open_wizard_note">Every time you start translating, ST Subs tries to open the TV app by itself. If it doesn\'t open, open ST Subs on the TV.</string>
+     <string name="engine_local">Local model</string>
+     <string name="local_ai_address">Server address</string>
+     <string name="local_ai_model">Model name</string>
+@@ -857,7 +857,7 @@
+     <string name="set_linked">Linked</string>
+     <string name="set_sent">Sent</string>
+     <string name="set_pair_the_tv">Pair the TV</string>
+-    <string name="set_open_on_tv">Open CouchSubs on the TV</string>
++    <string name="set_open_on_tv">Open ST Subs on the TV</string>
+     <string name="set_opening_on_tv">Opening on the TV…</string>
+     <string name="set_pairing_waiting">Pairing… Approve the request in the window that opens.</string>
+     <string name="set_tv_open_failed">The TV app did not connect. Make sure the TV is on and on the same network, then try again.</string>
+@@ -873,7 +873,7 @@
+     <string name="set_language_note">Online engines only translate English games. Other game languages use the free translation.</string>
+     <string name="hdmi_step">TV input</string>
+     <string name="hdmi_title">Which TV Input Is the PS5 Plugged Into?</string>
+-    <string name="hdmi_body">CouchSubs opens this input on the TV to show subtitles over the game. If the wrong input is chosen, the screen stays black.</string>
++    <string name="hdmi_body">ST Subs opens this input on the TV to show subtitles over the game. If the wrong input is chosen, the screen stays black.</string>
+     <string name="hdmi_auto">I Don\'t Know, Try Them in Turn</string>
+     <string name="hdmi_auto_note">We open the inputs one by one; you confirm when you see the picture.</string>
+     <string name="hdmi_how">How Do I Tell?</string>
+@@ -1028,9 +1028,9 @@
+     <string name="ss_placement_above_note">The Turkish line sits just above the English subtitle.</string>
+     <string name="ss_placement_below_note">The Turkish line sits just below the English subtitle.</string>
+     <string name="ss_placement_fixed_note">The Turkish line always stays at the height you choose.</string>
+-    <string name="ss_data_privacy_note">How CouchSubs uses your data.</string>
+-    <string name="ss_help_note">Answers to common questions on the CouchSubs site.</string>
+-    <string name="ss_about_note">About CouchSubs</string>
++    <string name="ss_data_privacy_note">How ST Subs uses your data.</string>
++    <string name="ss_help_note">Answers to common questions on the ST Subs site.</string>
++    <string name="ss_about_note">About ST Subs</string>
+     <string name="ss_log_send_note">Sends this session\'s log so a problem can be looked into; you get a code to share.</string>
+     <string name="ss_setup_again_q">Set up again?</string>
+     <string name="ss_setup_again_confirm">Set up again</string>
 @@ -1043,4 +1043,9 @@
      <string name="ss_screen">Screen</string>
      <string name="set_dim_on_start">Dim the Screen When Translation Starts</string>
@@ -2072,10 +2663,269 @@ index 06343e5..e9462b0 100644
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb..3568463 100644
+index 74a8fbb..2a4997d 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
-@@ -590,7 +590,7 @@
+@@ -3,7 +3,7 @@
+ <!-- Mobil metinler "sen" diliyle (TASARIM-MOBIL.md örnekleri). İngilizcesi values-en/strings.xml'de; yeni metin ikisine birden eklenir. -->
+ <resources>
+     <string name="channel_translation">Altyazı çevirisi</string>
+-    <string name="notification_title">CouchSubs çeviriyor</string>
++    <string name="notification_title">ST Subs çeviriyor</string>
+     <string name="notification_text">Altyazılar okunup Türkçeye çevriliyor; ekran kilitliyken de sürer</string>
+     <string name="stop">Çeviriyi Durdur</string>
+     <string name="start">Çeviriyi Başlat</string>
+@@ -30,7 +30,7 @@
+     <string name="phase_rejected_code">PS5 bağlantıyı reddetti (kod %1$s). Başka bir Uzaktan Oynatma (PS Remote Play) açık olabilir ya da PS5 başka bir oturumda olabilir. PS Remote Play\'i kapat, PS5\'i yeniden başlatıp tekrar dene.</string>
+     <string name="phase_rejected">PS5 oturumu başlatmadı. Başka bir Uzaktan Oynatma (PS Remote Play) açık olabilir ya da PS5 başka bir oturumda olabilir. PS Remote Play\'i kapat, PS5\'i yeniden başlatıp tekrar dene.</string>
+     <string name="phase_registration_invalid">PS5 bu eşlemeyi kabul etmedi. Ayarlar\'dan PS5\'i ikinci hesapla yeniden eşle.</string>
+-    <string name="phase_console_closed_repeatedly">PS5 uzaktan oynatmayı kapattı. Oynarken PS5\'te kendi ana hesabınızı seçin; CouchSubs\'ın kullandığı ikinci hesapla oynamayın.</string>
++    <string name="phase_console_closed_repeatedly">PS5 uzaktan oynatmayı kapattı. Oynarken PS5\'te kendi ana hesabınızı seçin; ST Subs\'ın kullandığı ikinci hesapla oynamayın.</string>
+     <string name="phase_reconnect_gave_up">PS5 bağlantısı art arda koptu, yeniden bağlanma durduruldu. PS5\'in açık ve aynı ağda olduğundan emin olun, sonra Yeniden bağlan\'a basın.</string>
+     <string name="phase_unreachable">PS5\'e ulaşılamıyor. PS5 ağa dönünce kendiliğinden bağlanacak.</string>
+     <string name="phase_console_closed">PS5 Uzaktan Oynatma\'yı kapattı. Bu çoğunlukla oyun sırasında PS5\'te kullanıcı değiştirilince olur. Yeniden bağlanılıyor…</string>
+@@ -45,7 +45,7 @@
+     <string name="error_not_paired">Önce PSN girişi ve PS5 eşlemesi gerekiyor.</string>
+     <string name="error_native">Bu cihazda Remote Play kütüphanesi yüklenemedi.</string>
+     <string name="error_port">Altyazı sunucusu açılamadı (8787 kullanımda).</string>
+-    <string name="server_port_busy">8787 bağlantı noktası başka bir uygulama tarafından kullanılıyor (TV sizi bulamayabilir); o uygulamayı kapatıp CouchSubs\'ı yeniden açın.</string>
++    <string name="server_port_busy">8787 bağlantı noktası başka bir uygulama tarafından kullanılıyor (TV sizi bulamayabilir); o uygulamayı kapatıp ST Subs\'ı yeniden açın.</string>
+     <string name="error_translation">Çeviri şu an yapılamıyor; yeniden deneniyor.</string>
+     <string name="error_model">Ücretsiz çeviri modeli indirilemedi. Yeniden dene; sorun sürerse hata kaydını paylaş.</string>
+     <string name="error_model_network">Çeviri modeli ağ hatası nedeniyle indirilemedi. Bağlantını ve DNS/VPN ayarlarını kontrol edip yeniden dene.</string>
+@@ -91,7 +91,7 @@
+     <string name="psn_browser">Tarayıcıda aç</string>
+     <string name="psn_browser_reopen">Tarayıcıyı yeniden aç</string>
+     <string name="psn_browser_title">Tarayıcıda giriş</string>
+-    <string name="psn_browser_body">Açılan tarayıcıda ikinci hesabınla giriş yap. Giriş bitince tarayıcı uygulamaya kendiliğinden dönmez: üstünde yalnız \"redirect\" yazan remoteplay.dl.playstation.net sayfasında kalır. Adres çubuğuna dokun, adresin tamamını kopyala ve CouchSubs\'a dön. Uygulama kopyaladığın adresi kendisi alır; almazsa aşağıya yapıştırıp İleri\'ye dokun.</string>
++    <string name="psn_browser_body">Açılan tarayıcıda ikinci hesabınla giriş yap. Giriş bitince tarayıcı uygulamaya kendiliğinden dönmez: üstünde yalnız \"redirect\" yazan remoteplay.dl.playstation.net sayfasında kalır. Adres çubuğuna dokun, adresin tamamını kopyala ve ST Subs\'a dön. Uygulama kopyaladığın adresi kendisi alır; almazsa aşağıya yapıştırıp İleri\'ye dokun.</string>
+     <string name="psn_browser_google">Google ile giriş uygulama içinde açılmıyor (Google buna izin vermiyor), bu yüzden giriş tarayıcıya taşındı. Tarayıcıda yine \"Google ile giriş yap\"ı seçebilirsin.</string>
+     <string name="psn_browser_field">Sayfanın adresi</string>
+     <string name="psn_browser_wrong">Bu adreste giriş kodu yok. Adres https://remoteplay.dl.playstation.net/remoteplay/redirect?code= ile başlamalı.</string>
+@@ -122,7 +122,7 @@
+     <string name="pair_failed">Eşleme olmadı: %1$s</string>
+     <string name="target_title">Altyazı nerede?</string>
+     <string name="target_tv">TV\'de, oyunun üstünde</string>
+-    <string name="target_tv_body">CouchSubs TV uygulaması açılınca bu telefonu kendisi bulur. TV uygulamasını Ayarlar\'dan bu telefonla kurabilirsin; bilgisayar gerekmez.</string>
++    <string name="target_tv_body">ST Subs TV uygulaması açılınca bu telefonu kendisi bulur. TV uygulamasını Ayarlar\'dan bu telefonla kurabilirsin; bilgisayar gerekmez.</string>
+     <string name="target_phone">Bu telefonda</string>
+     <string name="target_both">İkisi de</string>
+     <string name="target_both_note">TV\'de ve bu telefonda</string>
+@@ -131,7 +131,7 @@
+     <string name="target_obs_body">Altyazı yalnız OBS\'e gider. TV aranmaz ve bu telefonda altyazı ekranı açılmaz. Aynı Wi-Fi\'daki bilgisayarda OBS\'te bu adresle bir Tarayıcı kaynağı ekleyin (genişlik 1920, yükseklik 1080).</string>
+     <string name="main_target_both">%1$s ve bu telefon</string>
+     <string name="target_tvs_none">Ağda TV görülmedi (TV kapalı olabilir; sorun değil).</string>
+-    <string name="target_tvs_none_help">Ağda TV görülmedi. TV açık ve aynı Wi-Fi\'da mı? TV\'de CouchSubs uygulaması yoksa aşağıdaki “TV uygulamasını bu telefondan kur”a dokun. Monitör ya da akıllı olmayan TV kullanıyorsan “Bu telefonda”yı seç.</string>
++    <string name="target_tvs_none_help">Ağda TV görülmedi. TV açık ve aynı Wi-Fi\'da mı? TV\'de ST Subs uygulaması yoksa aşağıdaki “TV uygulamasını bu telefondan kur”a dokun. Monitör ya da akıllı olmayan TV kullanıyorsan “Bu telefonda”yı seç.</string>
+ 
+     <string name="main_phone_view">Altyazı ekranı</string>
+     <string name="main_target">Altyazı</string>
+@@ -223,7 +223,7 @@
+     <string name="settings_display_mode_auto">Otomatik</string>
+     <string name="settings_display_mode_in_app">Uygulama içinde</string>
+     <string name="settings_display_mode_overlay">Katman</string>
+-    <string name="settings_display_mode_note">Otomatik, TV uygulaması izin verdikçe Katman\'ı kullanır: TV, PS5\'i kendi HDMI girişinde gösterir, altyazı görüntünün üstünde çıkar. Bazı TV\'lerde CouchSubs TV uygulamasının içinde görüntü siyah kalıyor. PS5\'i CouchSubs TV uygulamasının içinde görmek isterseniz Uygulama içinde\'yi seçin; TV uygulaması o zaman kendiliğinden Katman\'a hiç geçmez: görüntü gelmezse HDMI girişini yeniden açar ve girişleri gösterir, Katman\'ı oradan siz seçebilirsiniz. Katman\'da TV\'nin görüntü modu değişmez, oyun modu ya da HDR kaybolmaz. Google Play\'den kurulan TV uygulamasında Katman yok: orada Otomatik uygulamanın içinde kalır, Katman seçilirse TV bunu ekranda söyler.</string>
++    <string name="settings_display_mode_note">Otomatik, TV uygulaması izin verdikçe Katman\'ı kullanır: TV, PS5\'i kendi HDMI girişinde gösterir, altyazı görüntünün üstünde çıkar. Bazı TV\'lerde ST Subs TV uygulamasının içinde görüntü siyah kalıyor. PS5\'i ST Subs TV uygulamasının içinde görmek isterseniz Uygulama içinde\'yi seçin; TV uygulaması o zaman kendiliğinden Katman\'a hiç geçmez: görüntü gelmezse HDMI girişini yeniden açar ve girişleri gösterir, Katman\'ı oradan siz seçebilirsiniz. Katman\'da TV\'nin görüntü modu değişmez, oyun modu ya da HDR kaybolmaz. Google Play\'den kurulan TV uygulamasında Katman yok: orada Otomatik uygulamanın içinde kalır, Katman seçilirse TV bunu ekranda söyler.</string>
+     <string name="settings_overlay_zoom">TV görüntüyü büyütüyor mu?</string>
+     <string name="settings_overlay_zoom_auto">Bilmiyorum</string>
+     <string name="settings_overlay_zoom_none">Hayır, büyütmüyor</string>
+@@ -233,7 +233,7 @@
+     <string name="settings_screen_on">Ekranı açık tut</string>
+     <string name="settings_screen_on_note">Telefon kilitlense ya da ekran kapansa da TV\'deki çeviri sürer. Ancak ekran kapalıyken Wi-Fi güç tasarrufuna geçer; bazı telefonlarda bağlantı yavaşlayabilir ya da kopabilir. En sağlam yol, ekranı açık bırakıp parlaklığı kısmak.</string>
+     <string name="background_limit_title">Telefon kilitlenince çeviri durabilir</string>
+-    <string name="background_limit_body">Bu telefonda CouchSubs için pil kısıtlaması açık. Ekran kapanınca telefonun pil tasarrufu bağlantıyı yavaşlatabilir, kesebilir ya da çeviriyi durdurabilir. Açılan ayarda Pil bölümünden CouchSubs\'ı Kısıtlamasız yap. Vivo, Xiaomi ve Oppo\'da ayrıca arka planda çalışmaya ve otomatik başlatmaya izin ver.</string>
++    <string name="background_limit_body">Bu telefonda ST Subs için pil kısıtlaması açık. Ekran kapanınca telefonun pil tasarrufu bağlantıyı yavaşlatabilir, kesebilir ya da çeviriyi durdurabilir. Açılan ayarda Pil bölümünden ST Subs\'ı Kısıtlamasız yap. Vivo, Xiaomi ve Oppo\'da ayrıca arka planda çalışmaya ve otomatik başlatmaya izin ver.</string>
+     <string name="background_limit_button">Pil ayarını aç</string>
+     <string name="close">Kapat</string>
+     <!-- Kendi ürünlerimizin tanıtım popup'ı (promo.json) -->
+@@ -271,11 +271,11 @@
+     <string name="psn_password_safe_note">Giriş Sony\'nin sayfasında yapılır</string>
+     <string name="psn_why">Neden ikinci hesap?</string>
+     <string name="psn_why_body">Remote Play aynı hesapla bağlanınca oynadığın oturumu ve kolunu devralır. İkinci hesap yalnız görüntüyü alır; sen kendi hesabınla, kendi kolunla oynamaya devam edersin. Hesap ücretsizdir, PS Plus gerekmez.</string>
+-    <string name="subtitle_off_tip">Oyunun kendi altyazısını açın: CouchSubs sesi değil, ekrandaki İngilizce altyazıyı okur.</string>
++    <string name="subtitle_off_tip">Oyunun kendi altyazısını açın: ST Subs sesi değil, ekrandaki İngilizce altyazıyı okur.</string>
+     <string name="game_phone_hint">Telefon çevirisi kapalı, açmak ister misiniz?</string>
+     <string name="game_phone_hint_turn_on">Aç</string>
+-    <string name="psn_main_account_steps">Bağlantı kopmadan oynamak için: 1. PS5\'te önce ANA hesabınla oyuna gir. 2. Sonra çeviriyi başlat. 3. Oyun sırasında kullanıcı değiştirme; kolu açınca ANA hesabını seç. CouchSubs\'ın giriş yaptığı ikinci hesapla oynama, yoksa kol kendiliğinden kapanır ya da oyunda çalışmaz.</string>
+-    <string name="psn_main_account">Oynarken kolu açınca PS5\'te ANA hesabınızı seçin. CouchSubs\'ın giriş yaptığı ikinci hesapla oynamayın, yoksa kol kendiliğinden kapanır ya da oyunda çalışmaz.</string>
++    <string name="psn_main_account_steps">Bağlantı kopmadan oynamak için: 1. PS5\'te önce ANA hesabınla oyuna gir. 2. Sonra çeviriyi başlat. 3. Oyun sırasında kullanıcı değiştirme; kolu açınca ANA hesabını seç. ST Subs\'ın giriş yaptığı ikinci hesapla oynama, yoksa kol kendiliğinden kapanır ya da oyunda çalışmaz.</string>
++    <string name="psn_main_account">Oynarken kolu açınca PS5\'te ANA hesabınızı seçin. ST Subs\'ın giriş yaptığı ikinci hesapla oynamayın, yoksa kol kendiliğinden kapanır ya da oyunda çalışmaz.</string>
+     <string name="pair_found">%1$s bulundu</string>
+     <string name="pair_same_wifi">%1$s · aynı Wi-Fi</string>
+     <string name="pair_code_note">Kodun süresi 5 dakika. Hata olursa sebebi burada yazar.</string>
+@@ -299,12 +299,12 @@
+     <string name="target_unlisted">TV\'m listede yok</string>
+     <string name="target_unlisted_note">Desteklenen TV\'ler</string>
+     <string name="target_unlisted_title">TV\'m listede yok</string>
+-    <string name="target_unlisted_body">CouchSubs LG (webOS 4+), Samsung (Tizen, 2019+) ve Android TV / Google TV ile çalışır. TV\'nin IP adresini yaz ya da Android TV\'yi seç: oradaki CouchSubs uygulaması bu telefonu kendisi bulur.</string>
++    <string name="target_unlisted_body">ST Subs LG (webOS 4+), Samsung (Tizen, 2019+) ve Android TV / Google TV ile çalışır. TV\'nin IP adresini yaz ya da Android TV\'yi seç: oradaki ST Subs uygulaması bu telefonu kendisi bulur.</string>
+     <string name="target_ip_hint">IP adresi, ör. 192.168.1.20</string>
+     <string name="target_connect">Bağlan</string>
+     <string name="target_search_again">Yeniden ara</string>
+     <string name="target_tv_selected_note">Çeviride bu TV kullanılır. İlk seferde TV izin ister: kumandayla onayla.</string>
+-    <string name="target_android_tv_found">Android TV\'deki CouchSubs uygulaması açılınca bu telefonu kendisi bulur.</string>
++    <string name="target_android_tv_found">Android TV\'deki ST Subs uygulaması açılınca bu telefonu kendisi bulur.</string>
+     <string name="main_ready">Hazır</string>
+     <string name="main_ready_body">PS5\'te oyunu aç, sonra başlat.</string>
+     <string name="main_ready_body_xbox">Xbox\'ta oyunu aç, sonra başlat.</string>
+@@ -420,16 +420,16 @@
+     <string name="settings_ps5">PS5 ve bağlantı</string>
+     <string name="settings_passcode">PS5 giriş şifresi</string>
+     <string name="settings_passcode_field">4 hane</string>
+-    <string name="settings_passcode_note">Yalnız ikinci hesabın PS5\'te giriş şifresi varsa gerekir. PS5 isteyince CouchSubs girer; şifre telefonda şifreli saklanır.</string>
++    <string name="settings_passcode_note">Yalnız ikinci hesabın PS5\'te giriş şifresi varsa gerekir. PS5 isteyince ST Subs girer; şifre telefonda şifreli saklanır.</string>
+     <string name="settings_about">Hakkında</string>
+     <string name="settings_copyright">© 2026 Enmera · AGPL-3.0</string>
+-    <string name="about_body">CouchSubs ücretsiz ve açık kaynaklıdır (AGPL-3.0). Remote Play için chiaki-ng (AGPL-3.0) kullanılır.</string>
++    <string name="about_body">ST Subs ücretsiz ve açık kaynaklıdır (AGPL-3.0). Remote Play için chiaki-ng (AGPL-3.0) kullanılır.</string>
+     <string name="about_source">Kaynak kodu</string>
+     <string name="share_logs">Günlükleri paylaş</string>
+     <string name="share_logs_note">Sorun bildirirken bu dosyayı GitHub\'a ekleyin ya da bize gönderin.</string>
+     <string name="log_send">Günlüğü gönder</string>
+     <string name="log_send_title">Günlük gönderilsin mi?</string>
+-    <string name="log_send_body">Günlük CouchSubs sunucusuna gönderilir ve 30 gün sonra silinir. İçinde cihaz ve ağ bilgileri (yerel adresler, PS5/Xbox adı), ayarlar ve ekrandan okunan oyun yazıları var. Hesap şifresi, PSN/Xbox oturum anahtarları ve çeviri motoru anahtarları gönderilmez.</string>
++    <string name="log_send_body">Günlük ST Subs sunucusuna gönderilir ve 30 gün sonra silinir. İçinde cihaz ve ağ bilgileri (yerel adresler, PS5/Xbox adı), ayarlar ve ekrandan okunan oyun yazıları var. Hesap şifresi, PSN/Xbox oturum anahtarları ve çeviri motoru anahtarları gönderilmez.</string>
+     <string name="log_send_confirm">Gönder</string>
+     <string name="log_sending">Gönderiliyor…</string>
+     <string name="log_sent">Gönderildi. Kodunuz: %1$s</string>
+@@ -440,22 +440,22 @@
+     <string name="main_packs_off">Kapalı</string>
+     <string name="packs_free">Ücretsiz</string>
+     <string name="packs_free_count">Ücretsiz · %1$d oyun</string>
+-    <string name="profile_no_account">CouchSubs\'ta hesap yok: ayarların yalnız bu telefonda durur. Uygulama ve oyun paketleri ücretsizdir.</string>
++    <string name="profile_no_account">ST Subs\'ta hesap yok: ayarların yalnız bu telefonda durur. Uygulama ve oyun paketleri ücretsizdir.</string>
+     <string name="notify_disconnect">PS5 bağlantısı koptuğunda</string>
+     <string name="notify_disconnect_xbox">Xbox bağlantısı koptuğunda</string>
+     <string name="settings_background_pip">Arka planda sürdür (Resim içinde resim)</string>
+-    <string name="settings_background_pip_short">Çeviri sürerken CouchSubs’tan çıkınca oyun görüntüsü ve canlı altyazı küçük bir pencerede kalır; okuma ve TV’ye gönderim sürer.</string>
++    <string name="settings_background_pip_short">Çeviri sürerken ST Subs’tan çıkınca oyun görüntüsü ve canlı altyazı küçük bir pencerede kalır; okuma ve TV’ye gönderim sürer.</string>
+ 
+     <!-- TV uygulamasını bu telefondan kurmak ve güncellemek (Samsung, LG, Android TV). -->
+     <string name="tvinstall_entry">TV uygulamasını bu telefondan kur</string>
+-    <string name="tvinstall_any_body">CouchSubs TV uygulamasını Samsung, LG ya da Android TV\'ne bilgisayar olmadan, bu telefondan kurar ve günceller. Ağdaki TV aranıyor; markayı sonra değiştirebilirsin.</string>
++    <string name="tvinstall_any_body">ST Subs TV uygulamasını Samsung, LG ya da Android TV\'ne bilgisayar olmadan, bu telefondan kurar ve günceller. Ağdaki TV aranıyor; markayı sonra değiştirebilirsin.</string>
+     <string name="tvapp_update_title">TV uygulamasının yeni sürümü var</string>
+-    <string name="tvapp_update_body">%1$s TV\'deki CouchSubs %2$s, bu telefondaki %3$s. Güncelleme bir dakika kadar sürer; TV açık ve aynı Wi-Fi\'da kalsın.</string>
++    <string name="tvapp_update_body">%1$s TV\'deki ST Subs %2$s, bu telefondaki %3$s. Güncelleme bir dakika kadar sürer; TV açık ve aynı Wi-Fi\'da kalsın.</string>
+     <string name="tvapp_update_button">TV uygulamasını güncelle</string>
+     <string name="tvapp_update_short">Güncelleme var: %1$s</string>
+-    <string name="tvapp_stale_running">TV\'deki CouchSubs eski sürümde çalışıyor (%1$s). TV\'de CouchSubs\'ı kapatıp yeniden açın.</string>
++    <string name="tvapp_stale_running">TV\'deki ST Subs eski sürümde çalışıyor (%1$s). TV\'de ST Subs\'ı kapatıp yeniden açın.</string>
+     <string name="tvinstall_title">TV uygulamasını kur</string>
+-    <string name="tvinstall_body">CouchSubs TV uygulamasını Samsung TV\'ne bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
++    <string name="tvinstall_body">ST Subs TV uygulamasını Samsung TV\'ne bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
+     <string name="tvinstall_supported">Samsung TV\'ler ve akıllı monitörler (2016 ve sonrası; 2016–2018 modelleri deneysel).</string>
+     <string name="tvinstall_tvs">Ağdaki Samsung TV\'ler</string>
+     <string name="tvinstall_searching">TV\'ler aranıyor…</string>
+@@ -475,7 +475,7 @@
+     <string name="tvinstall_step4">4. TV\'yi yeniden başlat: kumandanın güç tuşunu TV kapanıp Samsung logosuyla yeniden açılana kadar (yaklaşık 5 saniye) bırakmadan basılı tut; TV kapanınca bırakırsan yalnız bekleme moduna geçer. Logo görünmezse TV\'nin fişini 30 saniye çek.</string>
+     <string name="tvinstall_phone_ip_unknown">Telefonun adresi bulunamadı; Wi-Fi\'a bağlı mı?</string>
+     <string name="tvinstall_signin_note">İlk kurulumda bir kez ücretsiz Samsung hesabıyla giriş istenir: Samsung uygulamayı yalnız senin TV\'ne özel sertifikayla kabul eder. Telefonun adresi değişirse Host PC IP adımı yinelenir.</string>
+-    <string name="tvinstall_source_switch">CouchSubs TV uygulaması açıkken TV sürekli HDMI 1\'e ya da başka bir kaynağa geçiyorsa TV\'de Ayarlar › Tüm Ayarlar › Bağlantı › Harici Cihaz Yöneticisi altında Anynet+ (HDMI-CEC) ve Otomatik Kaynak Değiştirme\'yi kapatın.</string>
++    <string name="tvinstall_source_switch">ST Subs TV uygulaması açıkken TV sürekli HDMI 1\'e ya da başka bir kaynağa geçiyorsa TV\'de Ayarlar › Tüm Ayarlar › Bağlantı › Harici Cihaz Yöneticisi altında Anynet+ (HDMI-CEC) ve Otomatik Kaynak Değiştirme\'yi kapatın.</string>
+     <string name="tvinstall_button">Kur ve aç</string>
+     <string name="tvinstall_retry">Tekrar dene</string>
+     <string name="tvinstall_step_connecting">TV\'ye bağlanılıyor…</string>
+@@ -487,10 +487,10 @@
+     <string name="tvinstall_step_uninstalling">TV\'deki eski kopya kaldırılıyor…</string>
+     <string name="tvinstall_step_launching">TV\'de uygulama açılıyor…</string>
+     <string name="tvinstall_step_play">TV\'de Google Play sayfası açıldı: TV kumandasıyla Yükle\'ye (ya da Güncelle\'ye) basın. Kurulunca uygulama kendiliğinden açılır.</string>
+-    <string name="tvinstall_done">Kuruldu: TV\'de CouchSubs %1$s açılıyor.</string>
+-    <string name="tvinstall_next">TV\'de CouchSubs\'ın bekleme ekranı açılır; bilgisayar istediğini yazsa bile bu bir hata değil, TV telefonu bekliyor. Şimdi ana ekranda Çeviriyi başlat\'a bas; TV bu telefonu kendisi bulur.</string>
++    <string name="tvinstall_done">Kuruldu: TV\'de ST Subs %1$s açılıyor.</string>
++    <string name="tvinstall_next">TV\'de ST Subs\'ın bekleme ekranı açılır; bilgisayar istediğini yazsa bile bu bir hata değil, TV telefonu bekliyor. Şimdi ana ekranda Çeviriyi başlat\'a bas; TV bu telefonu kendisi bulur.</string>
+     <string name="tvinstall_go_home">Ana ekrana geç</string>
+-    <string name="tvinstall_up_to_date">TV\'de CouchSubs %1$s zaten kurulu; açılıyor.</string>
++    <string name="tvinstall_up_to_date">TV\'de ST Subs %1$s zaten kurulu; açılıyor.</string>
+     <string name="tvinstall_details">Ayrıntı: %1$s</string>
+     <string name="tvinstall_share_log">Kurulum günlüğünü paylaş</string>
+     <string name="tvinstall_signin_title">Samsung girişi</string>
+@@ -498,32 +498,32 @@
+     <string name="tvinstall_signin_loading">Samsung\'un giriş sayfası açılıyor…</string>
+     <string name="tvinstall_signin_loading_hint">Sayfa gelmezse yukarıdaki Tarayıcıda aç ile girişi telefonun tarayıcısında yapabilirsin.</string>
+     <string name="tvinstall_signin_failed">Samsung\'un giriş sayfası açılamadı</string>
+-    <string name="tvinstall_signin_failed_hint">Yeniden deneyebilir ya da girişi telefonun tarayıcısında yapabilirsin. Giriş bitince CouchSubs\'a dön; kurulum kendiliğinden sürer.</string>
++    <string name="tvinstall_signin_failed_hint">Yeniden deneyebilir ya da girişi telefonun tarayıcısında yapabilirsin. Giriş bitince ST Subs\'a dön; kurulum kendiliğinden sürer.</string>
+     <string name="webview_out_of_memory">Telefonun belleği uygulama içi tarayıcıya yetmedi. Arka plandaki uygulamaları kapatıp yeniden dene ya da girişi tarayıcıda yap.</string>
+     <string name="tvinstall_maintenance">TV\'de “Sunucu bakım altında” yazıyorsa TV, Samsung\'un sunucularına ulaşamıyor: TV\'nin internet bağlantısını, tarih ve saatini kontrol et, TV\'yi yeniden başlatıp tekrar dene.</string>
+-    <string name="tvinstall_samsung_server">TV\'de “Samsung sunucusuna bağlanılamıyor” (AS400) yazıyorsa bu uyarı TV\'nin kendisinden geliyor: TV, Samsung sunucularına ulaşamıyor. TV\'nin internet bağlantısını kontrol et, TV\'yi fişten çekip 30 sn sonra tak. CouchSubs kurulumu için Host PC IP olarak bu telefonun adresini gir.</string>
++    <string name="tvinstall_samsung_server">TV\'de “Samsung sunucusuna bağlanılamıyor” (AS400) yazıyorsa bu uyarı TV\'nin kendisinden geliyor: TV, Samsung sunucularına ulaşamıyor. TV\'nin internet bağlantısını kontrol et, TV\'yi fişten çekip 30 sn sonra tak. ST Subs kurulumu için Host PC IP olarak bu telefonun adresini gir.</string>
+     <string name="tvinstall_err_unreachable">TV bu telefonu kabul etmedi. TV\'deki geliştirici modu penceresinde Host PC IP\'nin bu telefonun adresi (%1$s) olduğunu kontrol et ve TV\'yi tam yeniden başlat: güç tuşunu Samsung logosu görünene kadar (yaklaşık 5 saniye) basılı tut ya da TV\'nin fişini 30 saniye çek.</string>
+     <string name="tvinstall_err_other_network">TV (%1$s) ile bu telefon (%2$s) farklı ağlarda, bu yüzden TV telefonu kabul etmiyor. İkisini aynı Wi-Fi\'ya bağla (misafir ağı ya da ikinci modem değil), TV\'de Host PC IP\'ye telefonun yeni adresini yaz, sonra TV\'yi tam yeniden başlat (güç tuşunu Samsung logosu görünene kadar, yaklaşık 5 saniye basılı tut).</string>
+     <string name="tvinstall_err_not_restarted">TV\'deki ayar doğru (Geliştirici modu açık, Host PC IP %1$s), ama TV o zamandan beri tam yeniden başlamadığı için telefonu henüz kabul etmiyor. Kumandanın güç tuşunu TV kapanıp Samsung logosuyla yeniden açılana kadar (yaklaşık 5 saniye) basılı tut ya da TV\'nin fişini 30 saniye çek, sonra tekrar dene.</string>
+     <string name="tvinstall_err_other_ip">TV\'deki Host PC IP %1$s, bu telefonun adresi %2$s. TV\'deki geliştirici modu penceresinde Host PC IP\'yi %2$s yap, sonra TV\'yi tam yeniden başlat (güç tuşunu Samsung logosu görünene kadar, yaklaşık 5 saniye basılı tut).</string>
+     <string name="tvinstall_err_dev_off">TV\'de geliştirici modu kapalı. Yukarıdaki adımlarla aç, Host PC IP olarak bu telefonun adresini (%1$s) yaz, sonra TV\'yi tam yeniden başlat (güç tuşunu Samsung logosu görünene kadar, yaklaşık 5 saniye basılı tut).</string>
+     <string name="tvinstall_host_pc_steps">TV\'de: Uygulamalar › kumandada 1 2 3 4 5 › Developer Mode Açık, Host PC IP = bu cihazın IP\'si (%1$s), sonra TV\'yi yeniden başlat.</string>
+-    <string name="tvinstall_err_too_old">Bu Samsung TV, CouchSubs TV uygulaması için çok eski (2016 ve sonraki modeller destekleniyor).</string>
++    <string name="tvinstall_err_too_old">Bu Samsung TV, ST Subs TV uygulaması için çok eski (2016 ve sonraki modeller destekleniyor).</string>
+     <string name="tvinstall_err_login">Samsung girişi tamamlanmadı. Tekrar dene ve açılan sayfada girişi bitir.</string>
+     <string name="tvinstall_err_certificate">Samsung imza sertifikasını vermedi. Birkaç dakika sonra tekrar dene.</string>
+     <string name="tvinstall_err_space">TV\'de boş alan kalmadı. TV\'den kullanmadığın bir uygulamayı kaldırıp tekrar dene.</string>
+-    <string name="tvinstall_err_mismatch">TV\'de başka bir cihazda imzalanmış bir CouchSubs uygulaması var ve kaldırılamadı. TV\'de Uygulamalar\'ı aç, CouchSubs\'ı seçip sil ve tekrar dene.</string>
+-    <string name="tvinstall_err_rejected">TV imza sertifikasını kabul etmedi. TV\'nin internete bağlı olduğundan (sertifikayı Samsung\'a sorar) ve tarih ile saatinin doğru olduğundan emin ol (Ayarlar › Genel › Sistem Yöneticisi › Saat), sonra tekrar dene. CouchSubs yeni sertifika alacağı için Samsung hesabınla bir kez daha giriş yaparsın.</string>
++    <string name="tvinstall_err_mismatch">TV\'de başka bir cihazda imzalanmış bir ST Subs uygulaması var ve kaldırılamadı. TV\'de Uygulamalar\'ı aç, ST Subs\'ı seçip sil ve tekrar dene.</string>
++    <string name="tvinstall_err_rejected">TV imza sertifikasını kabul etmedi. TV\'nin internete bağlı olduğundan (sertifikayı Samsung\'a sorar) ve tarih ile saatinin doğru olduğundan emin ol (Ayarlar › Genel › Sistem Yöneticisi › Saat), sonra tekrar dene. ST Subs yeni sertifika alacağı için Samsung hesabınla bir kez daha giriş yaparsın.</string>
+     <string name="tvinstall_err_clock">TV\'nin saati geride olduğu için yeni sertifika TV\'ye göre henüz geçerli değil. TV\'nin tarih ve saatini düzelt (Ayarlar › Genel › Sistem Yöneticisi › Saat) ya da birkaç dakika bekleyip tekrar dene.</string>
+-    <string name="tvinstall_err_blocked">TV, daha önceki bir CouchSubs\'ın kaydı hâlâ durduğu için uygulamayı kabul etmiyor (Tizen hatası 118, -22); uygulama listede görünmese de. CouchSubs TV\'nin uygulamaları arasındaysa oradan silip tekrar dene. Değilse Smart Hub\'ı sıfırlayıp (Ayarlar › Destek › Cihaz Bakımı › Kendi Kendine Tanılama › Smart Hub\'ı Sıfırla) tekrar dene. Smart Hub\'ı sıfırlamak, indirdiğin diğer uygulamaları da kaldırır.</string>
++    <string name="tvinstall_err_blocked">TV, daha önceki bir ST Subs\'ın kaydı hâlâ durduğu için uygulamayı kabul etmiyor (Tizen hatası 118, -22); uygulama listede görünmese de. ST Subs TV\'nin uygulamaları arasındaysa oradan silip tekrar dene. Değilse Smart Hub\'ı sıfırlayıp (Ayarlar › Destek › Cihaz Bakımı › Kendi Kendine Tanılama › Smart Hub\'ı Sıfırla) tekrar dene. Smart Hub\'ı sıfırlamak, indirdiğin diğer uygulamaları da kaldırır.</string>
+     <string name="tvinstall_err_connection">Kurulum sırasında TV bağlantısı koptu. TV\'yi açık ve bu telefonla aynı Wi-Fi\'da tutup tekrar dene; telefonun ekranı kapanmasın.</string>
+     <string name="tvinstall_err_failed">TV uygulaması kurulamadı. Tekrar dene; yine olmazsa kurulum günlüğünü bize gönder.</string>
+     <string name="tvinstall_err_package_missing">Bu telefon uygulamasında TV paketi yok. Uygulamayı güncelleyip tekrar dene.</string>
+     <string name="tvinstall_brand_samsung">Samsung</string>
+     <string name="tvinstall_brand_android">Android TV</string>
+     <string name="tvinstall_brand_lg">LG</string>
+-    <string name="tvinstall_lg_body">CouchSubs TV uygulamasını LG TV\'ne (webOS) bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
+-    <string name="tvinstall_lg_supported">TV\'de LG\'nin Developer Mode uygulaması ve ücretsiz LG geliştirici hesabı gerekir. CouchSubs geliştirici modunun süresini kendisi uzatır.</string>
++    <string name="tvinstall_lg_body">ST Subs TV uygulamasını LG TV\'ne (webOS) bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
++    <string name="tvinstall_lg_supported">TV\'de LG\'nin Developer Mode uygulaması ve ücretsiz LG geliştirici hesabı gerekir. ST Subs geliştirici modunun süresini kendisi uzatır.</string>
+     <string name="tvinstall_lg_tvs">Ağdaki LG TV\'ler</string>
+     <string name="tvinstall_lg_none">LG TV bulunamadı. TV açık ve aynı Wi-Fi\'da mı? Adresini aşağıya elle de yazabilirsin (TV\'de Ayarlar › Genel › Ağ › bağlı ağ).</string>
+     <string name="tvinstall_lg_passphrase">Passphrase (TV ekranında, 6 karakter)</string>
+@@ -535,7 +535,7 @@
+     <string name="tvinstall_lg_step2">2. TV\'de LG Content Store\'dan Developer Mode uygulamasını kur, açıp hesabınla giriş yap ve Dev Mode Status\'u aç. TV yeniden başlar.</string>
+     <string name="tvinstall_lg_step3">3. Developer Mode uygulamasını yeniden aç ve Key Server\'ı aç. Uygulamayı ekranda bırak; sol altta 6 karakterli Passphrase görünür.</string>
+     <string name="tvinstall_lg_step4">4. Passphrase\'i yukarıya yaz ve Kur ve aç\'a bas. Parola yalnız ilk kurulumda gerekir.</string>
+-    <string name="tvinstall_lg_session_note">Geliştirici modu en çok 1000 saat açık kalır. Telefon TV\'ye ulaşabildiği sürece CouchSubs bunu günde bir kez kendisi uzatır.</string>
++    <string name="tvinstall_lg_session_note">Geliştirici modu en çok 1000 saat açık kalır. Telefon TV\'ye ulaşabildiği sürece ST Subs bunu günde bir kez kendisi uzatır.</string>
+     <string name="tvinstall_lg_tv_says">TV\'nin yanıtı: %1$s</string>
+     <string name="tvinstall_lg_err_unreachable">TV yanıt vermedi. TV\'nin açık ve bu telefonla aynı Wi-Fi\'da olduğundan, Developer Mode uygulamasında Dev Mode Status\'un açık olduğundan emin ol.</string>
+     <string name="tvinstall_lg_err_restart_needed">Geliştirici modu açık görünüyor (TV\'nin Key Server\'ı yanıt veriyor) ama TV kurulum bağlantısını reddediyor. TV\'yi fişten çek, 30 saniye bekleyip yeniden tak (ya da Developer Mode uygulamasında RESTART\'a bas); sonra Developer Mode uygulamasını açıp Dev Mode Status\'un açık olduğuna bak, Key Server\'ı aç ve tekrar dene. webOS Hub kullanan bazı TV\'lerde bu bağlantı TV\'nin yazılımında kapalı olabilir; o zaman TV uygulaması bu yolla kurulamaz.</string>
+@@ -549,7 +549,7 @@
+     <string name="tvinstall_step_pairing">TV ile eşleniyor…</string>
+     <string name="tvinstall_step_approve">TV\'de “USB hata ayıklamasına izin verilsin mi?” sorusuna İzin ver de (“Bu cihazdan her zaman izin ver”i işaretle).</string>
+     <string name="tvinstall_step_key">TV\'den geliştirici anahtarı alınıyor…</string>
+-    <string name="tvinstall_android_body">CouchSubs Android TV uygulamasını Android TV ya da Google TV\'ne bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
++    <string name="tvinstall_android_body">ST Subs Android TV uygulamasını Android TV ya da Google TV\'ne bilgisayar olmadan, bu telefondan kurar. Telefon ve TV aynı Wi-Fi\'da olmalı.</string>
+     <string name="tvinstall_android_supported">TV\'nin geliştirici seçeneklerinde hata ayıklama açık olmalı. Güncellemeler için açık bırak.</string>
+     <string name="tvinstall_android_tvs">Ağdaki Android TV\'ler</string>
+     <string name="tvinstall_android_none">Android TV bulunamadı. TV açık ve aynı Wi-Fi\'da mı? Adresini aşağıya elle yazabilirsin (TV\'de Ayarlar › Ağ ve İnternet › bağlı ağ).</string>
+@@ -569,11 +569,11 @@
+     <string name="tvinstall_android_step1">1. Geliştirici seçeneklerini aç: TV\'de Ayarlar › Sistem (ya da Cihaz Tercihleri) › Hakkında › Android TV OS derlemesi satırına 7 kez bas.</string>
+     <string name="tvinstall_android_step2">2. Ayarlar › Sistem › Geliştirici seçenekleri\'nde USB hata ayıklama\'yı aç. Bazı TV\'lerde ayrıca “Ağ hata ayıklaması” ya da “ADB over network” olur; onu da aç.</string>
+     <string name="tvinstall_android_step3">3. Kur ve aç\'a bas. TV\'de “USB hata ayıklamasına izin verilsin mi?” çıkınca “Bu cihazdan her zaman izin ver”i işaretleyip İzin ver\'i seç. Bağlanamazsan Kablosuz hata ayıklama yolunu dene (Android 11 ve sonrası, Google TV).</string>
+-    <string name="tvinstall_android_wireless_step2">2. Ayarlar › Geliştirici seçenekleri › Kablosuz hata ayıklama\'yı aç, içine gir. Ekranın üstündeki “IP adresi ve bağlantı noktası”nı TV\'nin adresine yaz. Yalnız IP adresini yazarsan CouchSubs portu kendisi arar.</string>
++    <string name="tvinstall_android_wireless_step2">2. Ayarlar › Geliştirici seçenekleri › Kablosuz hata ayıklama\'yı aç, içine gir. Ekranın üstündeki “IP adresi ve bağlantı noktası”nı TV\'nin adresine yaz. Yalnız IP adresini yazarsan ST Subs portu kendisi arar.</string>
+     <string name="tvinstall_android_wireless_step3">3. İlk kurulumda “Cihazı eşleme koduyla eşle”ye bas; açılan penceredeki “IP adresi ve bağlantı noktası”nı ve “Kablosuz eşleme kodu”nu yaz (bu port yukarıdakinden farklıdır) ve pencere açıkken Kur ve aç\'a bas.</string>
+     <string name="tvinstall_android_replace">TV\'deki kopyayı kaldırıp kur</string>
+     <string name="tvinstall_foreign_title">Başka Bir Uygulama Kurulu</string>
+-    <string name="tvinstall_foreign_body">Bu TV\'de CouchSubs kimliğini kullanan başka bir uygulama kurulu. Kaldırıp CouchSubs\'ı kuralım mı?</string>
++    <string name="tvinstall_foreign_body">Bu TV\'de ST Subs kimliğini kullanan başka bir uygulama kurulu. Kaldırıp ST Subs\'ı kuralım mı?</string>
+     <string name="tvinstall_foreign_replace">Kaldırıp Kur</string>
+     <string name="tvinstall_android_err_unreachable">TV yanıt vermedi. TV\'nin açık ve bu telefonla aynı Wi-Fi\'da olduğundan, geliştirici seçeneklerinde hata ayıklamanın açık olduğundan emin ol. Kablosuz hata ayıklamada port her açılışta değişir; ekrandakini yaz.</string>
+     <string name="tvinstall_android_try_wireless">Kablosuz hata ayıklamayla dene</string>
+@@ -581,16 +581,16 @@
+     <string name="tvinstall_android_err_not_approved">TV\'de hata ayıklamaya izin verilmedi. Tekrar dene ve TV\'de İzin ver\'i seç.</string>
+     <string name="tvinstall_android_err_not_paired">TV bu telefonu tanımıyor. Kablosuz hata ayıklamada önce eşle: TV\'de “Cihazı eşleme koduyla eşle”ye bas, penceredeki adresi ve kodu yazıp tekrar dene.</string>
+     <string name="tvinstall_android_err_pairing">Eşleme olmadı: kod yanlış ya da TV\'deki eşleme penceresi kapandı. Pencereyi yeniden aç, yeni kodu ve portu yazıp tekrar dene.</string>
+-    <string name="tvinstall_android_err_play_copy">TV\'deki CouchSubs Google Play\'den kurulmuş ve bu sürüm onun üstüne kurulamadı. Play\'deki sürümü kullanmaya devam edebilirsin; güncellemeyi Play kendisi getirir. Bu sürümü hemen kurmak istersen aşağıdaki düğmeyle TV\'deki kopya kaldırılır ve yenisi kurulur (TV uygulamasının ayarları silinir).</string>
+-    <string name="tvinstall_android_err_other_copy">TV\'deki CouchSubs TV başka bir anahtarla imzalı (0.9.18 ve önceki sürümler eski bir anahtarla imzalıydı) ya da bu telefondakinden yeni; bu sürüm onun üstüne kurulamıyor. Aşağıdaki düğme TV\'deki kopyayı kaldırıp yenisini kurar; TV uygulamasının ayarları silinir. Olmazsa TV\'de Ayarlar › Uygulamalar › CouchSubs TV › Kaldır de, sonra burada Kur ve aç\'a bas.</string>
+-    <string name="tvinstall_android_err_remove_manually">TV\'deki eski CouchSubs TV kaldırılamadı, bu yüzden yenisi kurulamıyor. TV\'de kendin kaldır: Ayarlar › Uygulamalar › Tüm uygulamalar › CouchSubs TV › Kaldır. Sonra burada Kur ve aç\'a bas.</string>
++    <string name="tvinstall_android_err_play_copy">TV\'deki ST Subs Google Play\'den kurulmuş ve bu sürüm onun üstüne kurulamadı. Play\'deki sürümü kullanmaya devam edebilirsin; güncellemeyi Play kendisi getirir. Bu sürümü hemen kurmak istersen aşağıdaki düğmeyle TV\'deki kopya kaldırılır ve yenisi kurulur (TV uygulamasının ayarları silinir).</string>
++    <string name="tvinstall_android_err_other_copy">TV\'deki ST Subs TV başka bir anahtarla imzalı (0.9.18 ve önceki sürümler eski bir anahtarla imzalıydı) ya da bu telefondakinden yeni; bu sürüm onun üstüne kurulamıyor. Aşağıdaki düğme TV\'deki kopyayı kaldırıp yenisini kurar; TV uygulamasının ayarları silinir. Olmazsa TV\'de Ayarlar › Uygulamalar › ST Subs TV › Kaldır de, sonra burada Kur ve aç\'a bas.</string>
++    <string name="tvinstall_android_err_remove_manually">TV\'deki eski ST Subs TV kaldırılamadı, bu yüzden yenisi kurulamıyor. TV\'de kendin kaldır: Ayarlar › Uygulamalar › Tüm uygulamalar › ST Subs TV › Kaldır. Sonra burada Kur ve aç\'a bas.</string>
+     <string name="history">Geçmiş</string>
+     <string name="history_note">Çevrilen son %1$d satır bu telefonda saklanır.</string>
+     <string name="history_empty">Henüz altyazı yok. Bu ve önceki oturumlarda çevrilen satırlar burada görünür.</string>
      <string name="history_copied">Kopyalandı</string>
      <string name="history_copy">Kopyala</string>
      <string name="developer_label">Geliştirici</string>
@@ -2084,6 +2934,101 @@ index 74a8fbb..3568463 100644
      <string name="history_clear">Temizle</string>
      <string name="history_clear_title">Geçmiş temizlensin mi?</string>
      <string name="history_clear_body">Kaydedilen bütün satırlar bu telefondan silinir.</string>
+@@ -644,8 +644,8 @@
+     <string name="metrics_delay">Gecikme %1$d ms</string>
+     <string name="settings_test_subtitle">TV\'de test et</string>
+     <string name="settings_test_needs_start">Deneme altyazısı için önce çeviriyi başlatın; TV uygulaması telefona bağlanınca yazı görünür.</string>
+-    <string name="settings_test_tv_not_connected">Deneme yazısı TV\'ye gitmedi, çünkü TV uygulaması bağlı değil. TV\'de CouchSubs\'ı açın. TV\'de 6 haneli bir kod çıkarsa onu bir yere yazmayın: bu telefonda açılan “Bu TV eşleşsin mi?” penceresinde onaylayın, sonra yeniden deneyin.</string>
+-    <string name="settings_pair_tv_note">Eşleşme 2 dakika açık. TV\'de CouchSubs\'ı aç; TV eşleşmenin bitmediğini söylerse kumandada Tamam\'a bas. TV kod gösterince bu telefonda açılan pencerede onayla.</string>
++    <string name="settings_test_tv_not_connected">Deneme yazısı TV\'ye gitmedi, çünkü TV uygulaması bağlı değil. TV\'de ST Subs\'ı açın. TV\'de 6 haneli bir kod çıkarsa onu bir yere yazmayın: bu telefonda açılan “Bu TV eşleşsin mi?” penceresinde onaylayın, sonra yeniden deneyin.</string>
++    <string name="settings_pair_tv_note">Eşleşme 2 dakika açık. TV\'de ST Subs\'ı aç; TV eşleşmenin bitmediğini söylerse kumandada Tamam\'a bas. TV kod gösterince bu telefonda açılan pencerede onayla.</string>
+     <string name="test_subtitle_text">Bu bir deneme altyazısı. Oyunun üstünde görüyor musunuz?</string>
+     <!-- Xbox (Beta) -->
+     <string name="error_xbox_not_ready">Önce Microsoft hesabıyla giriş yapıp Xbox\'unuzu seçin.</string>
+@@ -680,7 +680,7 @@
+     <string name="xbox_login_button">Microsoft ile giriş yap</string>
+     <string name="xbox_login_code">Kodunuz (dokunursanız kopyalanır):</string>
+     <string name="xbox_login_how">Düğmeye basınca bir kod alırsınız. Microsoft giriş sayfası uygulamada açılmaz: kodu tarayıcıda microsoft.com/link sayfasına yazarsınız.</string>
+-    <string name="xbox_login_steps">1. Kod kopyalandı ve tarayıcıda microsoft.com/link açıldı. Açılmadıysa yukarıdaki bağlantıya dokunun.\n2. Kodu yapıştırıp Xbox\'ta kullandığınız Microsoft hesabıyla giriş yapın, izin verin.\n3. CouchSubs\'a dönün; giriş kendiliğinden tamamlanır.</string>
++    <string name="xbox_login_steps">1. Kod kopyalandı ve tarayıcıda microsoft.com/link açıldı. Açılmadıysa yukarıdaki bağlantıya dokunun.\n2. Kodu yapıştırıp Xbox\'ta kullandığınız Microsoft hesabıyla giriş yapın, izin verin.\n3. ST Subs\'a dönün; giriş kendiliğinden tamamlanır.</string>
+     <string name="xbox_login_copy">Kodu kopyala</string>
+     <string name="xbox_login_no_browser">Tarayıcı açılamadı. %1$s adresini başka bir cihazda açıp kodu yazabilirsiniz.</string>
+     <string name="xbox_login_open">Microsoft sayfasını aç</string>
+@@ -713,10 +713,10 @@
+     <string name="channel_connection">Bağlantı</string>
+     <string name="connection_lost_title">PS5 bağlantısı koptu</string>
+     <string name="connection_lost_title_xbox">Xbox bağlantısı koptu</string>
+-    <string name="connection_lost_body">Altyazı durdu. Yeniden bağlanmak için CouchSubs\'ı aç.</string>
++    <string name="connection_lost_body">Altyazı durdu. Yeniden bağlanmak için ST Subs\'ı aç.</string>
+     <string name="tv_lost_away_title">TV bağlantısı koptu</string>
+-    <string name="tv_lost_away_body">CouchSubs arka plandayken TV ile bağlantı koptu. Oynarken CouchSubs\'ı açık tutun; şimdi açın, kendiliğinden yeniden bağlanır.</string>
+-    <string name="tv_lost_away_note">CouchSubs\'ı açık tutun: CouchSubs arka plandayken TV ile bağlantı koptu, altyazı yalnız telefonda kaldı. Oynarken uygulamayı ekranda açık tutun; TV\'ye kendiliğinden yeniden bağlanır.</string>
++    <string name="tv_lost_away_body">ST Subs arka plandayken TV ile bağlantı koptu. Oynarken ST Subs\'ı açık tutun; şimdi açın, kendiliğinden yeniden bağlanır.</string>
++    <string name="tv_lost_away_note">ST Subs\'ı açık tutun: ST Subs arka plandayken TV ile bağlantı koptu, altyazı yalnız telefonda kaldı. Oynarken uygulamayı ekranda açık tutun; TV\'ye kendiliğinden yeniden bağlanır.</string>
+     <string name="psn_sign_out">PSN\'den çıkış yap ve hesabı sıfırla</string>
+     <string name="psn_sign_out_title">PSN\'den çıkış yapılsın mı?</string>
+     <string name="psn_sign_out_body">İkinci PSN hesabı ve PS5 eşleşmesi bu telefondan silinir. Yeniden çeviri yapmak için Sony ile giriş yap ve PS5\'i yeniden eşle.</string>
+@@ -752,21 +752,21 @@
+     <string name="second_screen_offline">Başka bir cihazda göstermek için Wi-Fi\'ye bağlanın.</string>
+     <string name="tv_pair_expired">Eşleştirme isteğinin süresi doldu. TV’den yeniden deneyin.</string>
+     <!-- TV uygulamasını kendiliğinden açma: ana ekrandaki yönlendirme ve kurulumun son adımı (Mac/iPhone/Windows ile aynı). -->
+-    <string name="tv_open_on_tv_android">CouchSubs TV\'de kendiliğinden açılmadıysa TV\'den açın: Android TV\'de Uygulamalar bölümündedir.</string>
+-    <string name="tv_open_on_tv_app_list">CouchSubs TV\'de kendiliğinden açılmadıysa TV\'den açın: TV\'nin uygulamalar listesindedir.</string>
++    <string name="tv_open_on_tv_android">ST Subs TV\'de kendiliğinden açılmadıysa TV\'den açın: Android TV\'de Uygulamalar bölümündedir.</string>
++    <string name="tv_open_on_tv_app_list">ST Subs TV\'de kendiliğinden açılmadıysa TV\'den açın: TV\'nin uygulamalar listesindedir.</string>
+     <string name="tv_open_unreachable">Otomatik açılamadı: TV yanıt vermedi. TV açık mı, bu cihazla aynı Wi-Fi\'da mı?</string>
+     <string name="tv_open_not_paired">Otomatik açılamadı: bu cihaz TV\'den henüz izin almadı. TV\'ye yeniden bağlanın ve TV\'de izin verin.</string>
+     <string name="tv_open_debug_off">Otomatik açılamadı: TV\'ye hata ayıklama bağlantısıyla ulaşılamıyor. TV açık mı, Geliştirici seçeneklerinde ağ üzerinden hata ayıklama açık mı?</string>
+     <string name="tv_open_debug_not_approved">Otomatik açılamadı: TV bu cihazın hata ayıklama iznini onaylamadı. TV uygulamasını yeniden kurun ve TV\'de izin verin.</string>
+-    <string name="tv_open_not_opened">Otomatik açılamadı: TV açma komutunu aldı ama CouchSubs\'ı açmadı. Kumandayla TV\'den açın.</string>
+-    <string name="tv_open_host_pc_changed">Otomatik açılamadı: bu telefonun adresi artık %1$s, ama TV\'deki Host PC IP hâlâ %2$s; bu yüzden TV telefonu kabul etmiyor. TV\'de Host PC IP\'yi %1$s yapıp TV\'yi yeniden başlatın ya da adres değişmesin diye modemde bu telefona sabit IP verin (telefonda bu Wi-Fi için rastgele MAC adresini de kapatın). O zamana kadar CouchSubs\'ı kumandayla TV\'den açın.</string>
+-    <string name="tv_open_lg_dev_mode_expired">Otomatik açılamadı: TV yanıt veriyor ama geliştirici modu kapalı. LG Developer Mode süresi dolmuş olabilir; süre dolunca TV, CouchSubs TV uygulamasını siler. TV\'de Developer Mode uygulamasını açıp giriş yapın (Dev Mode Status kapalıysa açın), Extend ile süreyi uzatın; sonra TV uygulamasını yeniden kurun.</string>
+-    <string name="tv_open_source_switch">TV, PS5 girişine kendisi geçip CouchSubs\'ı kapatıyor. TV\'de Harici Cihaz Yöneticisi\'nde Anynet+\'ı (HDMI-CEC) kapatın.</string>
++    <string name="tv_open_not_opened">Otomatik açılamadı: TV açma komutunu aldı ama ST Subs\'ı açmadı. Kumandayla TV\'den açın.</string>
++    <string name="tv_open_host_pc_changed">Otomatik açılamadı: bu telefonun adresi artık %1$s, ama TV\'deki Host PC IP hâlâ %2$s; bu yüzden TV telefonu kabul etmiyor. TV\'de Host PC IP\'yi %1$s yapıp TV\'yi yeniden başlatın ya da adres değişmesin diye modemde bu telefona sabit IP verin (telefonda bu Wi-Fi için rastgele MAC adresini de kapatın). O zamana kadar ST Subs\'ı kumandayla TV\'den açın.</string>
++    <string name="tv_open_lg_dev_mode_expired">Otomatik açılamadı: TV yanıt veriyor ama geliştirici modu kapalı. LG Developer Mode süresi dolmuş olabilir; süre dolunca TV, ST Subs TV uygulamasını siler. TV\'de Developer Mode uygulamasını açıp giriş yapın (Dev Mode Status kapalıysa açın), Extend ile süreyi uzatın; sonra TV uygulamasını yeniden kurun.</string>
++    <string name="tv_open_source_switch">TV, PS5 girişine kendisi geçip ST Subs\'ı kapatıyor. TV\'de Harici Cihaz Yöneticisi\'nde Anynet+\'ı (HDMI-CEC) kapatın.</string>
+     <string name="tvinstall_host_pc_fixed">Bu telefonun adresi sürekli değişiyorsa modemde ona sabit IP verin (DHCP rezervasyonu); telefonda bu Wi-Fi ağı için rastgele (özel) MAC adresini de kapatın. Böylece Host PC IP\'yi bir daha değiştirmeniz gerekmez.</string>
+-    <string name="tv_open_not_installed">Otomatik açılamadı: TV, CouchSubs TV uygulamasının kurulu olduğunu doğrulamadı; açma komutu gönderilmedi. TV uygulamasını kurup tekrar deneyin. TV\'de “Samsung sunucusuna bağlanılamıyor” (AS400) yazıyorsa TV, Samsung sunucularına ulaşamıyor: TV\'nin internet bağlantısını kontrol edin ve TV\'yi 30 sn fişten çekin.</string>
++    <string name="tv_open_not_installed">Otomatik açılamadı: TV, ST Subs TV uygulamasının kurulu olduğunu doğrulamadı; açma komutu gönderilmedi. TV uygulamasını kurup tekrar deneyin. TV\'de “Samsung sunucusuna bağlanılamıyor” (AS400) yazıyorsa TV, Samsung sunucularına ulaşamıyor: TV\'nin internet bağlantısını kontrol edin ve TV\'yi 30 sn fişten çekin.</string>
+     <string name="tv_open_try">Otomatik açmayı dene</string>
+     <string name="tv_reconnecting">TV bağlantısı koptu, yeniden bağlanılıyor…</string>
+-    <string name="tv_open_wizard_note">Her oyunda çeviriyi başlattığınızda CouchSubs TV uygulamasını kendisi açmaya çalışır; açılmazsa TV\'den CouchSubs\'ı açın.</string>
++    <string name="tv_open_wizard_note">Her oyunda çeviriyi başlattığınızda ST Subs TV uygulamasını kendisi açmaya çalışır; açılmazsa TV\'den ST Subs\'ı açın.</string>
+     <string name="engine_local">Yerel model</string>
+     <string name="local_ai_address">Sunucu adresi</string>
+     <string name="local_ai_model">Model adı</string>
+@@ -866,7 +866,7 @@
+     <string name="set_linked">Eşli</string>
+     <string name="set_sent">Gönderildi</string>
+     <string name="set_pair_the_tv">TV\'yi Eşleştir</string>
+-    <string name="set_open_on_tv">TV\'de CouchSubs\'ı Aç</string>
++    <string name="set_open_on_tv">TV\'de ST Subs\'ı Aç</string>
+     <string name="set_opening_on_tv">TV\'de açılıyor…</string>
+     <string name="set_pairing_waiting">Eşleştiriliyor… Açılan pencerede isteği onaylayın.</string>
+     <string name="set_tv_open_failed">TV uygulaması bağlanmadı. TV\'nin açık ve aynı ağda olduğundan emin olup yeniden deneyin.</string>
+@@ -882,7 +882,7 @@
+     <string name="set_language_note">Çevrimiçi motorlar yalnız İngilizce oyunları çevirir. Başka oyun dillerinde ücretsiz çeviri kullanılır.</string>
+     <string name="hdmi_step">TV girişi</string>
+     <string name="hdmi_title">PS5 TV\'nin Hangi Girişine Takılı?</string>
+-    <string name="hdmi_body">CouchSubs, altyazıyı oyunun üstünde göstermek için TV\'de bu girişi açar. Yanlış giriş seçilirse ekran siyah kalır.</string>
++    <string name="hdmi_body">ST Subs, altyazıyı oyunun üstünde göstermek için TV\'de bu girişi açar. Yanlış giriş seçilirse ekran siyah kalır.</string>
+     <string name="hdmi_auto">Bilmiyorum, Sırayla Dene</string>
+     <string name="hdmi_auto_note">Girişleri tek tek açarız, görüntüyü görünce onaylarsınız.</string>
+     <string name="hdmi_how">Nereden Anlarım?</string>
+@@ -1038,9 +1038,9 @@
+     <string name="ss_placement_above_note">Türkçe satır İngilizce altyazının hemen üstünde durur.</string>
+     <string name="ss_placement_below_note">Türkçe satır İngilizce altyazının hemen altında durur.</string>
+     <string name="ss_placement_fixed_note">Türkçe satır hep seçtiğiniz yükseklikte durur.</string>
+-    <string name="ss_data_privacy_note">CouchSubs\'ın verilerinizi nasıl kullandığı.</string>
+-    <string name="ss_help_note">Sık sorulan soruların cevapları CouchSubs sitesinde.</string>
+-    <string name="ss_about_note">CouchSubs Hakkında</string>
++    <string name="ss_data_privacy_note">ST Subs\'ın verilerinizi nasıl kullandığı.</string>
++    <string name="ss_help_note">Sık sorulan soruların cevapları ST Subs sitesinde.</string>
++    <string name="ss_about_note">ST Subs Hakkında</string>
+     <string name="ss_log_send_note">Bir sorunun incelenebilmesi için bu oturumun günlüğünü gönderir; paylaşacağınız bir kod alırsınız.</string>
+     <string name="ss_setup_again_q">Yeniden kurulsun mu?</string>
+     <string name="ss_setup_again_confirm">Yeniden kur</string>
 @@ -1053,4 +1053,9 @@
      <string name="ss_screen">Ekran</string>
      <string name="set_dim_on_start">Çeviri Başlayınca Ekranı Karart</string>
