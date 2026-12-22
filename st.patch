@@ -33,12 +33,67 @@ index 4551964..7353b39 100644
          android:largeHeap="true"
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
+new file mode 100644
+index 0000000..c9d805f
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
+@@ -0,0 +1,49 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: bilinen konuşanlar. Yazı tanıma adı tırnaklı, bitişik ya da iki noktasız okusa da ("Lithe 'Flying Rat'",
++// "Old Beggar Be smart!") ad tanınır, tek yazımla gösterilir ve her zaman aynı rengi alır.
++package com.couchsubs.mobile.core
++
++import java.util.Locale
++
++object KnownNames {
++    /** Ad ve rengi. Yeni karakter eklemek için buraya bir satır yeter. */
++    private val people = listOf(
++        "Zhou the Lean Monkey" to "#9BE759",
++        "Li the Flying Rat" to "#2AD5E5",
++        "Spearman Disciple" to "#8F9BFB",
++        "Baishan Guardian" to "#1EE4B2",
++        "Brooding Archer" to "#49B5FA",
++        "Old Beggar" to "#FEA757",
++        "Yu'er" to "#F76AB7",
++    )
++
++    private const val NOISE = "[\\s\"'“”‘’.\\-]*"
++
++    private val patterns = people.map { (name, _) ->
++        name to Regex("^" + NOISE + name.filter { it.isLetter() }.toList().joinToString(NOISE) + "[\"'“”‘’]*", RegexOption.IGNORE_CASE)
++    }
++
++    private fun letters(text: String) = text.filter { it.isLetter() }.lowercase(Locale.ROOT)
++
++    /** Satırın tamamı bilinen bir adsa o adın doğru yazımı. */
++    fun whole(text: String): String? = people.firstOrNull { letters(it.first) == letters(text) }?.first
++
++    fun color(name: String): String? = people.firstOrNull { letters(it.first) == letters(name) }?.second
++
++    /** Satır bilinen bir adla başlıyorsa ad ve cümle; iki nokta yoksa cümle büyük harfle başlamalı. */
++    fun split(text: String): SpeakerPrefix.Split? {
++        for ((name, pattern) in patterns) {
++            val match = pattern.find(text) ?: continue
++            val rest = text.substring(match.range.last + 1)
++            val trimmed = rest.trimStart()
++            val body = when {
++                trimmed.startsWith(":") || trimmed.startsWith("：") -> trimmed.drop(1).trim()
++                rest.firstOrNull()?.isWhitespace() == true && trimmed.firstOrNull()?.let { it.isUpperCase() || it in "\"“…" } == true -> trimmed.trim()
++                else -> continue
++            }
++            if (body.none { it.isLetter() }) continue
++            return SpeakerPrefix.Split(name, body)
++        }
++        return null
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 new file mode 100644
-index 0000000..0ea682c
+index 0000000..6c14581
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,54 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: "Üstteki sabit adı altyazıya ekle" (Phantom Blade Zero profili). Cümlenin üstünde ayrı satırda duran
 +// konuşan adı "Ad: Cümle" olur.
@@ -65,7 +120,9 @@ index 0000000..0ea682c
 +        while (index < lines.size) {
 +            val name = lines[index]
 +            val box = name.box
-+            val text = name.text.trim()
++            val raw = name.text.trim()
++            val known = KnownNames.whole(raw)
++            val text = known ?: raw.replace(Regex("[\"“”‘]|(?<![\\p{L}])['’]"), " ").trim().replace(Regex("\\s+"), " ")
 +            // Ad: kısa, noktalamasız, SpeakerPrefix'in ad saydığı biçimde.
 +            if (box == null || SpeakerPrefix.split(text) != null || SpeakerPrefix.split("$text: x")?.name != text) {
 +                index++
@@ -77,8 +134,8 @@ index 0000000..0ea682c
 +            val below = lines.indices.filter { other ->
 +                val next = lines[other].box
 +                next != null && other != index && isSentence(lines[other].text) &&
-+                    next.top > box.top + height * 0.5 && next.top - box.bottom <= height * 1.8 &&
-+                    abs((next.left + next.right) - (box.left + box.right)) / 2 <= 0.12
++                    next.top > box.top + height * 0.5 && next.top - box.bottom <= height * (if (known != null) 3.0 else 1.8) &&
++                    abs((next.left + next.right) - (box.left + box.right)) / 2 <= (if (known != null) 0.3 else 0.12)
 +            }.minByOrNull { lines[it].box!!.top }
 +            if (below == null) {
 +                index++
@@ -140,11 +197,54 @@ index 8e640c4..7282f1b 100644
              return total
          }
  
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
+index 1803b06..476cb65 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
+@@ -44,6 +44,27 @@ object SpeakerColors {
+         return palette[(hash % palette.size).toInt()]
+     }
+ 
++    private val feminine = listOf("#F76AB7", "#D482FF", "#FF9ECF", "#E9A6FF", "#FF8FA3")
++    private val other = listOf("#FEA757", "#FEDD3C", "#9BE759", "#1EE4B2", "#2AD5E5", "#49B5FA", "#8F9BFB")
++    private val feminineWords = setOf(
++        "miss", "lady", "mrs", "ms", "madam", "madame", "aunt", "sister", "mother", "mom", "granny", "grandma", "girl",
++        "woman", "queen", "princess", "maiden", "widow", "daughter", "wife",
++        "yu'er", "yue", "lucia", "abigail", "sadie", "karen", "molly", "tilly", "susan", "mary", "penelope", "bonnie",
++    )
++
++    /** Addan hesaplanan sabit renk; kadın adları pembe ve mor tonlarda. */
++    fun stable(name: String): String {
++        KnownNames.color(name)?.let { return it }
++        val words = name.lowercase(Locale.ROOT).replace('’', '\'').split(' ').map { it.trim('"', '“', '”', '.', ':') }
++        val colors = if (words.any { it in feminineWords }) feminine else other
++        var hash = 2166136261L
++        for (char in name.lowercase(Locale.ROOT).filter { it.isLetter() }) {
++            hash = hash xor char.code.toLong()
++            hash = (hash * 16777619L) and 0xffffffffL
++        }
++        return colors[(hash % colors.size).toInt()]
++    }
++
+     /** Çeviri oturumunun renk defteri (çeviri başlayınca sıfırlanır; bkz. [SpeakerColorBook]). */
+     val session = SpeakerColorBook()
+ 
+@@ -206,8 +227,8 @@ class SpeakerColorBook {
+             return chosen
+         }
+         people.firstOrNull { (known, _) -> samePerson(known, key) }?.let { return it.second }
+-        val palette = SpeakerColors.palette
+-        val picked = palette[pick(base(key), people.map { palette.indexOf(it.second) }.filter { it >= 0 })]
++        // ST STUDIO: renk yalnız addan hesaplanır; konuşma sırasına ya da oturuma göre değişmez.
++        val picked = SpeakerColors.stable(name)
+         people.add(key to picked)
+         return picked
+     }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
-index 884e0ed..9308bc0 100644
+index 884e0ed..c05622d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
-@@ -17,7 +17,7 @@ object SpeakerPrefix {
+@@ -17,11 +17,12 @@ object SpeakerPrefix {
      /** En çok üç sözcük, her sözcük büyük harfle başlar (BÜYÜK HARF ya da Baş Harf Büyük), rakam yok; ardından ":" ya da "：". */
      // Renkli adın iki noktası yazı tanımada önüne ")" alabiliyor ("Karin): Yeah, so, look…", GitHub #1443 beta.113): ")"
      // ad sayılmaz, TV'de cümlenin başında ")" görünmez (Windows ve Mac/iPhone aynı).
@@ -153,6 +253,11 @@ index 884e0ed..9308bc0 100644
  
      /** Baştaki konuşan adı ve cümle; ad yoksa (saat "10:30", adres "https://", oran "16:9", "Note:" gibi başlıklar) null. */
      fun split(text: String): Split? {
+         val trimmed = text.trim()
++        KnownNames.split(trimmed)?.let { return it }
+         val match = pattern.find(trimmed) ?: return null
+         val name = match.groupValues[1]
+         val body = trimmed.substring(match.range.last + 1).trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 index 1a49d2d..1ddf2c1 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
