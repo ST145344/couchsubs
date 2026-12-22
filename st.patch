@@ -300,7 +300,7 @@ index 4e68a49..fa65ccb 100644
              CouchSubsTheme(forceDark = inPip) {
                  // Görünüm değişince durum ve gezinme çubuğu simgeleri de zemine uyar (koyu zeminde açık, açık zeminde koyu).
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
-index d92f4b1..892eaad 100644
+index d92f4b1..0e5c702 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 @@ -102,7 +102,6 @@ import kotlinx.coroutines.withContext
@@ -311,7 +311,7 @@ index d92f4b1..892eaad 100644
      PROFILE(R.string.tour4_title, R.string.tour4_body, Tokens.Radius.control),
  }
  
-@@ -252,22 +251,7 @@ fun MainScreen(
+@@ -252,22 +251,6 @@ fun MainScreen(
                              it.then(mark(TourStep.TARGET)), status = targetStatus,
                              statusOk = targetReady, iconTone = IconTone.AMBER, onClick = onTarget) },
                      )
@@ -331,7 +331,6 @@ index d92f4b1..892eaad 100644
 -                            }
 -                        }
 -                    }
-+                    StGameProfilesCard()
                      // Çeviri motoru ve son oturum durum değil ayar bilgisidir: tek bilgi karosunda iki satır.
                      InfoCard(listOf(
                          { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
@@ -385,7 +384,7 @@ index cc3cee1..984588b 100644
                          }
                      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72..41d561b 100644
+index 575ce72..b11dfeb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 @@ -390,30 +390,7 @@ object AdCatalog {
@@ -420,11 +419,75 @@ index 575ce72..41d561b 100644
  }
  
  @Composable
+@@ -566,14 +543,16 @@ val SettingsPageId.icon: ImageVector
+         SettingsPageId.ADVANCED -> Icons.Filled.Settings
+         SettingsPageId.DUBBING -> CouchIcons.Waveform
+         SettingsPageId.EXTRA_AREAS -> CouchIcons.Viewfinder
+-        SettingsPageId.GAME_PROFILES -> CouchIcons.Gamepad
++        SettingsPageId.GAME_PROFILES, SettingsPageId.CALIBRATION, SettingsPageId.CAL_GTA6,
++        SettingsPageId.CAL_RDR2, SettingsPageId.CAL_PHANTOM -> CouchIcons.Gamepad
+     }
+ 
+ /** Ayarlar sayfasının rengi (iPhone PhoneSettingsSection.tint). */
+ fun SettingsPageId.tint(): Color = when (this) {
+     SettingsPageId.TRANSLATION, SettingsPageId.READING -> Tokens.Color.accent
+     SettingsPageId.SUBTITLES, SettingsPageId.DEVICES -> Tokens.Color.peach
+-    SettingsPageId.APP, SettingsPageId.GAME_PROFILES -> Tokens.Color.olive
++    SettingsPageId.APP, SettingsPageId.GAME_PROFILES, SettingsPageId.CALIBRATION, SettingsPageId.CAL_GTA6,
++    SettingsPageId.CAL_RDR2, SettingsPageId.CAL_PHANTOM -> Tokens.Color.olive
+     SettingsPageId.ADVANCED -> Tokens.Color.live
+     SettingsPageId.DUBBING -> Tokens.Color.plum
+     SettingsPageId.EXTRA_AREAS -> Tokens.Color.teal
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
+index ba21f10..f22466a 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
+@@ -104,7 +104,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
+             }
+         }
+         AccountCards(onPsn = actions.onPsn, onConsole = actions.onPairing)
+-        RowList(SettingsPageId.MAIN.map { item ->
++        RowList((SettingsPageId.MAIN + SettingsPageId.CALIBRATION).map { item ->
+             { SectionRow(item.icon, item.tint(), stringResource(item.title), stringResource(item.hint)) { page = item.name } }
+         })
+         // Künye (iPhone ile aynı): logo, uygulama adı, sürüm ve telif (Enmera adına), hesapsız ve ücretsiz.
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..33c6120 100644
+index 2f822ad..0c2d31b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-@@ -396,7 +396,7 @@ private fun LookTiles() {
+@@ -107,14 +107,18 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+     ADVANCED(R.string.set_advanced, R.string.ss_technical, APP),
+     DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note, TRANSLATION),
+     EXTRA_AREAS(R.string.ss_extra_areas, R.string.ss_extra_areas_note, READING),
+-    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note, READING);
++    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note, READING),
++    CALIBRATION(R.string.st_calibration, R.string.st_calibration_hint),
++    CAL_GTA6(R.string.st_gta6, R.string.st_calibration_hint, CALIBRATION),
++    CAL_RDR2(R.string.st_rdr2, R.string.st_calibration_hint, CALIBRATION),
++    CAL_PHANTOM(R.string.st_phantom, R.string.st_calibration_hint, CALIBRATION);
+ 
+     /** Sayfanın ait olduğu bölüm (alt sayfalar üst bölümünkü; Gelişmiş kendisi). */
+     val group: SettingsGroup
+         get() = when (this) {
+             TRANSLATION, DUBBING -> SettingsGroup.TRANSLATION
+             SUBTITLES -> SettingsGroup.SUBTITLES
+-            READING, EXTRA_AREAS, GAME_PROFILES -> SettingsGroup.READING
++            READING, EXTRA_AREAS, GAME_PROFILES, CALIBRATION, CAL_GTA6, CAL_RDR2, CAL_PHANTOM -> SettingsGroup.READING
+             DEVICES -> SettingsGroup.DEVICES
+             APP -> SettingsGroup.APP
+             ADVANCED -> SettingsGroup.ADVANCED
+@@ -171,6 +175,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
+                 AreaProfileTile()
+                 GameProfilesTile()
+             }
++            SettingsPageId.CALIBRATION -> CalibrationMenu(onOpen)
++            SettingsPageId.CAL_GTA6 -> GameCalibration(StGame.GTA6)
++            SettingsPageId.CAL_RDR2 -> GameCalibration(StGame.RDR2)
++            SettingsPageId.CAL_PHANTOM -> GameCalibration(StGame.PHANTOM)
+         }
+     }
+ }
+@@ -396,7 +404,7 @@ private fun LookTiles() {
              }
          }
          val textSelected = SubtitlePalette.textHex(style)
@@ -433,7 +496,7 @@ index 2f822ad..33c6120 100644
          SettingUnit(stringResource(R.string.set_text_color),
              textSwatch?.let { stringResource(R.string.set_selected, swatchName(it.name)) } ?: stringResource(R.string.ss_text_color_note)) {
              SwatchRow(SubtitlePalette.texts, textSelected) { swatch ->
-@@ -406,6 +406,14 @@ private fun LookTiles() {
+@@ -406,6 +414,14 @@ private fun LookTiles() {
                  }
                  test()
              }
@@ -448,7 +511,7 @@ index 2f822ad..33c6120 100644
          }
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
-@@ -484,6 +492,7 @@ private fun PlacementTile() {
+@@ -484,6 +500,7 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
@@ -456,7 +519,16 @@ index 2f822ad..33c6120 100644
  @Composable
  private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      val settings = Services.settings
-@@ -633,7 +642,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -611,7 +628,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+ /** Renk yuvarlakları: seçiliyken sarı halka; "Zeminsiz" çizgili. Ekran okuyucu rengin adını okur. */
+ @OptIn(ExperimentalLayoutApi::class)
+ @Composable
+-private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?, size: Int = 32, pick: (SubtitlePalette.Swatch) -> Unit) {
++internal fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?, size: Int = 32, pick: (SubtitlePalette.Swatch) -> Unit) {
+     FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
+         swatches.forEach { swatch ->
+             val on = swatch.hex == selected
+@@ -633,7 +650,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -467,17 +539,15 @@ index 2f822ad..33c6120 100644
      "Dark Gray" -> R.string.set_color_dark_gray
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..8fc2d26
+index 0000000..abf7459
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,178 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
-+// ST STUDIO: ana ekrandaki "Oyun Profilleri" kartı. Profile dokununca oyunun okuma ve altyazı ayarları uygulanır.
++// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
 +
 +import android.content.Context
-+import androidx.compose.foundation.layout.Arrangement
-+import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
@@ -492,21 +562,27 @@ index 0000000..8fc2d26
 +import com.couchsubs.mobile.core.CropRegion
 +import com.couchsubs.mobile.core.ScreenTextChoice
 +import com.couchsubs.mobile.core.SubtitleBackgroundShape
++import com.couchsubs.mobile.core.SubtitlePalette
 +import com.couchsubs.mobile.core.SubtitlePlacement
++import com.couchsubs.mobile.core.SubtitleTextColor
 +
-+private const val PHANTOM = "phantom-blade-zero"
++/** [area]: 0 oyuna özel, 1 alt, 2 tam ekran. [screen]: ScreenTextChoice.SELECTABLE sırası. */
++enum class StGame(val region: CropRegion, val screen: Int) {
++    GTA6(CropRegion(), 1),
++    RDR2(CropRegion(), 1),
++    /** Konuşma seçenekleri sağ ortada (%60-68), ad ve altyazı altta. */
++    PHANTOM(CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86), 2),
++}
 +
-+/** Phantom Blade Zero: konuşma seçenekleri ekranın sağ ortasında (yaklaşık %60-68 yükseklik), altyazı altta. */
-+private val PHANTOM_REGION = CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86)
++private fun store(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
 +
-+private fun prefs(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
-+
-+private fun applyPhantom(context: Context) {
++/** Oyunun kayıtlı ayarlarını uygulamaya yazar; ilk uygulamada genel ayarlar saklanır. */
++private fun apply(context: Context, game: StGame) {
 +    val s = Services.settings
-+    val store = prefs(context)
-+    // Önceki ayarlar yalnız ilk uygulamada saklanır.
-+    if (store.getString("active", null) == null) {
-+        store.edit()
++    val p = store(context)
++    val id = game.name
++    if (p.getString("active", null) == null) {
++        p.edit()
 +            .putString("region", "${s.region.top},${s.region.bottom},${s.region.left},${s.region.right}")
 +            .putString("preset", s.areaPreset.name)
 +            .putString("screenText", s.screenTextChoice.name)
@@ -517,75 +593,133 @@ index 0000000..8fc2d26
 +            .putBoolean("stack", s.stackPrevious)
 +            .putBoolean("beside", s.screenTextBeside)
 +            .putBoolean("names", s.showSpeakerNames)
++            .putInt("misread", s.misreadWaitMs)
++            .putInt("partial", s.partialWaitMs)
++            .putString("hex", s.textHex)
++            .putString("textColor", s.textColor.name)
++            .putInt("font", s.fontSize)
 +            .apply()
 +    }
-+    s.setCustomRegion(PHANTOM_REGION)
-+    s.setScreenTextChoice(ScreenTextChoice.ALL) // menü, görev ve harita yazıları
-+    s.tvPlacement = SubtitlePlacement.COVER // İngilizce yazının üstüne
-+    s.tightCover = true // yazı kadar ört
++    when (p.getInt("$id.area", 0)) {
++        1 -> s.selectAreaPreset(AreaPreset.BOTTOM)
++        2 -> s.selectAreaPreset(AreaPreset.FULL)
++        else -> s.setCustomRegion(game.region)
++    }
++    s.setScreenTextChoice(ScreenTextChoice.SELECTABLE[p.getInt("$id.screen", game.screen)])
++    s.misreadWaitMs = p.getInt("$id.misread", 800)
++    s.partialWaitMs = p.getInt("$id.partial", 300)
++    val hex = p.getString("$id.color", "#FFFFFF")!!
++    s.textHex = hex
++    s.textColor = if (hex == "#FFE066") SubtitleTextColor.YELLOW else SubtitleTextColor.WHITE
++    s.fontSize = SubtitlePalette.fontSize(p.getInt("$id.size", SubtitlePalette.display(s.fontSize)))
++    // Çeviri İngilizce yazının üstünü yazı kadar ve tam örter.
++    s.tvPlacement = SubtitlePlacement.COVER
++    s.tightCover = true
 +    s.tvBackgroundShape = SubtitleBackgroundShape.FIT
-+    s.tvBackground = 100 // alttan İngilizce görünmesin
++    s.tvBackground = 100
 +    s.stackPrevious = false
 +    s.screenTextBeside = false
-+    s.showSpeakerNames = true
-+    s.nameAbove = true
-+    store.edit().putString("active", PHANTOM).apply()
++    s.nameAbove = game == StGame.PHANTOM && p.getBoolean("$id.nameAbove", true)
++    if (s.nameAbove) s.showSpeakerNames = true
++    p.edit().putString("active", id).apply()
 +}
 +
++/** Genel ayarlara dönüş. */
 +private fun restore(context: Context) {
 +    val s = Services.settings
-+    val store = prefs(context)
-+    if (store.getString("active", null) == null) return
++    val p = store(context)
++    if (p.getString("active", null) == null) return
 +    runCatching {
-+        val r = store.getString("region", "")!!.split(",").map { it.toDouble() }
-+        val preset = AreaPreset.valueOf(store.getString("preset", "BOTTOM")!!)
++        val r = p.getString("region", "")!!.split(",").map { it.toDouble() }
 +        s.setCustomRegion(CropRegion(r[0], r[1], r[2], r[3]))
-+        s.areaPreset = preset
-+        val choice = ScreenTextChoice.valueOf(store.getString("screenText", "OFF")!!)
++        s.areaPreset = AreaPreset.valueOf(p.getString("preset", "BOTTOM")!!)
++        val choice = ScreenTextChoice.valueOf(p.getString("screenText", "OFF")!!)
 +        if (choice in ScreenTextChoice.SELECTABLE) s.setScreenTextChoice(choice)
-+        s.tvPlacement = SubtitlePlacement.valueOf(store.getString("placement", "COVER")!!)
-+        s.tvBackgroundShape = SubtitleBackgroundShape.valueOf(store.getString("shape", "FIT")!!)
-+        s.tvBackground = store.getInt("background", 90)
-+        s.tightCover = store.getBoolean("tight", false)
-+        s.stackPrevious = store.getBoolean("stack", true)
-+        s.screenTextBeside = store.getBoolean("beside", false)
-+        s.showSpeakerNames = store.getBoolean("names", true)
++        s.tvPlacement = SubtitlePlacement.valueOf(p.getString("placement", "COVER")!!)
++        s.tvBackgroundShape = SubtitleBackgroundShape.valueOf(p.getString("shape", "FIT")!!)
++        s.tvBackground = p.getInt("background", 90)
++        s.tightCover = p.getBoolean("tight", false)
++        s.stackPrevious = p.getBoolean("stack", true)
++        s.screenTextBeside = p.getBoolean("beside", false)
++        s.showSpeakerNames = p.getBoolean("names", true)
++        s.misreadWaitMs = p.getInt("misread", 800)
++        s.partialWaitMs = p.getInt("partial", 300)
++        s.textHex = p.getString("hex", null)
++        s.textColor = SubtitleTextColor.valueOf(p.getString("textColor", "WHITE")!!)
++        s.fontSize = p.getInt("font", s.fontSize)
 +    }
 +    s.nameAbove = false
-+    store.edit().clear().apply()
++    // Oyunların kendi ayarları kalır; yalnız "açık" işareti silinir.
++    p.edit().remove("active").apply()
 +}
 +
 +@Composable
-+fun StGameProfilesCard() {
++internal fun CalibrationMenu(onOpen: (SettingsPageId) -> Unit) {
 +    val context = LocalContext.current
-+    var open by remember { mutableStateOf(false) }
-+    var active by remember { mutableStateOf(prefs(context).getString("active", null)) }
-+    Tile(Modifier.fillMaxWidth(), onClick = { open = !open }) {
-+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-+            Text("Oyun Profilleri", style = Tokens.Type.headline, color = Tokens.Color.text)
-+            Text(if (active == PHANTOM) "Seçili: Phantom Blade Zero" else "Bir oyun seçin",
-+                style = Tokens.Type.caption, color = Tokens.Color.secondary)
++    var active by remember { mutableStateOf(store(context).getString("active", null)) }
++    Tile(Modifier.fillMaxWidth()) {
++        listOf(
++            Triple(StGame.GTA6, SettingsPageId.CAL_GTA6, "GTA 6"),
++            Triple(StGame.RDR2, SettingsPageId.CAL_RDR2, "Red Dead Redemption 2"),
++            Triple(StGame.PHANTOM, SettingsPageId.CAL_PHANTOM, "Phantom Blade Zero"),
++        ).forEach { (game, page, title) ->
++            SettingsLinkRow(title, if (active == game.name) "✓ Açık" else "Ayarları aç") { onOpen(page) }
 +        }
 +    }
-+    if (open) {
-+        SecondaryButton(if (active == PHANTOM) "✓ Phantom Blade Zero" else "Phantom Blade Zero", Modifier.fillMaxWidth()) {
-+            applyPhantom(context); active = PHANTOM
++    if (active != null) SecondaryButton("Kalibrasyonu kapat (genel ayarlar)", Modifier.fillMaxWidth()) {
++        restore(context); active = null
++    }
++}
++
++@Composable
++internal fun GameCalibration(game: StGame) {
++    val context = LocalContext.current
++    val p = remember { store(context) }
++    val id = game.name
++    var active by remember { mutableStateOf(p.getString("active", null) == id) }
++    var area by remember { mutableStateOf(p.getInt("$id.area", 0)) }
++    var screen by remember { mutableStateOf(p.getInt("$id.screen", game.screen)) }
++    var misread by remember { mutableStateOf(p.getInt("$id.misread", 800)) }
++    var partial by remember { mutableStateOf(p.getInt("$id.partial", 300)) }
++    var color by remember { mutableStateOf(p.getString("$id.color", "#FFFFFF")!!) }
++    var size by remember { mutableStateOf(p.getInt("$id.size", SubtitlePalette.display(Services.settings.fontSize)).toFloat()) }
++    var nameAbove by remember { mutableStateOf(p.getBoolean("$id.nameAbove", true)) }
++    // Oyun açıksa değişiklik hemen uygulanır.
++    fun changed() { if (active) apply(context, game) }
++
++    PrimaryButton(if (active) "✓ Bu oyun açık" else "Bu oyunun ayarlarını uygula", Modifier.fillMaxWidth()) {
++        apply(context, game); active = true
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Altyazının okunacağı alan")
++        Segmented(listOf("Oyuna özel", "Alt", "Tam ekran"), area) { area = it; p.edit().putInt("$id.area", it).apply(); changed() }
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Menü, görev ve harita yazıları")
++        Segmented(listOf("Kapalı", "Görev", "Tümü"), screen) { screen = it; p.edit().putInt("$id.screen", it).apply(); changed() }
++        Text("Tümü: menü ve harita yazıları da çevrilir, telefon daha çok yorulur.",
++            style = Tokens.Type.caption, color = Tokens.Color.secondary)
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Bekleme süreleri")
++        WaitSlider("Bozuk okunan satır", "Önerilen: 0,8 sn.", misread) { misread = it; p.edit().putInt("$id.misread", it).apply(); changed() }
++        WaitSlider("Yarım okunan satır", "Önerilen: 0,3 sn.", partial) { partial = it; p.edit().putInt("$id.partial", it).apply(); changed() }
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Altyazı rengi ve boyutu")
++        SwatchRow(SubtitlePalette.texts + SubtitlePalette.matte, color) { swatch ->
++            color = swatch.hex ?: "#FFFFFF"; p.edit().putString("$id.color", color).apply(); changed()
 +        }
-+        if (active == PHANTOM) {
-+            var nameAbove by remember { mutableStateOf(Services.settings.nameAbove) }
-+            Tile(Modifier.fillMaxWidth()) {
-+                SwitchRow("Üstteki sabit adı altyazıya ekle",
-+                    "Ad cümlenin üstünde ayrı satırda duruyorsa “Ad: cümle” biçiminde birleştirir.", nameAbove) {
-+                    nameAbove = it
-+                    Services.settings.nameAbove = it
-+                    if (it) Services.settings.showSpeakerNames = true
-+                }
-+            }
-+        }
-+        if (active != null) SecondaryButton("Profili kapat (eski ayarlar)", Modifier.fillMaxWidth()) {
-+            restore(context); active = null; open = false
++        SliderRow("Yazı boyutu", "${size.toInt()} px", size, { size = it; p.edit().putInt("$id.size", it.toInt()).apply() },
++            valueRange = 16f..50f, steps = 33, onValueChangeFinished = { changed() })
++    }
++    if (game == StGame.PHANTOM) Tile(Modifier.fillMaxWidth()) {
++        SwitchRow("Üstteki sabit adı altyazıya ekle",
++            "Ad cümlenin üstünde ayrı satırda duruyorsa “Ad: cümle” biçiminde birleştirir.", nameAbove) {
++            nameAbove = it; p.edit().putBoolean("$id.nameAbove", it).apply(); changed()
 +        }
 +    }
++    if (active) SecondaryButton("Kapat (genel ayarlar)", Modifier.fillMaxWidth()) { restore(context); active = false }
 +}
 diff --git a/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png b/couchsubs-android/app/src/main/res/mipmap-nodpi/icon.png
 index 8c933bc7a4fc3f18c563ab9266623e0da31e3846..b807caaf096e669ae9e5505f8c5b07c2d7ce5e68 100644
@@ -1827,7 +1961,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e5..435cd47 100644
+index 06343e5..e9462b0 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -581,7 +581,7 @@
@@ -1839,8 +1973,18 @@ index 06343e5..435cd47 100644
      <string name="history_clear">Clear</string>
      <string name="history_clear_title">Clear the history?</string>
      <string name="history_clear_body">All saved lines are removed from this phone.</string>
+@@ -1043,4 +1043,9 @@
+     <string name="ss_screen">Screen</string>
+     <string name="set_dim_on_start">Dim the Screen When Translation Starts</string>
+     <string name="set_dim_on_start_note">Translation keeps running on a black screen: it saves battery and doesn\'t light up a dark room. Touch the screen, click or press a key to bring it back.</string>
++    <string name="st_calibration">Oyun Kalibrasyonu</string>
++    <string name="st_calibration_hint">Oyuna özel ayarlar</string>
++    <string name="st_gta6" translatable="false">GTA 6</string>
++    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
++    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
+ </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb..45ed1f4 100644
+index 74a8fbb..3568463 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -590,7 +590,7 @@
@@ -1852,6 +1996,16 @@ index 74a8fbb..45ed1f4 100644
      <string name="history_clear">Temizle</string>
      <string name="history_clear_title">Geçmiş temizlensin mi?</string>
      <string name="history_clear_body">Kaydedilen bütün satırlar bu telefondan silinir.</string>
+@@ -1053,4 +1053,9 @@
+     <string name="ss_screen">Ekran</string>
+     <string name="set_dim_on_start">Çeviri Başlayınca Ekranı Karart</string>
+     <string name="set_dim_on_start_note">Çeviri siyah ekranda sürer: pil tasarrufu sağlar, karanlık odada ışık yapmaz. Ekranı geri getirmek için dokunun, tıklayın ya da bir tuşa basın.</string>
++    <string name="st_calibration">Oyun Kalibrasyonu</string>
++    <string name="st_calibration_hint">Oyuna özel ayarlar</string>
++    <string name="st_gta6" translatable="false">GTA 6</string>
++    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
++    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
+ </resources>
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
 index 4946f64..fb4e8c3 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
