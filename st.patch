@@ -33,12 +33,34 @@ index 4551964..7353b39 100644
          android:largeHeap="true"
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
+index e881de2..7352d26 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
+@@ -2330,7 +2330,7 @@ class RegionWatcher(
+         // özgün stilinde, grup grup ve çizim kipiyle (yanına yazma, ikiz kutu) çizilir: önceden tek kutu tuş simgelerinin
+         // üstünü örtüyor, yazı boyu her okumada alanın kutusuna göre değişiyordu. Mac ve Windows aynı.
+         var candidate = candidate(text, area.region, crop.frame, keepPrompts = area.menu, auto = area.auto, styled = true,
+-            color = crop.color, menu = area.menu, kind = ScreenTextKind.of(area), tally = tally)
++            color = crop.color, menu = area.menu || (area.auto && GtaMode.fullMenu), kind = ScreenTextKind.of(area), tally = tally)
+         if (candidate.unsure != state.unsureLogged) {
+             state.unsureLogged = candidate.unsure
+             if (candidate.unsure.isNotEmpty()) {
+@@ -2356,7 +2356,7 @@ class RegionWatcher(
+             // Arayüz sözlüğündeki tek sözcüklük menü/ipucu etiketi ("Map", "Settings", "EXIT") ve tuş simgeli ipucu kısa
+             // olsa da menü etiketi gibi çevrilir: kısa metin filtresi (en az 8 harf, iki sözcük) menü durumu kısa süre
+             // kaçınca onları atıyordu (Sinan Bey, beta.93: "Map", "Settings", "EXIT" İngilizce kaldı; Mac ve Windows aynı).
+-            val labelLike = area.menu || isUiLabel(candidate)
++            val labelLike = area.menu || GtaMode.fullMenu || isUiLabel(candidate)
+             // Reddin nedeni günlüğe (#1576 tanısı: Mortal Shell II menüleri ve eğitim kartları okunduğu hâlde hiçbir satır
+             // yazılmadan çevrilmiyordu; hangi süzgecin attığı görünmüyordu). DropLog sınırlı yazar. Mac/iPhone ve Windows aynı.
+             val rejected = when {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..b24afd2
+index 0000000..79ddc51
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,95 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -50,6 +72,8 @@ index 0000000..b24afd2
 +    @Volatile var on = false
 +    @Volatile var words = false
 +    @Volatile var smartSubtitle = false
++    /** "Menü, görev ve harita yazıları: Tümü" seçili: tek sözcüklük menü başlıkları da çevrilir. */
++    @Volatile var fullMenu = false
 +
 +    @Volatile private var phone: CropRegion? = null
 +    @Volatile private var phoneAt = 0L
@@ -97,6 +121,10 @@ index 0000000..b24afd2
 +        "Story" to "Hikâye", "Map" to "Harita", "Set Destination" to "Hedef Belirle", "Add Marker" to "İşaret Ekle",
 +        "Recenter" to "Ortala", "Strength Workout" to "Güç Antrenmanı", "Cardio Workout" to "Kardiyo Antrenmanı",
 +        "Workout complete" to "Antrenman tamamlandı", "Focus" to "Odaklanma",
++        "Stats" to "İstatistikler", "Vehicles" to "Araçlar", "Weapons" to "Silahlar", "Animals" to "Hayvanlar",
++        "Progress" to "İlerleme", "Brief" to "Özet", "2D View" to "2B Görünüm", "3D View" to "3B Görünüm",
++        "Close Menu" to "Menüyü Kapat", "Scroll" to "Kaydır", "Points of Interest" to "İlgi Noktaları",
++        "Robberies" to "Soygunlar", "Targets" to "Hedefler",
 +    )
 +
 +    private val table: Map<String, String> =
@@ -305,6 +333,19 @@ index 9c840ad..47c8a47 100644
          // Önce daha geniş yan (telefon kenardaysa ekranın ortasına doğru); öbür yan ancak kart orada da daralmıyorsa ve başka
          // çevirilerin üstüne daha az biniyorsa seçilir: kart ekranın kenarına sıkışıp daralmaz (X, beta-106). Mac ile aynı.
          val candidates = listOfNotNull(side(roomLeft < roomRight), side(roomLeft >= roomRight))
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
+index fb99657..2ddefa5 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
+@@ -1195,7 +1195,7 @@ object AutoText {
+         val median = if (heights.size >= 3) heights[heights.size / 2] else null
+         return Reading(lines.filterIndexed { i, l ->
+             val small = median != null && l.box != null && l.box.bottom - l.box.top < 0.5 * median && l.text.none { it.isLowerCase() }
+-            (i in card || isPrompt(l.text) || (!small && keep(l.text, menu, body))).also { kept -> if (!kept) tally?.drop("logo", l.text) }
++            (i in card || isPrompt(l.text) || (!small && keep(l.text, menu || GtaMode.fullMenu, body))).also { kept -> if (!kept) tally?.drop("logo", l.text) }
+         })
+     }
+ 
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 index 1803b06..476cb65 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
@@ -1123,10 +1164,10 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..4432693
+index 0000000..24b3b0d
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,304 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -1249,7 +1290,11 @@ index 0000000..4432693
 +    s.nameAbove = game == StGame.PHANTOM && p.getBoolean("$id.nameAbove", true)
 +    if (s.nameAbove) s.showSpeakerNames = true
 +    val gta = game == StGame.GTA6
-+    if (gta && p.getBoolean("$id.panel", true)) s.setGamePhoneChoice(GamePhoneChoice.PANEL)
++    if (gta) {
++        s.setGamePhoneChoice(if (p.getInt("$id.phonePlace", 0) == 1) GamePhoneChoice.PANEL else GamePhoneChoice.BUBBLES)
++        // Menüde Türkçe, İngilizcenin yanındaki boş yere yazılır (yer yoksa üstünü örter).
++        s.screenTextBeside = p.getBoolean("$id.beside", true)
++    }
 +    if (gta && p.getBoolean("$id.plain", false)) {
 +        s.screenTextHelp = false
 +        s.screenTextMenus = false
@@ -1257,6 +1302,7 @@ index 0000000..4432693
 +    }
 +    GtaMode.words = gta && p.getBoolean("$id.words", true)
 +    GtaMode.smartSubtitle = gta && p.getBoolean("$id.smart", true)
++    GtaMode.fullMenu = gta && s.screenTextMenus && s.screenTextOther
 +    GtaMode.on = gta
 +    p.edit().putString("active", id).apply()
 +}
@@ -1266,6 +1312,7 @@ index 0000000..4432693
 +    val s = Services.settings
 +    val p = store(context)
 +    GtaMode.on = false
++    GtaMode.fullMenu = false
 +    if (p.getString("active", null) == null) return
 +    runCatching {
 +        val r = p.getString("region", "")!!.split(",").map { it.toDouble() }
@@ -1366,7 +1413,13 @@ index 0000000..4432693
 +        if (!known) SecondaryButton("Şu an GTA 6 oynuyorum", Modifier.fillMaxWidth()) { PlayedGame.choose("GTA 6") }
 +    }
 +    if (game == StGame.GTA6) Tile(Modifier.fillMaxWidth()) {
-+        GtaSwitch(p, "$id.panel", "Sohbet telefonun yanında", "Mesajlar solda, büyük Türkçe panelde.", ::changed)
++        var phonePlace by remember { mutableStateOf(p.getInt("$id.phonePlace", 0)) }
++        SectionTitle("Telefon çevirisinin yeri")
++        Segmented(listOf("Telefonun üstünde", "Yanda panel"), phonePlace) {
++            phonePlace = it; p.edit().putInt("$id.phonePlace", it).apply(); changed()
++        }
++        GtaSwitch(p, "$id.beside", "Menüde Türkçe yanına yazılsın",
++            "Yer varsa İngilizcenin yanına, yoksa üstüne yazılır.", ::changed)
 +        GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed)
 +        GtaSwitch(p, "$id.smart", "Akıllı altyazı yeri", "Telefon açıkken altyazı sol alta geçer.", ::changed)
 +        GtaSwitch(p, "$id.plain", "Sade mod", "Açılırsa tuş ipuçları, yardım kutuları, MENÜLER ve diğer yazılar çevrilmez.", ::changed, initial = false)
