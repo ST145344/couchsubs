@@ -241,7 +241,7 @@ index 1803b06..476cb65 100644
          return picked
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
-index 884e0ed..c05622d 100644
+index 884e0ed..9247419 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 @@ -17,11 +17,12 @@ object SpeakerPrefix {
@@ -254,7 +254,7 @@ index 884e0ed..c05622d 100644
      /** Baştaki konuşan adı ve cümle; ad yoksa (saat "10:30", adres "https://", oran "16:9", "Note:" gibi başlıklar) null. */
      fun split(text: String): Split? {
          val trimmed = text.trim()
-+        KnownNames.split(trimmed)?.let { return it }
++        if (NameAbove.keepAllRows) KnownNames.split(trimmed)?.let { return it }
          val match = pattern.find(trimmed) ?: return null
          val name = match.groupValues[1]
          val body = trimmed.substring(match.range.last + 1).trim()
@@ -335,10 +335,23 @@ index d5e13a1..57f271d 100644
                  missionRegion = mission.region
              }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5..476a7da 100644
+index 69d31b5..4098228 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-@@ -741,7 +741,12 @@ class SubtitleServer(
+@@ -349,6 +349,12 @@ class SubtitleServer(
+             return frame("subtitle", json)
+         }
+ 
++        /** ST STUDIO: yazı tanıma kutusu g, p, y gibi aşağı inen harfleri tam almıyor; örtü biraz taşırılır. */
++        fun overhang(box: TextBox) = TextBox(
++            maxOf(0.0, box.left - 0.008), maxOf(0.0, box.top - 0.004),
++            minOf(1.0, box.right + 0.008), minOf(1.0, box.bottom + 0.016),
++        )
++
+         fun clearFrame() = frame("clear", emptyMap())
+ 
+         /**
+@@ -741,7 +747,12 @@ class SubtitleServer(
              legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
          }
          val keep = synchronized(lock) { objective }
@@ -348,11 +361,20 @@ index 69d31b5..476a7da 100644
 +        // Oyundan okunan satır (yeri belli) İngilizcesi kalkınca `clear` ile kapanır; süre dolduğu için erken kaybolmaz.
 +        val hold = if (box != null) maxOf(durationMs, 20000) else durationMs
 +        synchronized(lock) { sentAt = System.currentTimeMillis() }
-+        broadcast(subtitleFrame(shown, hold, box, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
++        broadcast(subtitleFrame(shown, hold, box?.let { overhang(it) }, clock(), replaces = replaces, speakerColors = speakerColors, keep = keep), subtitle = true)
          onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
      }
  
-@@ -790,6 +795,36 @@ class SubtitleServer(
+@@ -772,7 +783,7 @@ class SubtitleServer(
+      * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
+      */
+     override fun sendSubtitleBox(box: TextBox) =
+-        broadcast(frame("subtitle-box", mapOf("box" to boxJson(box))), subtitle = true)
++        broadcast(frame("subtitle-box", mapOf("box" to boxJson(overhang(box)))), subtitle = true)
+ 
+     override fun clear() {
+         val frame = clearFrame()
+@@ -790,6 +801,36 @@ class SubtitleServer(
              }
          }
          onEvent?.invoke(SubtitleEvent.Cleared)
@@ -390,10 +412,22 @@ index 69d31b5..476a7da 100644
  
      private var legacyHoldUntil = 0L
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..b5972c0 100644
+index c48df41..1ce5f85 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-@@ -1939,6 +1939,8 @@ class TranslationService : Service() {
+@@ -1414,7 +1414,11 @@ class TranslationService : Service() {
+             PlayedGame.packTitles = { packTitles?.filterKeys { it != GameSense.GENERAL_PACK }?.values?.toList() ?: emptyList() }
+             // Elle seçilen oyunda satırlar yalnız o oyunun paketinde aranır, paketi yoksa hiç aranmaz (#218).
+             PlayedGame.packs = library
++            // ST STUDIO: oyun kalibrasyonu yalnız o oyun oynanırken açık.
++            com.couchsubs.mobile.ui.StProfiles.sync(this, null)
+             PlayedGame.onChange = { game ->
++                com.couchsubs.mobile.ui.StProfiles.sync(this, game?.name)
++                Log.i(TAG, "kalibrasyon için oynanan oyun: ${game?.name ?: "bilinmiyor"}")
+                 resetGamePhone()
+                 regionWatcher?.reset()
+                 playedGame = game?.name
+@@ -1939,6 +1943,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -402,8 +436,16 @@ index c48df41..b5972c0 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
+@@ -2191,6 +2197,7 @@ class TranslationService : Service() {
+ 
+     private fun releaseParts() = synchronized(lifecycle) {
+         PlayedGame.stop()
++        com.couchsubs.mobile.ui.StProfiles.sync(this, null)
+         packs = null
+         styleListener?.let(settings::removeListener)
+         styleListener = null
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 1d1a660..849b0e9 100644
+index 1d1a660..79c517c 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -251,7 +251,7 @@ class AppSettings(context: Context) : AreaStore {
@@ -431,7 +473,7 @@ index 1d1a660..849b0e9 100644
      /** Hızlı konuşmada önceki satırları üstte tut: varsayılan açık (Windows, Mac ve iPhone ile aynı). */
 +    /** ST STUDIO: üstteki konuşan adı cümleye eklenir ([com.couchsubs.mobile.core.NameAbove]). */
 +    var nameAbove: Boolean
-+        get() = prefs.getBoolean("nameAbove", true)
++        get() = prefs.getBoolean("nameAbove", false)
 +        set(value) = prefs.edit().putBoolean("nameAbove", value).apply()
 +
      var stackPrevious: Boolean
@@ -935,10 +977,10 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..2b61449
+index 0000000..19f34d7
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,226 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -963,6 +1005,7 @@ index 0000000..2b61449
 +import com.couchsubs.mobile.core.SubtitlePalette
 +import com.couchsubs.mobile.core.SubtitlePlacement
 +import com.couchsubs.mobile.core.SubtitleTextColor
++import com.couchsubs.mobile.service.PlayedGame
 +import com.couchsubs.mobile.service.TranslationService
 +
 +/** [area]: 0 oyuna özel, 1 alt, 2 tam ekran. [screen]: ScreenTextChoice.SELECTABLE sırası. */
@@ -971,6 +1014,28 @@ index 0000000..2b61449
 +    RDR2(CropRegion(), 1),
 +    /** Konuşma seçenekleri sağ ortada (%60-68), ad ve altyazı altta. */
 +    PHANTOM(CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86), 0),
++}
++
++/** Kalibrasyon yalnız kendi oyunu oynanırken açılır; başka oyunda ya da çeviri durunca genel ayarlar döner. */
++object StProfiles {
++    private fun gameOf(name: String?): StGame? {
++        val key = name?.lowercase(java.util.Locale.ROOT)?.filter { it.isLetterOrDigit() } ?: return null
++        return when {
++            "phantomblade" in key -> StGame.PHANTOM
++            "reddeadredemption2" in key || "reddeadredemptionii" in key -> StGame.RDR2
++            "grandtheftautovi" in key || key == "gtavi" || key == "gta6" -> StGame.GTA6
++            else -> null
++        }
++    }
++
++    fun matches(name: String?, game: StGame) = gameOf(name) == game
++
++    @Synchronized
++    fun sync(context: Context, name: String?) {
++        val game = gameOf(name)
++        if (game != null && store(context).getBoolean("${game.name}.enabled", true)) apply(context, game)
++        else restore(context)
++    }
 +}
 +
 +private fun store(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
@@ -1048,7 +1113,7 @@ index 0000000..2b61449
 +        s.textColor = SubtitleTextColor.valueOf(p.getString("textColor", "WHITE")!!)
 +        s.fontSize = p.getInt("font", s.fontSize)
 +    }
-+    s.nameAbove = true
++    s.nameAbove = false
 +    s.keepAllRows = false
 +    // Oyunların kendi ayarları kalır; yalnız "açık" işareti silinir.
 +    p.edit().remove("active").apply()
@@ -1057,18 +1122,15 @@ index 0000000..2b61449
 +@Composable
 +internal fun CalibrationMenu(onOpen: (SettingsPageId) -> Unit) {
 +    val context = LocalContext.current
-+    var active by remember { mutableStateOf(store(context).getString("active", null)) }
 +    Tile(Modifier.fillMaxWidth()) {
 +        listOf(
 +            Triple(StGame.GTA6, SettingsPageId.CAL_GTA6, "GTA 6"),
 +            Triple(StGame.RDR2, SettingsPageId.CAL_RDR2, "Red Dead Redemption 2"),
 +            Triple(StGame.PHANTOM, SettingsPageId.CAL_PHANTOM, "Phantom Blade Zero"),
 +        ).forEach { (game, page, title) ->
-+            SettingsLinkRow(title, if (active == game.name) "✓ Açık" else "Ayarları aç") { onOpen(page) }
++            val on = store(context).getBoolean("${game.name}.enabled", true)
++            SettingsLinkRow(title, if (on) "Oyun açılınca" else "Kapalı") { onOpen(page) }
 +        }
-+    }
-+    if (active != null) SecondaryButton("Kalibrasyonu kapat (genel ayarlar)", Modifier.fillMaxWidth()) {
-+        restore(context); active = null
 +    }
 +}
 +
@@ -1077,7 +1139,7 @@ index 0000000..2b61449
 +    val context = LocalContext.current
 +    val p = remember { store(context) }
 +    val id = game.name
-+    var active by remember { mutableStateOf(p.getString("active", null) == id) }
++    var enabled by remember { mutableStateOf(p.getBoolean("$id.enabled", true)) }
 +    var area by remember { mutableStateOf(p.getInt("$id.area", 0)) }
 +    var screen by remember { mutableStateOf(p.getInt("$id.screen", game.screen)) }
 +    var misread by remember { mutableStateOf(p.getInt("$id.misread", 800)) }
@@ -1088,11 +1150,14 @@ index 0000000..2b61449
 +    var stack by remember { mutableStateOf(p.getBoolean("$id.stack", true)) }
 +    var testFailed by remember { mutableStateOf(false) }
 +    var nameAbove by remember { mutableStateOf(p.getBoolean("$id.nameAbove", true)) }
-+    // Oyun açıksa değişiklik hemen uygulanır.
-+    fun changed() { if (active) apply(context, game) }
++    // Bu oyun oynanıyorsa değişiklik hemen uygulanır.
++    fun changed() { if (StProfiles.matches(PlayedGame.sense.current?.name, game)) StProfiles.sync(context, PlayedGame.sense.current?.name) }
 +
-+    PrimaryButton(if (active) "✓ Bu oyun açık" else "Bu oyunun ayarlarını uygula", Modifier.fillMaxWidth()) {
-+        apply(context, game); active = true
++    Tile(Modifier.fillMaxWidth()) {
++        SwitchRow("Bu oyun açılınca ayarları kullan", "Başka oyunda ve çeviri dururken genel ayarlar geçerlidir.", enabled) {
++            enabled = it; p.edit().putBoolean("$id.enabled", it).apply()
++            StProfiles.sync(context, PlayedGame.sense.current?.name)
++        }
 +    }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Altyazının okunacağı alan")
@@ -1126,8 +1191,11 @@ index 0000000..2b61449
 +            stack = it; p.edit().putBoolean("$id.stack", it).apply(); changed()
 +        }
 +        SecondaryButton("Test altyazısı gönder", Modifier.fillMaxWidth()) {
-+            apply(context, game); active = true
++            apply(context, game)
 +            testFailed = !TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text))
++            // Deneme bitince, bu oyun oynanmıyorsa genel ayarlara dönülür.
++            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
++                { StProfiles.sync(context.applicationContext, PlayedGame.sense.current?.name) }, 9000)
 +        }
 +        if (testFailed) Text("Test gönderilemedi. TV uygulaması açık mı, telefonla aynı ağda mı?",
 +            style = Tokens.Type.caption, color = Tokens.Color.warning)
@@ -1138,7 +1206,6 @@ index 0000000..2b61449
 +            nameAbove = it; p.edit().putBoolean("$id.nameAbove", it).apply(); changed()
 +        }
 +    }
-+    if (active) SecondaryButton("Kapat (genel ayarlar)", Modifier.fillMaxWidth()) { restore(context); active = false }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 index 1156b11..7cf2225 100644
