@@ -20,12 +20,34 @@ index 013add4..3215245 100644
  }
  
  // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/CoverWidth.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/CoverWidth.kt
+new file mode 100644
+index 0000000..55c6732
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/CoverWidth.kt
+@@ -0,0 +1,16 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO (2026-12-22): TV'deki siyah zeminin genişliği. TV zemini gönderilen İngilizce kutusu kadar çizer ve çeviri
++// daha genişse büyütür; kutu ortadan daraltılınca küçük yazıda zemin de küçülür. Yükseklik değişmez.
++package com.couchsubs.mobile.core
++
++object CoverWidth {
++    /** İngilizce satır genişliğinin yüzdesi; 100 = dokunulmaz. */
++    @Volatile var percent = 100
++
++    fun apply(box: TextBox): TextBox {
++        if (percent >= 100) return box
++        val center = (box.left + box.right) / 2
++        val half = (box.right - box.left) / 2 * percent / 100
++        return TextBox(center - half, box.top, center + half, box.bottom)
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 new file mode 100644
-index 0000000..4a0fe71
+index 0000000..a4a370e
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,49 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: "Üstteki sabit adı altyazıya ekle" (Phantom Blade Zero profili). Cümlenin üstünde ayrı satırda duran
 +// konuşan adı "Ad: Cümle" olur.
@@ -36,7 +58,11 @@ index 0000000..4a0fe71
 +object NameAbove {
 +    @Volatile var enabled = false
 +
-+    private const val QUOTES = "\"“”"
++    private fun isSentence(text: String): Boolean {
++        val line = text.trim()
++        return line.any { it.isLowerCase() } && SpeakerPrefix.split(line) == null &&
++            (line.any { it in ".!?…," } || line.split(' ').size >= 3)
++    }
 +
 +    fun join(reading: Reading): Reading {
 +        if (!enabled || reading.lines.size < 2) return reading
@@ -52,21 +78,20 @@ index 0000000..4a0fe71
 +                continue
 +            }
 +            val height = box.bottom - box.top
-+            // Cümle: hemen altında, ortası aynı hizada, noktalamayla biten ve adsız satır.
-+            val below = lines.indices.firstOrNull { other ->
++            // Cümle: hemen altındaki en yakın, ortası aynı hizadaki adsız satır. Uzun cümlenin ilk satırı noktalamasız
++            // bitebilir ("... No shield"): noktalama ya da en az üç sözcük yeter.
++            val below = lines.indices.filter { other ->
 +                val next = lines[other].box
-+                val sentence = lines[other].text.trim().trimEnd { it in QUOTES }
-+                other != index && next != null && sentence.isNotEmpty() && sentence.last() in ".!?…" &&
-+                    SpeakerPrefix.split(sentence) == null &&
-+                    next.top > box.top + height * 0.5 && next.top - box.bottom <= height * 1.2 &&
-+                    abs((next.left + next.right) - (box.left + box.right)) / 2 <= 0.08
-+            }
++                next != null && other != index && isSentence(lines[other].text) &&
++                    next.top > box.top + height * 0.5 && next.top - box.bottom <= height * 1.8 &&
++                    abs((next.left + next.right) - (box.left + box.right)) / 2 <= 0.12
++            }.minByOrNull { lines[it].box!!.top }
 +            if (below == null) {
 +                index++
 +                continue
 +            }
 +            val sentence = lines[below]
-+            lines[below] = TextLine("$text: ${sentence.text.trim()}", sentence.box!!.union(box))
++            lines[below] = sentence.copy(text = "$text: ${sentence.text.trim()}", words = null, above = box)
 +            lines.removeAt(index)
 +        }
 +        return Reading(lines)
@@ -100,6 +125,27 @@ index d6c81f6..a79d3f8 100644
          thermal == 2 -> HOT_INTERVAL_MS
          else -> CRITICAL_INTERVAL_MS
      }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
+index 8e640c4..7282f1b 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
+@@ -52,6 +52,8 @@ data class TextLine(
+      * başlık mı. Kartsızsa null.
+      */
+     internal val phoneCard: PhoneScreen.Mark? = null,
++    /** ST STUDIO: satıra katılan üstteki sabit adın yeri ([NameAbove]); örtülen alana girer, satır yüksekliğine girmez. */
++    val above: TextBox? = null,
+ )
+ 
+ /** Yazı tanımanın bulduğu bir sözcük ve yeri (okunan alanın kenarlarına oranla). */
+@@ -202,6 +204,7 @@ class Reading(lines: List<TextLine>) {
+         get() {
+             var total: TextBox? = null
+             for (line in lines) line.box?.let { total = total?.union(it) ?: it }
++            for (line in lines) line.above?.let { total = total?.union(it) }
+             return total
+         }
+ 
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 index 884e0ed..9308bc0 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
@@ -150,7 +196,7 @@ index 1a49d2d..1ddf2c1 100644
          Swatch("Amber", "#F5B83D"), Swatch("Turquoise", "#4FD1C5"), Swatch("Pink", "#FF8FAB"), Swatch("Purple", "#B794F6"),
          Swatch("Green", "#68D391"), Swatch("Orange", "#F6874F"), Swatch("Red", "#F56565"), Swatch("Blue", "#63B3ED"),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
-index d5e13a1..b3f396d 100644
+index d5e13a1..7f32f0d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 @@ -579,7 +579,7 @@ class SubtitlePipeline(
@@ -158,24 +204,47 @@ index d5e13a1..b3f396d 100644
          }
          var rows = repairingSpeakerLabels(learnedPrompts.filter(seen).withLatinLetters().withoutOcrNoise()
 -            .joiningRows().withoutLeadingMarks().withoutRepeatedNames())
-+            .let(NameAbove::join).joiningRows().withoutLeadingMarks().withoutRepeatedNames())
++            .joiningRows().let(NameAbove::join).withoutLeadingMarks().withoutRepeatedNames())
          for (prompt in learnedPrompts.removed) {
              if (prompt == loggedLearnedPrompt) continue
              loggedLearnedPrompt = prompt
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
+index 69d31b5..b66b3af 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
+@@ -345,7 +345,7 @@ class SubtitleServer(
+             if (speakerColors) SpeakerColors.speakers(text).takeIf { it.isNotEmpty() }?.let { speakers ->
+                 json["speakerNames"] = speakers.map { mapOf("color" to it.color, "name" to it.name) }
+             }
+-            if (box != null) json["box"] = boxJson(box)
++            if (box != null) json["box"] = boxJson(CoverWidth.apply(box))
+             return frame("subtitle", json)
+         }
+ 
+@@ -772,7 +772,7 @@ class SubtitleServer(
+      * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
+      */
+     override fun sendSubtitleBox(box: TextBox) =
+-        broadcast(frame("subtitle-box", mapOf("box" to boxJson(box))), subtitle = true)
++        broadcast(frame("subtitle-box", mapOf("box" to boxJson(CoverWidth.apply(box)))), subtitle = true)
+ 
+     override fun clear() {
+         val frame = clearFrame()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..f214d77 100644
+index c48df41..e204655 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-@@ -1939,6 +1939,7 @@ class TranslationService : Service() {
+@@ -1939,6 +1939,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
 +            com.couchsubs.mobile.core.NameAbove.enabled = settings.nameAbove
++        com.couchsubs.mobile.core.CoverWidth.percent = settings.coverWidth
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 1d1a660..3308951 100644
+index 1d1a660..15f21f1 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -251,7 +251,7 @@ class AppSettings(context: Context) : AreaStore {
@@ -187,7 +256,16 @@ index 1d1a660..3308951 100644
          set(value) = prefs.edit().putBoolean("packsEnabled", value).apply()
  
      /**
-@@ -593,6 +593,11 @@ class AppSettings(context: Context) : AreaStore {
+@@ -588,11 +588,20 @@ class AppSettings(context: Context) : AreaStore {
+      * "Sıkı örtü (iç boşluksuz)" (Ayarlar › Altyazı › Türkçenin Yeri › Üstünü örtsün): varsayılan kapalı, eski kayıtta da
+      * kapalı (Windows, Mac ve iPhone ile aynı).
+      */
++    var coverWidth: Int
++        get() = prefs.getInt("coverWidth", 100).coerceIn(40, 100)
++        set(value) = prefs.edit().putInt("coverWidth", value.coerceIn(40, 100)).apply()
++
+     var tightCover: Boolean
+         get() = prefs.getBoolean("tightCover", false)
          set(value) = prefs.edit().putBoolean("tightCover", value).apply()
  
      /** Hızlı konuşmada önceki satırları üstte tut: varsayılan açık (Windows, Mac ve iPhone ile aynı). */
@@ -539,10 +617,10 @@ index 2f822ad..0c2d31b 100644
      "Dark Gray" -> R.string.set_color_dark_gray
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..abf7459
+index 0000000..3c56b71
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,178 @@
+@@ -0,0 +1,185 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -571,7 +649,7 @@ index 0000000..abf7459
 +    GTA6(CropRegion(), 1),
 +    RDR2(CropRegion(), 1),
 +    /** Konuşma seçenekleri sağ ortada (%60-68), ad ve altyazı altta. */
-+    PHANTOM(CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86), 2),
++    PHANTOM(CropRegion(top = 0.55, bottom = 0.97, left = 0.14, right = 0.86), 1),
 +}
 +
 +private fun store(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
@@ -617,6 +695,7 @@ index 0000000..abf7459
 +    s.tightCover = true
 +    s.tvBackgroundShape = SubtitleBackgroundShape.FIT
 +    s.tvBackground = 100
++    s.coverWidth = p.getInt("$id.cover", 70)
 +    s.stackPrevious = false
 +    s.screenTextBeside = false
 +    s.nameAbove = game == StGame.PHANTOM && p.getBoolean("$id.nameAbove", true)
@@ -649,6 +728,7 @@ index 0000000..abf7459
 +        s.fontSize = p.getInt("font", s.fontSize)
 +    }
 +    s.nameAbove = false
++    s.coverWidth = 100
 +    // Oyunların kendi ayarları kalır; yalnız "açık" işareti silinir.
 +    p.edit().remove("active").apply()
 +}
@@ -683,6 +763,7 @@ index 0000000..abf7459
 +    var partial by remember { mutableStateOf(p.getInt("$id.partial", 300)) }
 +    var color by remember { mutableStateOf(p.getString("$id.color", "#FFFFFF")!!) }
 +    var size by remember { mutableStateOf(p.getInt("$id.size", SubtitlePalette.display(Services.settings.fontSize)).toFloat()) }
++    var cover by remember { mutableStateOf(p.getInt("$id.cover", 70).toFloat()) }
 +    var nameAbove by remember { mutableStateOf(p.getBoolean("$id.nameAbove", true)) }
 +    // Oyun açıksa değişiklik hemen uygulanır.
 +    fun changed() { if (active) apply(context, game) }
@@ -712,6 +793,10 @@ index 0000000..abf7459
 +        }
 +        SliderRow("Yazı boyutu", "${size.toInt()} px", size, { size = it; p.edit().putInt("$id.size", it.toInt()).apply() },
 +            valueRange = 16f..50f, steps = 33, onValueChangeFinished = { changed() })
++        SliderRow("Siyah zemin genişliği", "%${cover.toInt()}", cover, { cover = it; p.edit().putInt("$id.cover", it.toInt()).apply() },
++            valueRange = 40f..100f, steps = 11, onValueChangeFinished = { changed() })
++        Text("Zemin Türkçe yazıdan küçük olmaz. İngilizce yazı kenardan görünürse artırın.",
++            style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +    }
 +    if (game == StGame.PHANTOM) Tile(Modifier.fillMaxWidth()) {
 +        SwitchRow("Üstteki sabit adı altyazıya ekle",
