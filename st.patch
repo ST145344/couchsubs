@@ -57,10 +57,10 @@ index e881de2..7352d26 100644
              val rejected = when {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..df63395
+index 0000000..8bea304
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,150 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -78,6 +78,10 @@ index 0000000..df63395
 +    /** Elle seçilen okuma alanları: 1 altyazı, 2 ve 3 ek alanlar. GTA 6 modunda yalnız bunlar okunur. */
 +    @Volatile var subtitleArea = CropRegion()
 +    @Volatile var areas: List<ExtraArea> = emptyList()
++    /** Altyazı alanı "Tam ekran". */
++    @Volatile var fullScreen = false
++    /** Menü, görev ve harita yazıları: 0 kapalı, 1 görev (harita kartı ve görev satırı), 2 tümü. */
++    @Volatile var screen = 1
 +    /** Mod ya da alanlar her değiştiğinde artar; servis bir sonraki karede yeniden okur. */
 +    @Volatile var version = 0
 +
@@ -260,6 +264,96 @@ index 0000000..c9d805f
 +            return SpeakerPrefix.Split(name, body)
 +        }
 +        return null
++    }
++}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/MapCardFinder.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/MapCardFinder.kt
+new file mode 100644
+index 0000000..475f3e0
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/MapCardFinder.kt
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: GTA 6 haritasındaki görev kartını (koyu lacivert kutu, parlak haritanın üstünde) OCR'sız bulur.
++package com.couchsubs.mobile.core
++
++/**
++ * Kare 160×90 noktadan örneklenir; bağlı koyu noktalar kutu biçimindeyse, kenarları düzse ve çevresi aydınlıksa kart
++ * sayılır. Gece sahnesi ve karartılmış menü elenir. Bulunan bölge ek alan olarak okunur.
++ */
++object MapCardFinder {
++    private const val W = 160
++    private const val H = 90
++    private const val DARK = 60
++
++    /** [luma]: karenin ([width]×[height]) parlaklığı. [exclude]: oyun telefonunun yeri. */
++    fun find(width: Int, height: Int, exclude: CropRegion? = null, luma: (Int, Int) -> Int): CropRegion? {
++        val value = IntArray(W * H) { i -> luma((i % W * width + width / 2) / W, (i / W * height + height / 2) / H) }
++        val seen = BooleanArray(W * H)
++        val queue = IntArray(W * H)
++        var best: CropRegion? = null
++        var bestSize = 0
++        for (start in value.indices) {
++            if (seen[start] || value[start] >= DARK) continue
++            var head = 0
++            var tail = 0
++            queue[tail++] = start
++            seen[start] = true
++            var l = W
++            var t = H
++            var r = 0
++            var b = 0
++            while (head < tail) {
++                val at = queue[head++]
++                val x = at % W
++                val y = at / W
++                l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
++                fun visit(next: Int) {
++                    if (!seen[next] && value[next] < DARK) {
++                        seen[next] = true
++                        queue[tail++] = next
++                    }
++                }
++                if (x > 0) visit(at - 1)
++                if (x < W - 1) visit(at + 1)
++                if (y > 0) visit(at - W)
++                if (y < H - 1) visit(at + W)
++            }
++            val bw = r - l + 1
++            val bh = b - t + 1
++            if (bw < W * 0.12 || bw > W * 0.48 || bh < H * 0.08 || bh > H * 0.48) continue
++            if (l < 1 || t < 1 || r > W - 2 || b > H - 2 || tail <= bestSize) continue
++            // Kartın içi koyudur (yazı noktaları dışında) ve dört kenarı düzdür.
++            if (tail < bw * bh * 0.70) continue
++            fun dark(x: Int, y: Int) = value[y * W + x] < DARK
++            // Kartın ince açık çerçevesi en dıştaki sıraya denk gelebilir: kenarın bir içteki sırası da sayılır.
++            val edges = listOf(
++                maxOf((l..r).count { dark(it, t) }, (l..r).count { dark(it, t + 1) }) to bw,
++                maxOf((l..r).count { dark(it, b) }, (l..r).count { dark(it, b - 1) }) to bw,
++                maxOf((t..b).count { dark(l, it) }, (t..b).count { dark(l + 1, it) }) to bh,
++                maxOf((t..b).count { dark(r, it) }, (t..b).count { dark(r - 1, it) }) to bh,
++            )
++            if (edges.any { (count, all) -> count < all * 0.85 }) continue
++            // Yazı: içeride açık noktalar.
++            var bright = 0
++            for (y in t..b) for (x in l..r) if (value[y * W + x] > 140) bright++
++            if (bright < bw * bh * 0.02) continue
++            // Çevresi harita: iki nokta dışarıdaki halka çoğunlukla aydınlık.
++            var ring = 0
++            var lit = 0
++            for (y in (t - 2)..(b + 2)) for (x in (l - 2)..(r + 2)) {
++                if (x in (l - 1)..(r + 1) && y in (t - 1)..(b + 1)) continue
++                if (x !in 0 until W || y !in 0 until H) continue
++                ring++
++                if (value[y * W + x] >= DARK + 15) lit++
++            }
++            if (ring == 0 || lit < ring * 0.75) continue
++            val region = CropRegion(t.toDouble() / H, (b + 1).toDouble() / H, l.toDouble() / W, (r + 1).toDouble() / W)
++            if (exclude != null && region.left < exclude.right && exclude.left < region.right &&
++                region.top < exclude.bottom && exclude.top < region.bottom) continue
++            best = region
++            bestSize = tail
++        }
++        return best
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
@@ -634,18 +728,29 @@ index 69d31b5..f0fb561 100644
  
      private var legacyHoldUntil = 0L
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..c7d2002 100644
+index c48df41..d08b0f2 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-@@ -587,6 +587,7 @@ class TranslationService : Service() {
+@@ -29,6 +29,7 @@ import com.couchsubs.mobile.core.ScreenPhoneFollow
+ import com.couchsubs.mobile.ocr.CopiedPhoneImage
+ import com.couchsubs.mobile.core.DemoTranslator
+ import com.couchsubs.mobile.core.watched
++import com.couchsubs.mobile.core.isClose
+ import com.couchsubs.mobile.core.GamePackLibrary
+ import com.couchsubs.mobile.core.GameSense
+ import com.couchsubs.mobile.core.LinePool
+@@ -587,6 +588,10 @@ class TranslationService : Service() {
      private var subtitlePhoneCandidate: com.couchsubs.mobile.core.ScreenPhoneCard.Handset? = null
      private var subtitlePhoneCandidateSince = 0L
      @Volatile private var playsGta6 = false
 +    private var gtaVersion = -1
++    private var gtaCard: CropRegion? = null
++    private var gtaCardAt = 0L
++    private var gtaCardMisses = 0
      /** "Telefon çevirisi kapalı, açmak ister misiniz?" ipucu (oturumda bir kez; [com.couchsubs.mobile.core.GamePhoneHint]). */
      private val gamePhoneHint = com.couchsubs.mobile.core.GamePhoneHint()
      @Volatile private var phoneTracking = false
-@@ -634,6 +635,32 @@ class TranslationService : Service() {
+@@ -634,6 +639,69 @@ class TranslationService : Service() {
  
      override fun onBind(intent: Intent?): IBinder? = null
  
@@ -653,8 +758,8 @@ index c48df41..c7d2002 100644
 +    private fun readAreas() {
 +        if (com.couchsubs.mobile.core.GtaMode.on) {
 +            region = com.couchsubs.mobile.core.GtaMode.subtitleArea
-+            extraAreas = com.couchsubs.mobile.core.GtaMode.areas
-+            fullScreenArea = false
++            fullScreenArea = com.couchsubs.mobile.core.GtaMode.fullScreen
++            extraAreas = if (fullScreenArea) emptyList() else com.couchsubs.mobile.core.GtaMode.areas
 +        } else {
 +            region = settings.region
 +            extraAreas = settings.extraAreas.watched(settings.areaPreset)
@@ -671,14 +776,51 @@ index c48df41..c7d2002 100644
 +        resetGamePhone()
 +        regionWatcher?.reset()
 +        resetScreenText()
++        gtaCard = null
 +        readAreas()
 +        refreshPresetAreas()
++    }
++
++    /** GTA 6 modunda okunacaklar: elle seçilen alanlar; "Görev"de harita kartı, "Tümü"de ekran yazısı da. */
++    private fun gtaWatched(
++        frame: com.couchsubs.mobile.remoteplay.VideoFrame, screenText: List<com.couchsubs.mobile.core.ExtraArea>,
++    ): List<com.couchsubs.mobile.core.ExtraArea> = when (com.couchsubs.mobile.core.GtaMode.screen) {
++        0 -> extraAreas
++        2 -> extraAreas + missionAreas + screenText
++        else -> {
++            findGtaCard(frame)
++            val card = gtaCard?.takeIf { !fullScreenArea }
++            if (card == null) extraAreas + missionAreas
++            // Kartın üstüne binen elle seçilmiş alan o sırada okunmaz (aynı yazı iki kez çizilmesin).
++            else extraAreas.filter { !(it.region.left < card.right && card.left < it.region.right &&
++                it.region.top < card.bottom && card.top < it.region.bottom) } + missionAreas +
++                com.couchsubs.mobile.core.ExtraArea("gta-card", "Harita kartı", card)
++        }
++    }
++
++    /** Saniyede iki kez, 160×90 noktadan (1 ms'den az). İki ıskaya kadar son yer korunur. */
++    private fun findGtaCard(frame: com.couchsubs.mobile.remoteplay.VideoFrame) {
++        val now = com.couchsubs.mobile.core.monotonicClock()
++        if (now - gtaCardAt < 500) return
++        gtaCardAt = now
++        val buffer = frame.buffer
++        val limit = buffer.capacity()
++        val found = com.couchsubs.mobile.core.MapCardFinder.find(frame.width, frame.height,
++            if (phoneSeen) phoneBounds else null) { x, y ->
++            val index = y * frame.rowStride + x
++            if (index < limit) buffer.get(index).toInt() and 0xFF else 0
++        }
++        val old = gtaCard
++        if (found != null) {
++            gtaCardMisses = 0
++            if (old == null || !old.isClose(found, 0.012)) gtaCard = found
++        } else if (old != null && ++gtaCardMisses >= 2) gtaCard = null
 +    }
 +
      /** Hazır alanlar: ayar açık, oyunun tabloda satırı var, kullanıcının etkin ek alanı ve etkin alan profili yok. */
      private fun refreshPresetAreas() {
          presetAreas = com.couchsubs.mobile.core.GameAreaPresets.active(
-@@ -686,6 +713,7 @@ class TranslationService : Service() {
+@@ -686,6 +754,7 @@ class TranslationService : Service() {
          }
          phoneSeen = seen
          phoneBounds = seenBounds
@@ -686,7 +828,7 @@ index c48df41..c7d2002 100644
          // Telefon indirildi (yerindeki sahne değişti): TV'deki telefon kutusu beklemeden kalkar; başka kapanışta kutu kısa süre
          // tutulur, telefon aynı yerde yeniden açılınca yeniden gönderilmez ([com.couchsubs.mobile.core.PhoneRegionSession.CLOSE_HOLD_MS];
          // Mac/iPhone ve Windows aynı).
-@@ -703,6 +731,7 @@ class TranslationService : Service() {
+@@ -703,6 +772,7 @@ class TranslationService : Service() {
          regionWatcher?.closePhone()
          phoneSeen = false
          phoneBounds = null
@@ -694,16 +836,17 @@ index c48df41..c7d2002 100644
          setPhoneOpen(false)
      }
  
-@@ -721,7 +750,7 @@ class TranslationService : Service() {
+@@ -721,7 +791,8 @@ class TranslationService : Service() {
          // Oyun telefonu açıkken ekranı telefon oturumu okur; otomatik ekran yazısı aynı yazıyı ikinci kez çevirmesin. Telefon
          // çevirisi kapalıyken de görünen telefonun ekranına kutu çizilmez ([phoneSeen]): telefonun yeri dışlanır, dışındaki
          // tuş çubuğu ("SCROLL / SEND / EXIT") yine çevrilir ([com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone]).
 -        if (fullScreenArea || !settings.autoScreenText) {
-+        if (fullScreenArea || !settings.autoScreenText || com.couchsubs.mobile.core.GtaMode.on) {
++        if (fullScreenArea || !settings.autoScreenText ||
++            (com.couchsubs.mobile.core.GtaMode.on && com.couchsubs.mobile.core.GtaMode.screen != 2)) {
              if (autoAreas.isNotEmpty()) resetScreenText()
              return
          }
-@@ -1000,14 +1029,10 @@ class TranslationService : Service() {
+@@ -1000,14 +1071,10 @@ class TranslationService : Service() {
          targetListener = settings.onTargetChanged { server?.sendsToTv = settings.target.showsOnTv }
          // Xbox sesi çeviri sürerken hemen değişir; Xbox'a yeni oturum açılmaz (#871, iPhone/Mac/Windows ile aynı).
          xboxAudioListener = settings.onXboxAudioChanged { session?.setPlayAudio(settings.xboxAudioOnDevice) }
@@ -720,7 +863,7 @@ index c48df41..c7d2002 100644
              refreshPresetAreas()
          }
          try {
-@@ -1148,8 +1173,8 @@ class TranslationService : Service() {
+@@ -1148,8 +1215,8 @@ class TranslationService : Service() {
          // ortak havuza önerilmez (arayüz yazıları havuzu kirletmesin). Mac ve iPhone ile aynı.
          val areaReader = SubtitleReader(settings.sourceLanguage).also { regionReader = it }
          // Ön okuma, bulut kotasını tüketmemeli veya paketin son eşleşmesini (oyun tanıma) değiştirmemeli.
@@ -731,7 +874,7 @@ index c48df41..c7d2002 100644
          regionWatcher = com.couchsubs.mobile.core.RegionWatcher({ crop -> (regionReader ?: areaReader).read(crop.pixels as RegionPixels) },
              areaTranslator, subtitleServer,
              prefetchWork = regionPrefetch,
-@@ -1259,6 +1284,7 @@ class TranslationService : Service() {
+@@ -1259,6 +1326,7 @@ class TranslationService : Service() {
              if (menuSender?.poll() == true) pipeline?.skipForMenu()
              // Telefon izleyicisi altyazı okumasından önce bakar: telefon açık değilken onun bu aralıktaki araması altyazı
              // hattının da sonucudur, telefon kare iş parçacığında ikinci kez aranmaz ([GamePhoneTracker.unaided], CS-5KWE5M).
@@ -739,7 +882,7 @@ index c48df41..c7d2002 100644
              offerGamePhone(frame)
              // Okuma saniyede en çok 5 kez, telefon ısınınca daha seyrek (ReadPace; iPhone ile aynı).
              if (!reading.get() && com.couchsubs.mobile.core.ReadPace.waitMs(now, lastRead.takeIf { it > 0 }, thermal) == 0L) {
-@@ -1325,7 +1351,7 @@ class TranslationService : Service() {
+@@ -1325,7 +1393,7 @@ class TranslationService : Service() {
                  // GTA 6'nın sağ alttaki bildirim kartı (gelen arama, mesaj) altyazı alanından bağımsız kendi yerinde çevrilir
                  // (NoticeCard, #1443): oyun GTA 6 iken ve ekran yazısı ya da telefon çevirisi açıkken. Kart araması kare
                  // arabelleği yeniden kullanıldığı için Y düzleminin küçük kopyasında yapılır (Mac/iPhone ve Windows aynı).
@@ -748,7 +891,7 @@ index c48df41..c7d2002 100644
                      val buffer = frame.buffer
                      val limit = buffer.capacity()
                      com.couchsubs.mobile.core.NoticeCard.grid(frame.width, frame.height) { x, y ->
-@@ -1352,8 +1378,10 @@ class TranslationService : Service() {
+@@ -1352,8 +1420,10 @@ class TranslationService : Service() {
              var screenTaken: RegionPixels? = null
              val screenText = com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone(autoAreas, if (phoneSeen) phoneBounds else null)
              // "Menülerde Türkçeyi yanına yaz" kapalıyken (varsayılan) arayüz yazısı yerinde örtülür (Mac/iPhone ve Windows aynı).
@@ -756,12 +899,12 @@ index c48df41..c7d2002 100644
 -            regionWatcher?.offer(extraAreas + presetAreas + missionAreas + notices + screenText, crop = { r ->
 +            val manual = com.couchsubs.mobile.core.GtaMode.on
 +            regionWatcher?.writesBeside = !manual && settings.screenTextBeside
-+            val watched = if (manual) extraAreas else extraAreas + presetAreas + missionAreas + notices + screenText
++            val watched = if (manual) gtaWatched(frame, screenText) else extraAreas + presetAreas + missionAreas + notices + screenText
 +            regionWatcher?.offer(watched, crop = { r ->
                  SubtitleReader.copyRegion(frame, r)?.let {
                      com.couchsubs.mobile.core.RegionWatcher.Crop(it, com.couchsubs.mobile.core.RegionSignature.of(it.nv21, it.width, it.height), it.gray, it.color)
                  }
-@@ -1414,11 +1442,15 @@ class TranslationService : Service() {
+@@ -1414,11 +1484,15 @@ class TranslationService : Service() {
              PlayedGame.packTitles = { packTitles?.filterKeys { it != GameSense.GENERAL_PACK }?.values?.toList() ?: emptyList() }
              // Elle seçilen oyunda satırlar yalnız o oyunun paketinde aranır, paketi yoksa hiç aranmaz (#218).
              PlayedGame.packs = library
@@ -778,7 +921,7 @@ index c48df41..c7d2002 100644
                  pipeline?.lightInkGame = playsGta6
                  refreshPresetAreas()
                  resetScreenText()
-@@ -1881,7 +1913,7 @@ class TranslationService : Service() {
+@@ -1881,7 +1955,7 @@ class TranslationService : Service() {
                  val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
                  val reading = echo.filter(read, geometry = echo.hasRecent)
                  // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
@@ -787,7 +930,7 @@ index c48df41..c7d2002 100644
                  // Yazıların içindeki kumanda simgeleri okunan kareden kesilir (ButtonIcons). Çeviriler özgün yazının
                  // stilinde kendi yerlerine çizilir; GTA 6 telefonunun yazıları yanında mesaj kartında (ScreenPhoneCard).
                  val phone = com.couchsubs.mobile.core.ScreenPhoneCard.phone(
-@@ -1939,6 +1971,8 @@ class TranslationService : Service() {
+@@ -1939,6 +2013,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -796,7 +939,7 @@ index c48df41..c7d2002 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -2191,6 +2225,7 @@ class TranslationService : Service() {
+@@ -2191,6 +2267,7 @@ class TranslationService : Service() {
  
      private fun releaseParts() = synchronized(lifecycle) {
          PlayedGame.stop()
@@ -1351,10 +1494,10 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..4de8f43
+index 0000000..8478394
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,363 @@
+@@ -0,0 +1,391 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -1502,6 +1645,10 @@ index 0000000..4de8f43
 +    s.nameAbove = game == StGame.PHANTOM && p.getBoolean("$id.nameAbove", true)
 +    if (s.nameAbove) s.showSpeakerNames = true
 +    if (gta) {
++        val screen = p.getInt("$id.mapScreen", 1)
++        GtaMode.screen = screen
++        // "Görev"de bütün ekran taranmaz; harita kartı ayrıca ve hafifçe bulunur.
++        if (screen == 2) s.setScreenTextChoice(ScreenTextChoice.SELECTABLE[2]) else s.autoScreenText = false
 +        s.setGamePhoneChoice(when (p.getInt("$id.phonePlace", 0)) {
 +            1 -> GamePhoneChoice.PANEL
 +            2 -> GamePhoneChoice.OFF
@@ -1513,13 +1660,19 @@ index 0000000..4de8f43
 +        s.screenTextMenus = true
 +        s.screenTextOther = true
 +        s.screenTextBeside = false
-+        GtaMode.subtitleArea = gtaArea(p, 0)
++        when (p.getInt("$id.area", 0)) {
++            1 -> s.selectAreaPreset(AreaPreset.BOTTOM)
++            2 -> s.selectAreaPreset(AreaPreset.FULL)
++            else -> s.setCustomRegion(gtaArea(p, 0))
++        }
++        GtaMode.subtitleArea = s.region
++        GtaMode.fullScreen = p.getInt("$id.area", 0) == 2
 +        GtaMode.areas = (1..2).filter { p.getBoolean("$id.areaOn$it", true) }
 +            .map { ExtraArea("gta-$it", gtaAreaNames[it], gtaArea(p, it)) }
 +    }
 +    GtaMode.words = gta && p.getBoolean("$id.words", true)
 +    GtaMode.smartSubtitle = gta && p.getBoolean("$id.smart", true)
-+    GtaMode.fullMenu = false
++    GtaMode.fullMenu = gta && GtaMode.screen == 2
 +    GtaMode.on = gta
 +    p.edit().putString("active", id).apply()
 +}
@@ -1643,10 +1796,28 @@ index 0000000..4de8f43
 +                StProfiles.setGtaRunning(context, running)
 +            }
 +        }
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Altyazının okunacağı alan")
++            Segmented(listOf("Oyuna özel", "Alt", "Tam ekran"), area) { area = it; p.edit().putInt("$id.area", it).apply(); changed() }
++            if (area == 2) Text("Tam ekran: 2 ve 3 numaralı alanlar ayrıca okunmaz, telefon daha çok ısınır.",
++                style = Tokens.Type.caption, color = Tokens.Color.warning)
++        }
++        var mapScreen by remember { mutableStateOf(p.getInt("$id.mapScreen", 1)) }
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Menü, görev ve harita yazıları")
++            Segmented(listOf("Kapalı", "Görev", "Tümü"), mapScreen) {
++                mapScreen = it; p.edit().putInt("$id.mapScreen", it).apply(); changed()
++            }
++            Text(when (mapScreen) {
++                0 -> "Yalnız seçtiğiniz alanlar okunur."
++                1 -> "Haritadaki görev kartı nerede açılırsa bulunup çevrilir. Telefonu az yorar."
++                else -> "Bütün ekran taranır, menüler de çevrilir. Telefon daha çok ısınır."
++            }, style = Tokens.Type.caption, color = Tokens.Color.secondary)
++        }
 +        var picked by remember { mutableStateOf(0) }
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +            SectionTitle("Okuma alanları")
-+            Text("Alanı seçin, çerçeveyi parmağınızla sürükleyip boyutlandırın. Yalnız bu alanlar okunur; küçük alan daha az ısıtır.",
++            Text("Alanı seçin, çerçeveyi parmağınızla sürükleyip boyutlandırın. 1 numara \"Oyuna özel\" altyazı alanıdır. Küçük alan daha az ısıtır.",
 +                style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +            Segmented(gtaAreaNames, picked) { picked = it }
 +            androidx.compose.runtime.key(picked) {
