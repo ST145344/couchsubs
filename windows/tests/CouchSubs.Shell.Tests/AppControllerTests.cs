@@ -2517,6 +2517,11 @@ public class AppControllerRunTests
         var text = Localizer.ForLanguage("en");
         Assert.Equal("Turn on your PS5", AppController.StatusText(SessionState.Disconnected(DisconnectKind.ConsoleAsleep), true, text));
         Assert.Equal("Remote Play is in use on another device", AppController.StatusText(SessionState.Disconnected(DisconnectKind.InUse), true, text));
+        // Yeniden deneme sürerken (kendi eski oturumumuz) "başka cihaz" denmez (#1920).
+        Assert.Equal("The PS5 is closing the previous connection. Reconnecting in a few seconds…",
+            AppController.StatusText(SessionState.Disconnected(DisconnectKind.InUse), true, text, inUseReleasing: true));
+        Assert.Equal(InUseRetry.Event.InUse, AppController.InUseEvent(SessionState.Disconnected(DisconnectKind.InUse)));
+        Assert.Equal(InUseRetry.Event.OtherDisconnect, AppController.InUseEvent(SessionState.Disconnected(DisconnectKind.Network)));
         Assert.Equal("The PS5 did not accept the connection yet. It may still be starting up, or its network address may have changed. Reconnecting and searching for the PS5… If this keeps happening, make sure the PS5 is on and on the same network.", AppController.StatusText(SessionState.Disconnected(DisconnectKind.Refused), true, text));
         Assert.Equal("Lost the connection to the PS5. Reconnecting… If this keeps happening, connect the PS5 to the router with a cable.",
             AppController.StatusText(SessionState.Disconnected(DisconnectKind.Network), true, text));
@@ -3629,6 +3634,35 @@ public class TvAppInstallTests
         controller.TvAppReported("0.6.1");
         Assert.Null(controller.TvAppOutdated);
         Assert.False(controller.ShowTvAppUpdate);
+    }
+
+    /// <summary>
+    /// 22 Ara: Google Play'den kurulmuş Android TV uygulaması (TV 0.9.149+ akışta store=play bildirir) eskiyse bu bilgisayar
+    /// kurmayı denemez, "TV uygulamasını güncelle" düğmesi çıkmaz; durum satırı TV'deki Play Store'u gösterir. Mac, iPhone ve
+    /// Android ile aynı.
+    /// </summary>
+    [Fact]
+    public async Task OutdatedPlayStoreTvAppIsUpdatedFromThePlayStore()
+    {
+        var services = new FakeServices();
+        services.Bundled[TvBrand.AndroidTv] = new BundledTvApp("couchsubs-androidtv_0.7.0.apk", "0.7.0");
+        services.AndroidHosts.Add("192.168.1.40");
+        var controller = Make(services, new MemoryStore());
+        await controller.PairAsync(new LgTv("Android TV", "192.168.1.40", TvBrand.AndroidTv));
+        var before = services.BrandInstalls.Count;
+        controller.TvAppReported("0.6.0", "192.168.1.40", fromPlay: true);
+        await Task.Yield();
+        Assert.Equal(new TvAppOutdated("0.6.0", "0.7.0", true), controller.TvAppOutdated);
+        Assert.False(controller.ShowTvAppUpdate);
+        Assert.Equal(before, services.BrandInstalls.Count);
+        Assert.Contains("Play Store", controller.TvStatusText);
+        var text = Localizer.ForLanguage("tr");
+        Assert.Contains("Play Store", text[TvAppMessages.PlayUpdateMessage]);
+        Assert.NotEqual(TvAppMessages.PlayUpdateMessage, text[TvAppMessages.PlayUpdateMessage]);
+        // Telefon/bilgisayarın kurduğu APK (store yok): eski davranış, güncelleme önerilir.
+        controller.TvAppReported("0.6.0", "192.168.1.40");
+        Assert.Equal(new TvAppOutdated("0.6.0", "0.7.0"), controller.TvAppOutdated);
+        Assert.True(controller.ShowTvAppUpdate);
     }
 
     /// <summary>İki TV'li ev (X, beta.105): seçili TV LG, altyazı aynı ağdaki Android TV'nin eski uygulamasına gidiyor.

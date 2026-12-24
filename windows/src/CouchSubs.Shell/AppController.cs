@@ -348,7 +348,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         _ = RefreshTvAppAsync();
     });
 
-    private void OnTvAppVersion(string version, string host) => post(() => TvAppReported(version, host));
+    private void OnTvAppVersion(string version, string host)
+    {
+        var fromPlay = server.TvAppFromPlay;
+        post(() => TvAppReported(version, host, fromPlay));
+    }
 
     /// <summary>
     /// Samsung TV, uygulamayı açılır açılmaz kendi konsol girişine geçip kapatıyor (Anynet+ / HDMI-CEC, CS-NP2RR2; bkz.
@@ -409,7 +413,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private string? lastOtherTvReport;
 
     /// <summary>Ana ekranda "TV uygulamasını güncelle" görünür.</summary>
-    public bool ShowTvAppUpdate => HasTv && tvAppOutdated is not null;
+    /// <summary>Play'den kurulmuş TV uygulamasında düğme yok: güncelleme TV'deki Play Store'dan (durum satırı söyler).</summary>
+    public bool ShowTvAppUpdate => HasTv && tvAppOutdated is { FromPlay: false };
 
     /// <summary>Bu bilgisayardaki TV paketinin sürümü (seçili TV'nin markası için); paket yoksa null.</summary>
     private string? BundledVersionForTv => tv is not { } target ? null
@@ -426,7 +431,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// çalışılıyor ve kurulum önerisi kalkmıyordu (X, beta.105). Öneriler yalnız seçili TV'yi ilgilendirir; bir TV uygulaması
     /// bağlanınca "uygulama yok" bilgisi kalkar (yeniden kurma istendiyse kalır). Mac, iPhone ve Android ile aynı.
     /// </remarks>
-    public void TvAppReported(string version, string host = "")
+    /// <param name="fromPlay">TV uygulaması Google Play'den kurulmuş (TV 0.9.149+ akışta bildirir): güncellemesi TV'deki Play
+    /// Store'dan yapılır, bu bilgisayar kurmayı denemez (22 Ara).</param>
+    public void TvAppReported(string version, string host = "", bool fromPlay = false)
     {
         runningTvAppVersion = version;
         ShareLatestTvAppVersion();
@@ -449,8 +456,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         }
         var installed = version.Length == 0 ? Shell.TvAppOutdated.Unreported : version;
         var first = tvAppOutdated is null;
-        TvAppOutdated = new TvAppOutdated(installed, bundled);
+        var play = fromPlay && tv?.Brand == TvBrand.AndroidTv;
+        TvAppOutdated = new TvAppOutdated(installed, bundled, play);
         if (!first) return;
+        if (play)
+        {
+            SubtitleLog.Write($"TV uygulaması eski: TV {installed} (Google Play'den), bu bilgisayardaki paket {bundled}; TV'deki Play Store'dan güncellenmesi bekleniyor.");
+            return;
+        }
         // Sessiz güncelleme en çok saatte bir denenir: bağlantı her kopup geldiğinde (uyarı bağlantı kalkınca düşer)
         // başarısız kurulum yeniden denenmesin (Mac ile aynı).
         if (lastTvAppAutoUpdate is { } last && DateTime.UtcNow - last < TvAppAutoUpdateInterval)
@@ -957,7 +970,19 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         : IsXbox ? XboxStatusText()
         : ReadsRemotePlayWindow ? WindowStatusText(sessionState, isRunning, text, installed: !RemotePlayMissing)
                 : ConsoleNames.Named(PsKind, StatusText(sessionState, isRunning, text,
-                    console is null ? null : string.IsNullOrEmpty(console.Name) ? ConsoleNames.Title(PsKind) : console.Name, connectingHint));
+                    console is null ? null : string.IsNullOrEmpty(console.Name) ? ConsoleNames.Title(PsKind) : console.Name, connectingHint,
+                    inUseRetry.Releasing));
+
+    /// <summary>PS5 "already in use" dedikten sonraki yeniden denemelerin sayımı (#1920): ilk denemelerde "PS5 önceki bağlantıyı
+    /// kapatıyor" denir, art arda sürerse "başka bir cihazda kullanılıyor" (Mac, iPhone, Android ile aynı).</summary>
+    private readonly InUseRetry inUseRetry = new();
+
+    public static InUseRetry.Event InUseEvent(SessionState state) => state.Phase switch
+    {
+        SessionPhase.Connecting => InUseRetry.Event.Connecting,
+        SessionPhase.Streaming => InUseRetry.Event.Streaming,
+        _ => state.Reason?.Kind == DisconnectKind.InUse ? InUseRetry.Event.InUse : InUseRetry.Event.OtherDisconnect,
+    };
 
     /// <summary>"Bağlanıyor…"un başladığı an ve 30 sn geçince söylenen nedeni (<see cref="ConnectingHint"/>; Mac, iPhone ve
     /// Android ile aynı). Ana ekranın birkaç saniyede bir çağırdığı <see cref="CheckConnectionsAsync"/> ve durum değişince
@@ -1097,6 +1122,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public string TvStatusText => !HasTv ? text["Not set up"]
         : tvAppOutdated is { } stale && tvAppStaleRunning
             ? text.Format("CouchSubs on the TV is still running an old version (%@). On the TV, close CouchSubs and open it again.", stale.Installed)
+        : tvAppOutdated is { FromPlay: true } played
+            ? text.Format("TV app is out of date (%@). Update it from the Play Store on the TV: search for “CouchSubs” and choose Update.", played.Installed)
         : tvAppOutdated is { } outdated ? text.Format("TV app is out of date (%@ → %@)", outdated.Installed, outdated.Bundled)
         : tvClients > 0 ? text["Connected"]
         // TV'nin adresi sessizse "TV uygulaması bekleniyor" yanlış olur: TV yeniden aranırken bu söylenir.
@@ -3499,6 +3526,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// </summary>
     private void Attach(IStreamSession stream)
     {
+        inUseRetry.Reset();
         stream.StateChanged += state => post(() =>
         {
             if (ReferenceEquals(session, stream)) SessionStateChanged(state);
@@ -3622,7 +3650,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         return state.Reason?.Detail is { Length: > 0 } detail ? detail : text[waiting];
     }
 
-    public static string StatusText(SessionState state, bool running, Localizer text, string? pairedName = null, string? connectingHint = null)
+    /// <param name="inUseReleasing">PS5 "already in use" dedi ve yeniden deneme sürüyor; büyük olasılıkla kendi eski oturumumuz (#1920).</param>
+    public static string StatusText(SessionState state, bool running, Localizer text, string? pairedName = null, string? connectingHint = null,
+        bool inUseReleasing = false)
     {
         switch (state.Phase)
         {
@@ -3635,6 +3665,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         return state.Reason?.Kind switch
         {
             DisconnectKind.ConsoleAsleep => text["Turn on your PS5"],
+            // İlk denemelerde reddin nedeni çoğu zaman kendi eski oturumumuzdur; kullanıcı "başka cihaz" görüp durduruyordu (#1920).
+            DisconnectKind.InUse when inUseReleasing => text["The PS5 is closing the previous connection. Reconnecting in a few seconds…"],
             DisconnectKind.InUse => text["Remote Play is in use on another device"],
             // Eskiden "PS5'i yeniden kurun" deniyordu; TCP reddi eşleme sorunu değildir, yeniden eşlemek çözmez.
             DisconnectKind.Refused => text["The PS5 did not accept the connection yet. It may still be starting up, or its network address may have changed. Reconnecting and searching for the PS5… If this keeps happening, make sure the PS5 is on and on the same network."],
@@ -5079,6 +5111,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             NoteRunningRemotePlay(state.Reason!.Kind.ToString());
         var wasUnreachable = SessionState.Reason?.Kind == DisconnectKind.Unreachable;
         var wasStreaming = SessionState.Phase == SessionPhase.Streaming;
+        inUseRetry.Note(InUseEvent(state));
         SessionState = state;
         // "Çeviri Başlayınca Ekranı Karart" (#1584): görüntü ilk geldiğinde (oturumda bir kez) ekran kendiliğinden kararır.
         if (state.Phase == SessionPhase.Streaming && !wasStreaming && isRunning

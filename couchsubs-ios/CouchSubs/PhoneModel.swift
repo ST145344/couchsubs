@@ -647,8 +647,9 @@ final class PhoneModel: ObservableObject {
                 SubtitleLog.write("TV bağlantısı geçiş izniyle anahtarsız açıldı; TV uygulamasını güncelleyin.")
             }
         }
-        server.onTVAppVersion = { [weak self] version, host in
-            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host) }
+        server.onTVAppVersion = { [weak self, weak server = self.server] version, host in
+            let fromPlay = server?.tvAppFromPlay ?? false
+            Task { @MainActor [weak self] in self?.tvAppReported(version, from: host, fromPlay: fromPlay) }
         }
         shareLatestTVAppVersion()
 
@@ -957,6 +958,7 @@ final class PhoneModel: ObservableObject {
             consoleName = console.name.isEmpty ? console.host : console.name
         } else { return nil }
         // Yeniden bağlanırken kapatılan eski oturumun geç gelen olayı (Xbox'ta "durdu") yeni oturumun durumunu ezmez.
+        inUseRetry.reset()
         session.onState = { [weak self, weak session] state in
             Task { @MainActor in
                 guard let self, let session, self.session === session else { return }
@@ -1183,6 +1185,8 @@ final class PhoneModel: ObservableObject {
         guard isRunning else { return }
         if afterBackground { markBackground(false) }
         // Arka planda geçen süre (Resim içinde resim açıksa çeviri bu sürede de sürdü) ve şimdiki ısı günlüğe.
+        // Arka planda geçen süre: kısa geçişte (Bildirim Merkezi) canlı PS5 oturumu yeniden kurulmaz (#1920).
+        let awaySeconds = backgroundSince.map { Date().timeIntervalSince($0) }
         if let since = backgroundSince {
             // Android ile aynı satır (kopmaların arka planda mı olduğu görünsün).
             RemotePlayLog.write("uygulama öne geldi; arka planda \(Int(Date().timeIntervalSince(since))) sn kaldı")
@@ -1194,8 +1198,17 @@ final class PhoneModel: ObservableObject {
             // kalıyordu. Arka planda (PiP) görüntü çözülemeyince "görüntü gelmiyor" diye bırakılabiliyor; dönüşte yeni
             // oturum açılır. Kayıt ya da giriş şifresi sorununda açılmaz (aynı yere çıkar; düğme görünür).
             if Self.reconnectsOnReturn(after: sessionState) { return reconnect(reason: "öne dönüş; oturum yeniden denemeyi bırakmıştı") }
-        } else if afterBackground || !Self.isLive(sessionState) {
+        } else if !Self.isLive(sessionState) {
             session?.reconnectNow()
+        } else if afterBackground {
+            // #1920 (CS-K9DAPN): Bildirim Merkezi açılıp kapanınca uygulama 1-2 sn arka planda kalıyor, PS5 akışı sürüyordu;
+            // sağlam oturum kapatılıp 2 sn sonra açılınca PS5 eski oturumu hâlâ tuttuğu için "başka cihazda kullanılıyor"
+            // diyordu. Kısa geçişte oturuma dokunulmaz; gerçekten koptuysa görüntü bekçisi yeniden kurar.
+            if ResumeReconnect.needed(backgroundSeconds: awaySeconds, live: true) {
+                session?.reconnectNow()
+            } else if let awaySeconds {
+                RemotePlayLog.write("PS5 oturumu sürüyor; kısa arka plan geçişinden (\(Int(awaySeconds)) sn) sonra yeniden kurulmadı")
+            }
         }
         keeper?.reconnect()
     }
@@ -1728,7 +1741,8 @@ final class PhoneModel: ObservableObject {
             saveInstalledTVApp(InstalledTVApp(brand: installed.brand, host: moved.host, port: installed.port, version: installed.version))
         }
         if let update = tvAppUpdate, update.host == old {
-            tvAppUpdate = TVAppUpdate(brand: update.brand, host: moved.host, port: update.port, installed: update.installed, bundled: update.bundled)
+            tvAppUpdate = TVAppUpdate(brand: update.brand, host: moved.host, port: update.port, installed: update.installed, bundled: update.bundled,
+                                      fromPlay: update.fromPlay)
         }
         if moved.brand == .lg, LGKeys.load(moved.host) == nil, let key = LGKeys.load(old) { LGKeys.save(moved.host, key: key) }
         // Çeviri sürerken bekçi eski adresi tutar; yeni kayıtla yeniden kurulur.
@@ -1932,6 +1946,18 @@ final class PhoneModel: ObservableObject {
         }
     }
 
+    /// PS5 "already in use" dedikten sonraki yeniden denemelerin sayımı (#1920).
+    private var inUseRetry = InUseRetry()
+
+    static func inUseEvent(_ state: SessionState) -> InUseRetry.Event {
+        switch state {
+        case .connecting: .connecting
+        case .streaming: .streaming
+        case .disconnected(.inUse): .inUse
+        case .disconnected: .otherDisconnect
+        }
+    }
+
     private func sessionStateChanged(_ state: SessionState) {
         let wasStreaming = sessionState == .streaming
         let wasUnreachable = sessionState == .disconnected(.unreachable)
@@ -1947,6 +1973,7 @@ final class PhoneModel: ObservableObject {
         if state == .disconnected(.consoleRemotePlayCrashed), state != sessionState {
             SubtitleLog.write("PS5: Uzaktan Oynatma PS5'te çöktü (Remote Play on Console has crashed); PS5 tamamen kapatılıp açılmalı")
         }
+        inUseRetry.note(Self.inUseEvent(state))
         sessionState = state
         if state == .streaming, !wasStreaming { autoDimIfWanted() }
         reconnectOffer.update(live: state == .streaming)
@@ -3068,6 +3095,10 @@ final class PhoneModel: ObservableObject {
             guard isRunning else { return String(localized: "Not connected") }
             switch reason {
             case .consoleAsleep: return String(localized: "Turn on your PS5")
+            // İlk denemelerde reddin nedeni çoğu zaman kendi eski oturumumuzdur; kullanıcı "başka cihaz" görüp durduruyordu
+            // (#1920, CS-K9DAPN). Art arda sürerse gerçekten başka bir cihaz bağlıdır (Mac, Windows, Android ile aynı).
+            case .inUse where inUseRetry.releasing:
+                return String(localized: "The PS5 is closing the previous connection. Reconnecting in a few seconds…")
             case .inUse: return String(localized: "Remote Play is in use on another device")
             case .refused: return String(localized: "The PS5 did not accept the connection yet. It may still be starting up, or its network address may have changed. Reconnecting and searching for the PS5… If this keeps happening, make sure the PS5 is on and on the same network.")
             case .loginPasscode:
@@ -3158,7 +3189,7 @@ final class PhoneModel: ObservableObject {
     /// uygulaması bağlanınca bildirdiği sürüm kayıtlı TV'ninki sanılıyor, kayıtlı TV'de uygulama yokken ana ekrandaki
     /// "TV uygulamasını bu telefondan kur" hiç kalkmıyordu (X, beta.105). Öneriler yalnız kayıtlı TV'yi ilgilendirir;
     /// başka TV'nin uygulaması bağlıyken kurulum önerisi kalkar. Mac, Windows ve Android ile aynı.
-    func tvAppReported(_ version: String, from host: String = "") {
+    func tvAppReported(_ version: String, from host: String = "", fromPlay: Bool = false) {
         runningTVAppVersion = version
         shareLatestTVAppVersion()
         let savedHost = installedTVApp?.host ?? tv?.host
@@ -3189,7 +3220,8 @@ final class PhoneModel: ObservableObject {
         if SubtitleServer.isTVAppOutdated(reported: version, bundled: bundled) {
             let installed = version.isEmpty ? SubtitleServer.unreportedTVAppVersion : version
             if tvAppUpdate == nil { SubtitleLog.write("TV uygulaması eski: TV \(installed), bu telefondaki paket \(bundled).") }
-            tvAppUpdate = TVAppUpdate(brand: target.0, host: target.1, port: target.2, installed: installed, bundled: bundled)
+            tvAppUpdate = TVAppUpdate(brand: target.0, host: target.1, port: target.2, installed: installed, bundled: bundled,
+                                      fromPlay: fromPlay && target.0 == .androidTV)
         } else {
             tvAppUpdate = nil
             if !version.isEmpty, installedTVApp?.version != version, let installed = installedTVApp {
@@ -3235,6 +3267,15 @@ final class PhoneModel: ObservableObject {
     }
 
     /// Telefondan kurulum ya da sürüm denetimi bitti: TV hatırlanır. Android TV onaysız eşlendiği için altyazı hedefi olur.
+    /// Android TV uygulaması TV'nin Play Store'undan kuruldu (kurulum ekranındaki önerilen yol, 22 Ara): telefon TV'ye bağlanıp
+    /// kurmadı, TV kaydı yok. Altyazı TV'ye gider; TV uygulaması telefonu ağda kendisi bulur ve eşleşmek ister. Android'deki
+    /// TvAppUpdate.installedFromStore ile aynı.
+    func tvAppInstalledFromStore() {
+        InstallLog.shared.write("TV kurulumu (Android TV): kullanıcı TV uygulamasını TV'nin Play Store'undan kurdu")
+        tvAppMissing = false
+        if !settings.output.showsOnTV { settings.output = .tv }
+    }
+
     func tvAppInstalled(brand: TVBrand, host: String, port: UInt16?, version: String) async {
         // LG: kurulum (ya da kapat-aç) açık uygulamayı kapatıp açtı; açılan uygulamanın bildirdiği sürüm denetlenir.
         if brand == .lg {
