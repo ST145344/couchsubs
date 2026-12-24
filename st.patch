@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index d6a2dd58..a8a3691d 100644
+index d6a2dd5..a8a3691 100644
 --- a/README.md
 +++ b/README.md
 @@ -84,7 +84,7 @@ kendisi bulur ve tek tıkla günceller. Kurulum istemeyenler için zip paketleri
@@ -34,7 +34,7 @@ index d6a2dd58..a8a3691d 100644
  **Local AI translation:** in **Settings › Translation** choose **Local model** to translate with a model running on your
 diff --git a/core/Sources/CouchSubsCore/InUseRetry.swift b/core/Sources/CouchSubsCore/InUseRetry.swift
 new file mode 100644
-index 00000000..16b52ba3
+index 0000000..16b52ba
 --- /dev/null
 +++ b/core/Sources/CouchSubsCore/InUseRetry.swift
 @@ -0,0 +1,37 @@
@@ -76,7 +76,7 @@ index 00000000..16b52ba3
 +    public var releasing: Bool { count >= 1 && count <= Self.releasingTries }
 +}
 diff --git a/core/Sources/CouchSubsCore/LGTV/DevModeInstaller.swift b/core/Sources/CouchSubsCore/LGTV/DevModeInstaller.swift
-index ab344ca3..f37772ab 100644
+index ab344ca..f37772a 100644
 --- a/core/Sources/CouchSubsCore/LGTV/DevModeInstaller.swift
 +++ b/core/Sources/CouchSubsCore/LGTV/DevModeInstaller.swift
 @@ -57,6 +57,9 @@ public enum DevModeError: Error, Equatable {
@@ -90,7 +90,7 @@ index ab344ca3..f37772ab 100644
  
  /// Kurulum hatası ve TV'nin verdiği sebep (luna yanıtındaki errorText/reason ya da komut çıktısı).
 diff --git a/core/Sources/CouchSubsCore/NoticeCard.swift b/core/Sources/CouchSubsCore/NoticeCard.swift
-index 61b37b38..bef8546c 100644
+index 61b37b3..bef8546 100644
 --- a/core/Sources/CouchSubsCore/NoticeCard.swift
 +++ b/core/Sources/CouchSubsCore/NoticeCard.swift
 @@ -62,6 +62,8 @@ public enum NoticeCard {
@@ -132,7 +132,7 @@ index 61b37b38..bef8546c 100644
                             right: Double(r + 1) / Double(gw), bottom: Double(b + 1) / Double(gh))
          let w = card.right - card.left, h = card.bottom - card.top
 diff --git a/core/Sources/CouchSubsCore/PhoneSubtitleLayout.swift b/core/Sources/CouchSubsCore/PhoneSubtitleLayout.swift
-index 9e12931e..4502f6bc 100644
+index 9e12931..4502f6b 100644
 --- a/core/Sources/CouchSubsCore/PhoneSubtitleLayout.swift
 +++ b/core/Sources/CouchSubsCore/PhoneSubtitleLayout.swift
 @@ -57,4 +57,14 @@ public enum PhoneSubtitleLayout {
@@ -151,7 +151,7 @@ index 9e12931e..4502f6bc 100644
 +    }
  }
 diff --git a/core/Sources/CouchSubsCore/RegionWatcher.swift b/core/Sources/CouchSubsCore/RegionWatcher.swift
-index c59aff08..bbd8c567 100644
+index c59aff0..bbd8c56 100644
 --- a/core/Sources/CouchSubsCore/RegionWatcher.swift
 +++ b/core/Sources/CouchSubsCore/RegionWatcher.swift
 @@ -503,8 +503,14 @@ public final class RegionWatcher {
@@ -211,7 +211,7 @@ index c59aff08..bbd8c567 100644
          if areas.contains(where: { $0.auto && $0.menu }) { return areas.filter { !GameAreaPresets.isPreset($0.id) } }
 diff --git a/core/Sources/CouchSubsCore/ResumeReconnect.swift b/core/Sources/CouchSubsCore/ResumeReconnect.swift
 new file mode 100644
-index 00000000..ecf15d88
+index 0000000..ecf15d8
 --- /dev/null
 +++ b/core/Sources/CouchSubsCore/ResumeReconnect.swift
 @@ -0,0 +1,21 @@
@@ -237,7 +237,7 @@ index 00000000..ecf15d88
 +    }
 +}
 diff --git a/core/Sources/CouchSubsCore/SubtitleServer.swift b/core/Sources/CouchSubsCore/SubtitleServer.swift
-index 73896f0c..bc28c8fb 100644
+index 73896f0..bc28c8f 100644
 --- a/core/Sources/CouchSubsCore/SubtitleServer.swift
 +++ b/core/Sources/CouchSubsCore/SubtitleServer.swift
 @@ -454,6 +454,7 @@ public final class SubtitleServer: @unchecked Sendable {
@@ -274,7 +274,7 @@ index 73896f0c..bc28c8fb 100644
                  if case let .hostPort(host, _) = connection.endpoint { peer = SubtitleAccess.tvHost(fromPeer: "\(host)") }
 diff --git a/core/Tests/CouchSubsCoreTests/Fixtures/inuse-retry.json b/core/Tests/CouchSubsCoreTests/Fixtures/inuse-retry.json
 new file mode 100644
-index 00000000..cc84dc2e
+index 0000000..cc84dc2
 --- /dev/null
 +++ b/core/Tests/CouchSubsCoreTests/Fixtures/inuse-retry.json
 @@ -0,0 +1,17 @@
@@ -296,7 +296,7 @@ index 00000000..cc84dc2e
 +  ]
 +}
 diff --git a/core/Tests/CouchSubsCoreTests/Fixtures/notice-card.json b/core/Tests/CouchSubsCoreTests/Fixtures/notice-card.json
-index 99079999..4313c40e 100644
+index 9907999..4313c40 100644
 --- a/core/Tests/CouchSubsCoreTests/Fixtures/notice-card.json
 +++ b/core/Tests/CouchSubsCoreTests/Fixtures/notice-card.json
 @@ -2,7 +2,9 @@
@@ -311,7 +311,7 @@ index 99079999..4313c40e 100644
    "synthetic": {
      "width": 960,
 diff --git a/core/Tests/CouchSubsCoreTests/GameAreaPresetsTests.swift b/core/Tests/CouchSubsCoreTests/GameAreaPresetsTests.swift
-index 48940018..6010099f 100644
+index 4894001..6010099 100644
 --- a/core/Tests/CouchSubsCoreTests/GameAreaPresetsTests.swift
 +++ b/core/Tests/CouchSubsCoreTests/GameAreaPresetsTests.swift
 @@ -52,7 +52,8 @@ final class GameAreaPresetsTests: XCTestCase {
@@ -366,7 +366,7 @@ index 48940018..6010099f 100644
      /// #1717 (CS-T5EBG4): haritanın sağ alttaki tuş çubuğu uzatılan mesaj alanının içinde; mesaj alanı onu okuyunca örtüler
 diff --git a/core/Tests/CouchSubsCoreTests/InUseRetryTests.swift b/core/Tests/CouchSubsCoreTests/InUseRetryTests.swift
 new file mode 100644
-index 00000000..8f1196a3
+index 0000000..8f1196a
 --- /dev/null
 +++ b/core/Tests/CouchSubsCoreTests/InUseRetryTests.swift
 @@ -0,0 +1,55 @@
@@ -427,7 +427,7 @@ index 00000000..8f1196a3
 +}
 diff --git a/core/Tests/CouchSubsCoreTests/ResumeReconnectTests.swift b/core/Tests/CouchSubsCoreTests/ResumeReconnectTests.swift
 new file mode 100644
-index 00000000..75392e58
+index 0000000..75392e5
 --- /dev/null
 +++ b/core/Tests/CouchSubsCoreTests/ResumeReconnectTests.swift
 @@ -0,0 +1,28 @@
@@ -460,7 +460,7 @@ index 00000000..75392e58
 +    }
 +}
 diff --git a/core/Tests/CouchSubsCoreTests/SubtitlePositionTests.swift b/core/Tests/CouchSubsCoreTests/SubtitlePositionTests.swift
-index 445f5b44..eeb4751e 100644
+index 445f5b4..eeb4751 100644
 --- a/core/Tests/CouchSubsCoreTests/SubtitlePositionTests.swift
 +++ b/core/Tests/CouchSubsCoreTests/SubtitlePositionTests.swift
 @@ -75,4 +75,23 @@ final class SubtitlePositionTests: XCTestCase {
@@ -488,7 +488,7 @@ index 445f5b44..eeb4751e 100644
 +    }
  }
 diff --git a/core/Tests/CouchSubsCoreTests/SubtitleServerTests.swift b/core/Tests/CouchSubsCoreTests/SubtitleServerTests.swift
-index 06b71a72..08ef867f 100644
+index 06b71a7..08ef867 100644
 --- a/core/Tests/CouchSubsCoreTests/SubtitleServerTests.swift
 +++ b/core/Tests/CouchSubsCoreTests/SubtitleServerTests.swift
 @@ -89,7 +89,14 @@ final class SubtitleServerTests: XCTestCase {
@@ -508,7 +508,7 @@ index 06b71a72..08ef867f 100644
          XCTAssertTrue(SubtitleServer.isTVAppOutdated(reported: "", bundled: "0.9.69"))
          XCTAssertTrue(SubtitleServer.isTVAppOutdated(reported: "0.9.49", bundled: "0.9.69"))
 diff --git a/couchsubs-android/app/build.gradle b/couchsubs-android/app/build.gradle
-index 013add43..32152458 100644
+index 013add4..3215245 100644
 --- a/couchsubs-android/app/build.gradle
 +++ b/couchsubs-android/app/build.gradle
 @@ -53,6 +53,8 @@ android {
@@ -530,7 +530,7 @@ index 013add43..32152458 100644
  
  // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
 diff --git a/couchsubs-android/app/src/main/AndroidManifest.xml b/couchsubs-android/app/src/main/AndroidManifest.xml
-index 45519646..7353b390 100644
+index 4551964..7353b39 100644
 --- a/couchsubs-android/app/src/main/AndroidManifest.xml
 +++ b/couchsubs-android/app/src/main/AndroidManifest.xml
 @@ -24,7 +24,7 @@
@@ -543,7 +543,7 @@ index 45519646..7353b390 100644
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-index e881de28..5c6df20a 100644
+index e881de2..b71b75b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 @@ -1344,6 +1344,28 @@ class RegionWatcher(
@@ -623,17 +623,21 @@ index e881de28..5c6df20a 100644
                      else if (ScreenNotices.isNotice(area.id) && wantedAreas.none { GameAreaPresets.isPreset(it.id) })
                          "ek alan ${area.name}: kart kendi ek alanınızın içinde, o alan okuyor"
                      else "ek alan ${area.name}: yazı hazır alanın içinde, hazır alan okuyor")
-@@ -2305,7 +2343,8 @@ class RegionWatcher(
+@@ -2305,7 +2343,12 @@ class RegionWatcher(
              }
              Reading(emptyList())
          }
 -        val own = if (ScreenTextKind.dropsButtonBar(area, allows)) ScreenTextKind.withoutButtonBar(source) else source
 +        val kindOwn = if (ScreenTextKind.dropsButtonBar(area, allows)) ScreenTextKind.withoutButtonBar(source) else source
-+        val own = if (area.id == GtaMode.MAP_AREA_ID) GtaMode.cardOnly(kindOwn) else kindOwn
++        val own = when (area.id) {
++            GtaMode.MAP_AREA_ID -> GtaMode.cardOnly(kindOwn)
++            GtaMode.TOP_AREA_ID -> GtaMode.tabs(kindOwn)
++            else -> kindOwn
++        }
          // Okumadan önceki süzgeçlerin attığı satırlar da sayılır (#1774 tanısı; "yazı okunmadı" ret satırı).
          val tally = ReadTally(reading.lines.size)
          tally.dropped("telefon", reading.lines, shielded.kept.lines)
-@@ -2330,7 +2369,7 @@ class RegionWatcher(
+@@ -2330,7 +2373,7 @@ class RegionWatcher(
          // özgün stilinde, grup grup ve çizim kipiyle (yanına yazma, ikiz kutu) çizilir: önceden tek kutu tuş simgelerinin
          // üstünü örtüyor, yazı boyu her okumada alanın kutusuna göre değişiyordu. Mac ve Windows aynı.
          var candidate = candidate(text, area.region, crop.frame, keepPrompts = area.menu, auto = area.auto, styled = true,
@@ -642,7 +646,7 @@ index e881de28..5c6df20a 100644
          if (candidate.unsure != state.unsureLogged) {
              state.unsureLogged = candidate.unsure
              if (candidate.unsure.isNotEmpty()) {
-@@ -2356,7 +2395,7 @@ class RegionWatcher(
+@@ -2356,7 +2399,7 @@ class RegionWatcher(
              // Arayüz sözlüğündeki tek sözcüklük menü/ipucu etiketi ("Map", "Settings", "EXIT") ve tuş simgeli ipucu kısa
              // olsa da menü etiketi gibi çevrilir: kısa metin filtresi (en az 8 harf, iki sözcük) menü durumu kısa süre
              // kaçınca onları atıyordu (Sinan Bey, beta.93: "Map", "Settings", "EXIT" İngilizce kaldı; Mac ve Windows aynı).
@@ -653,10 +657,10 @@ index e881de28..5c6df20a 100644
              val rejected = when {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 00000000..d1e38cd5
+index 0000000..f606ade
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,300 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -698,6 +702,107 @@ index 00000000..d1e38cd5
 +    }
 +
 +    private const val NEAR = 0.12
++
++    /** Duraklatma menüsünün sekmeleri (Jason & Lucia, Map, Brief, Progress): yalnız menü ya da harita açıkken okunur. */
++    const val TOP_AREA_ID = "gta-top"
++    val topArea = CropRegion(top = 0.0, bottom = 0.13, left = 0.05, right = 0.95)
++
++    /** Üstteki şeritte menünün düz mavi zemini mi var? Birkaç yüz nokta bakılır; yazı tanıma çalıştırmaz. */
++    fun menuBar(width: Int, height: Int, color: (Int, Int) -> Int): Boolean {
++        var blue = 0
++        var all = 0
++        for (row in 1..6) for (column in 0 until 48) {
++            val rgb = color(column * (width - 1) / 47, row * (height - 1) / 7)
++            val r = rgb shr 16 and 0xff
++            val g = rgb shr 8 and 0xff
++            val b = rgb and 0xff
++            all++
++            if (b >= 90 && r <= 75 && g <= 100 && b - g >= 45) blue++
++        }
++        return blue * 10 >= all * 7
++    }
++
++    /** Sekme satırı tek satır okunursa geniş boşluklardan bölünür; L1/R1 tuşları atılır. */
++    fun tabs(reading: Reading): Reading = Reading(reading.lines.flatMap { line ->
++        val words = line.words
++        if (words.isNullOrEmpty()) return@flatMap listOf(line)
++        val groups = mutableListOf(mutableListOf<TextWord>())
++        for (word in words.sortedBy { it.box.left }) {
++            val last = groups.last().lastOrNull()
++            // Alan 16:9 karenin enine şerididir: boşluk satır yüksekliğiyle karşılaştırılırken en boy oranı hesaba katılır.
++            val wide = last != null && (word.box.left - last.box.right) * TOP_ASPECT > (word.box.bottom - word.box.top) * 1.1
++            val key = word.text.uppercase(Locale.ROOT) in BUMPERS
++            if (wide || key) groups.add(mutableListOf())
++            if (!key) groups.last().add(word)
++        }
++        groups.filter { it.isNotEmpty() }.map { part ->
++            TextLine(part.joinToString(" ") { it.text }, part.map { it.box }.reduce { a, b -> a.union(b) }, part,
++                confidence = line.confidence)
++        }
++    }.filter { it.text.uppercase(Locale.ROOT) !in BUMPERS })
++
++    private val TOP_ASPECT = 0.90 * 16 / (0.13 * 9)
++    private val BUMPERS = setOf("L1", "R1", "LI", "RI", "L2", "R2")
++
++    /** Menü, harita ve görev çevirilerinin kutu rengi (kullanıcının gönderdiği koyu gri-lacivert). */
++    const val BOX_COLOR = "#252432"
++    private const val TEXT_COLOR = "#FFFFFF"
++
++    /**
++     * Ekrandaki çevirilerin son hali: hepsi [BOX_COLOR] zeminde; sağ alttaki tuş yazıları (Ortala, 2B Görünüm, İşaret
++     * Ekle, Hedef Belirle, Çık) aynı boyda ve simgelerin solunda aynı hizada.
++     */
++    fun restyle(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
++        if (!on) return items
++        val (prompts, rest) = items.partition(::isPrompt)
++        return rest.map(::dark) + aligned(prompts)
++    }
++
++    private fun isPrompt(item: ScreenTranslation.Item) = item.paint != null && item.rows <= 1 && !item.paragraphs &&
++        item.box.left > 0.55 && item.box.top > 0.55 && item.box.right > 0.82 && item.lineHeight < 0.07
++
++    private fun dark(item: ScreenTranslation.Item) = item.copy(
++        surface = TextSurface(BOX_COLOR, TEXT_COLOR, true),
++        paint = item.paint?.copy(background = BOX_COLOR, background2 = null, direction = null, patterned = false),
++    )
++
++    private fun aligned(prompts: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
++        if (prompts.isEmpty()) return prompts
++        fun middle(item: ScreenTranslation.Item) = (item.box.top + item.box.bottom) / 2
++        val line = prompts.map { it.lineHeight }.sorted()[prompts.size / 2].coerceIn(PROMPT_MIN, PROMPT_MAX)
++        // Aynı satırdan iki parça okunmuşsa (yarım okunan "SET DESTINATION") tek yazı olur: en uzunu kalır.
++        val rows = mutableListOf<MutableList<ScreenTranslation.Item>>()
++        for (item in prompts.sortedBy(::middle)) {
++            val row = rows.lastOrNull()
++            if (row != null && middle(item) - middle(row.first()) < line) row.add(item) else rows.add(mutableListOf(item))
++        }
++        // Tuş simgeleri tek sütundadır: hepsinin sağ kenarı en sağdakinin hizasıdır.
++        val typical = prompts.map { it.box.right }.sorted()[prompts.size / 2]
++        val right = prompts.map { it.box.right }.filter { it - typical < 0.08 }.max()
++        return rows.mapNotNull { row ->
++            val main = row.maxBy { it.source.length }
++            if (main.translation.count { it.isLetter() } < 2) return@mapNotNull null
++            val letters = maxOf(main.translation.length, main.source.length)
++            val left = minOf(row.minOf { it.box.left }, right - letters * line * LETTER_WIDTH - line * 0.3)
++            val center = middle(main)
++            val cover = TextBox(left.coerceAtLeast(0.0), center - line * 0.75, right, (center + line * 0.75).coerceAtMost(1.0))
++            val paint = main.paint ?: return@mapNotNull dark(main)
++            main.copy(
++                box = cover, lineHeight = line, room = null,
++                surface = TextSurface(BOX_COLOR, TEXT_COLOR, true),
++                look = TextLook(true, false, "right", true),
++                paint = paint.copy(background = BOX_COLOR, background2 = null, direction = null, patterned = false,
++                    cover = cover, pitch = line, grow = cover, group = PROMPT_GROUP, iconSide = null,
++                    mode = TextPaint.MODE_COVER, spot = null, spotRoom = null, twin = null, radius = 0.0, scale = 1.0,
++                    tail = null, portrait = null, portraitTwin = null, portraitImage = null, edge = null),
++            )
++        }
++    }
++
++    private const val PROMPT_MIN = 0.022
++    private const val PROMPT_MAX = 0.030
++    private const val LETTER_WIDTH = 0.34
++    private const val PROMPT_GROUP = 9001
 +    /** Mod ya da alanlar her değiştiğinde artar; servis bir sonraki karede yeniden okur. */
 +    @Volatile var version = 0
 +
@@ -798,19 +903,48 @@ index 00000000..d1e38cd5
 +        "Robberies" to "Soygunlar", "Targets" to "Hedefler",
 +    )
 +
++    /** Menü adları: çeviri motoru büyük harfle başlayanları ad sanıp İngilizce bırakıyordu. Sözlük ayarı kapalıyken de geçerli. */
++    private val menus: Map<String, String> = mapOf(
++        "Jason & Lucia" to "Jason ve Lucia", "Map" to "Harita", "Brief" to "Özet", "Progress" to "İlerleme",
++        "Story" to "Hikâye", "Discovery" to "Keşif", "Style" to "Stil", "Food & Drink" to "Yiyecek ve İçecek",
++        "Stunts" to "Akrobasi", "Stunt Jumps" to "Akrobasi Atlayışları", "Collectors" to "Koleksiyoncular",
++        "Pawn Shops" to "Rehin Dükkanları", "Points of Interest" to "İlgi Noktaları",
++        "Basketball Hoops" to "Basketbol Potaları", "Underwater Discoveries" to "Sualtı Keşifleri",
++        "All" to "Tümü", "Everyday" to "Günlük", "Premium" to "Üst Sınıf", "Pawn" to "Rehinci",
++        "Casual & Street" to "Günlük ve Sokak", "Sportswear" to "Spor Giyim",
++        "Souvenir & Swimwear" to "Hediyelik ve Mayo", "Thrift" to "İkinci El", "Footwear" to "Ayakkabı",
++        "Hair & Beauty" to "Saç ve Güzellik", "Tattoos" to "Dövmeler", "Electronics" to "Elektronik",
++        "Convenience Stores" to "Marketler", "Fast Food" to "Hızlı Yemek", "Cafes & Takeout" to "Kafe ve Paket Servis",
++        "Liquor Stores" to "İçki Dükkanları", "Bars" to "Barlar", "Street Food" to "Sokak Yemekleri",
++        "Recenter" to "Ortala", "2D View" to "2B Görünüm", "3D View" to "3B Görünüm", "Add Marker" to "İşaret Ekle",
++        "Set Destination" to "Hedef Belirle", "Destination" to "Hedef Belirle", "Exit" to "Çık",
++    )
++
 +    private val table: Map<String, String> =
-+        (entries + names.associateWith { it }).mapKeys { it.key.lowercase(Locale.ROOT) }
++        (entries + menus + names.associateWith { it }).mapKeys { it.key.lowercase(Locale.ROOT) }
++    private val menuKeys: Set<String> = menus.keys.map { it.lowercase(Locale.ROOT) }.toSet()
++
++    /** Menü simgesi harf sanılıp başa ("T Casual & Street"), ok işareti sona eklenebiliyor. */
++    private fun cleaned(text: String): String {
++        var source = text.filter { it != ButtonIcons.MARKER }.trim().trimEnd('>', '›', ' ').replace('’', '\'')
++        if (source.lowercase(Locale.ROOT) !in table) {
++            val rest = source.substringAfter(' ', "")
++            if (source.substringBefore(' ').length == 1 && rest.lowercase(Locale.ROOT) in table) source = rest
++        }
++        return source
++    }
 +
 +    fun lookup(text: String): String? {
-+        val source = text.trim()
-+        val found = table[source.replace('’', '\'').lowercase(Locale.ROOT)] ?: return null
++        val source = cleaned(text)
++        val found = table[source.lowercase(Locale.ROOT)] ?: return null
 +        val letters = source.filter { it.isLetter() }
 +        return if (letters.isNotEmpty() && letters.all { it.isUpperCase() }) found.uppercase(Locale("tr")) else found
 +    }
 +
 +    /** Ekran ve telefon yazılarının çevirmeni; GTA 6 kalibrasyonu kapalıyken [base] aynen çalışır. */
 +    fun wrap(base: TextTranslator): TextTranslator = object : TextTranslator {
-+        private fun fixed(text: String) = if (GtaMode.on && GtaMode.words) lookup(text) else null
++        private fun fixed(text: String) =
++            if (GtaMode.on && (GtaMode.words || cleaned(text).lowercase(Locale.ROOT) in menuKeys)) lookup(text) else null
 +
 +        override fun translate(text: String) = fixed(text) ?: base.translate(text)
 +
@@ -829,7 +963,7 @@ index 00000000..d1e38cd5
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 new file mode 100644
-index 00000000..c9d805f2
+index 0000000..c9d805f
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 @@ -0,0 +1,49 @@
@@ -884,7 +1018,7 @@ index 00000000..c9d805f2
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 new file mode 100644
-index 00000000..6c145816
+index 0000000..6c14581
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 @@ -0,0 +1,54 @@
@@ -943,7 +1077,7 @@ index 00000000..6c145816
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NoticeCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NoticeCard.kt
-index f1f78875..f21eb0bf 100644
+index f1f7887..f21eb0b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NoticeCard.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NoticeCard.kt
 @@ -52,6 +52,8 @@ object NoticeCard {
@@ -984,7 +1118,7 @@ index f1f78875..f21eb0bf 100644
          val w = card.right - card.left
          val h = card.bottom - card.top
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
-index a16deb87..359d3f73 100644
+index a16deb8..359d3f7 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 @@ -222,6 +222,7 @@ internal class PhoneRegionSession(
@@ -1004,7 +1138,7 @@ index a16deb87..359d3f73 100644
          if (rendered == items && (sentOptions == options || items.isEmpty())) return
          val sameOptions = sentOptions == options
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
-index d6c81f67..a79d3f86 100644
+index d6c81f6..a79d3f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 @@ -4,19 +4,21 @@ package com.couchsubs.mobile.core
@@ -1032,7 +1166,7 @@ index d6c81f67..a79d3f86 100644
          else -> CRITICAL_INTERVAL_MS
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
-index 8e640c4c..7282f1b9 100644
+index 8e640c4..7282f1b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
 @@ -52,6 +52,8 @@ data class TextLine(
@@ -1053,7 +1187,7 @@ index 8e640c4c..7282f1b9 100644
          }
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
-index 9c840ad1..47c8a478 100644
+index 9c840ad..47c8a47 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
 @@ -350,6 +350,8 @@ object ScreenPhoneCard {
@@ -1066,7 +1200,7 @@ index 9c840ad1..47c8a478 100644
          // çevirilerin üstüne daha az biniyorsa seçilir: kart ekranın kenarına sıkışıp daralmaz (X, beta-106). Mac ile aynı.
          val candidates = listOfNotNull(side(roomLeft < roomRight), side(roomLeft >= roomRight))
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
-index fb996576..2ddefa56 100644
+index fb99657..2ddefa5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 @@ -1195,7 +1195,7 @@ object AutoText {
@@ -1079,7 +1213,7 @@ index fb996576..2ddefa56 100644
      }
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
-index 1803b066..476cb652 100644
+index 1803b06..476cb65 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 @@ -44,6 +44,27 @@ object SpeakerColors {
@@ -1122,7 +1256,7 @@ index 1803b066..476cb652 100644
          return picked
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
-index 884e0ed5..92474197 100644
+index 884e0ed..9247419 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 @@ -17,11 +17,12 @@ object SpeakerPrefix {
@@ -1140,7 +1274,7 @@ index 884e0ed5..92474197 100644
          val name = match.groupValues[1]
          val body = trimmed.substring(match.range.last + 1).trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
-index 1a49d2d7..1ddf2c1f 100644
+index 1a49d2d..1ddf2c1 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 @@ -20,6 +20,31 @@ object SubtitlePalette {
@@ -1176,7 +1310,7 @@ index 1a49d2d7..1ddf2c1f 100644
          Swatch("Amber", "#F5B83D"), Swatch("Turquoise", "#4FD1C5"), Swatch("Pink", "#FF8FAB"), Swatch("Purple", "#B794F6"),
          Swatch("Green", "#68D391"), Swatch("Orange", "#F6874F"), Swatch("Red", "#F56565"), Swatch("Blue", "#63B3ED"),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
-index d5e13a11..57f271d8 100644
+index d5e13a1..57f271d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 @@ -579,7 +579,7 @@ class SubtitlePipeline(
@@ -1216,7 +1350,7 @@ index d5e13a11..57f271d8 100644
                  missionRegion = mission.region
              }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5d..90fbcd09 100644
+index 69d31b5..5f026ec 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -233,6 +233,9 @@ class SubtitleServer(
@@ -1242,7 +1376,26 @@ index 69d31b5d..90fbcd09 100644
          fun clearFrame() = frame("clear", emptyMap())
  
          /**
-@@ -654,6 +663,9 @@ class SubtitleServer(
+@@ -369,7 +378,7 @@ class SubtitleServer(
+             val json = mutableMapOf<String, Any?>("id" to id, "text" to text)
+             if (!icons.isNullOrEmpty()) json["icons"] = iconsJson(icons)
+             // Alanda ayrı duran yazı gruplarının çevirileri kendi yerleriyle; eski TV uygulamaları birleşik `text`'i gösterir.
+-            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = blocks.map { itemJson(it, phone = id == GAME_PHONE_ID) }
++            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = (if (id == GAME_PHONE_ID) blocks else GtaMode.restyle(blocks)).map { itemJson(it, phone = id == GAME_PHONE_ID) }
+             if (box != null) json["box"] = boxJson(box)
+             if (lineHeight != null) json["line"] = Json.Decimal(Math.round(lineHeight.coerceIn(0.0, 1.0) * 10000) / 10000.0)
+             return json
+@@ -387,7 +396,8 @@ class SubtitleServer(
+          */
+         fun screenFrame(items: List<ScreenTranslation.Item>, durationMs: Int): String {
+             val kept = items.filter { area(it.box) <= MAX_BOX_AREA }
+-            return frame("screen", mapOf("duration" to durationMs, "items" to kept.map { itemJson(it) }))
++            val styled = if (kept.any { it.phone != null }) kept else GtaMode.restyle(kept)
++            return frame("screen", mapOf("duration" to durationMs, "items" to styled.map { itemJson(it) }))
+         }
+ 
+         /**
+@@ -654,6 +664,9 @@ class SubtitleServer(
       * hiç "TV uygulamasını güncelle" çıkmıyordu (GitHub #884, #891). Windows ve Mac/iPhone ile aynı.
       */
      @Volatile var tvAppVersion: String? = null
@@ -1252,7 +1405,7 @@ index 69d31b5d..90fbcd09 100644
          private set
  
      /** TV uygulaması altyazı akışına her bağlandığında bildirdiği sürümle (boş: eski TV uygulaması) çağrılır (sunucunun iş parçacığında). */
-@@ -741,7 +753,14 @@ class SubtitleServer(
+@@ -741,7 +754,14 @@ class SubtitleServer(
              legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
          }
          val keep = synchronized(lock) { objective }
@@ -1268,7 +1421,7 @@ index 69d31b5d..90fbcd09 100644
          onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
      }
  
-@@ -772,7 +791,7 @@ class SubtitleServer(
+@@ -772,7 +792,7 @@ class SubtitleServer(
       * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
       */
      override fun sendSubtitleBox(box: TextBox) =
@@ -1277,7 +1430,7 @@ index 69d31b5d..90fbcd09 100644
  
      override fun clear() {
          val frame = clearFrame()
-@@ -790,6 +809,36 @@ class SubtitleServer(
+@@ -790,6 +810,36 @@ class SubtitleServer(
              }
          }
          onEvent?.invoke(SubtitleEvent.Cleared)
@@ -1314,7 +1467,7 @@ index 69d31b5d..90fbcd09 100644
      }
  
      private var legacyHoldUntil = 0L
-@@ -1105,6 +1154,8 @@ class SubtitleServer(
+@@ -1105,6 +1155,8 @@ class SubtitleServer(
                      if (!obs) {
                          val version = tvAppVersion(request.parameter("v"))
                          tvAppVersion = version
@@ -1325,7 +1478,7 @@ index 69d31b5d..90fbcd09 100644
                          // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/remoteplay/InUseRetry.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/remoteplay/InUseRetry.kt
 new file mode 100644
-index 00000000..43c6a113
+index 0000000..43c6a11
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/remoteplay/InUseRetry.kt
 @@ -0,0 +1,41 @@
@@ -1371,7 +1524,7 @@ index 00000000..43c6a113
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41c..6828ea71 100644
+index c48df41..f2f7590 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -48,6 +48,7 @@ import com.couchsubs.mobile.remoteplay.ConsoleKind
@@ -1390,7 +1543,7 @@ index c48df41c..6828ea71 100644
      /** "Telefon çevirisi kapalı, açmak ister misiniz?" ipucu (oturumda bir kez; [com.couchsubs.mobile.core.GamePhoneHint]). */
      private val gamePhoneHint = com.couchsubs.mobile.core.GamePhoneHint()
      @Volatile private var phoneTracking = false
-@@ -634,6 +636,46 @@ class TranslationService : Service() {
+@@ -634,6 +636,64 @@ class TranslationService : Service() {
  
      override fun onBind(intent: Intent?): IBinder? = null
  
@@ -1429,15 +1582,33 @@ index c48df41c..6828ea71 100644
 +    private fun gtaWatched(): List<com.couchsubs.mobile.core.ExtraArea> {
 +        val gta = com.couchsubs.mobile.core.GtaMode
 +        val areas = if (gta.solo >= 0) extraAreas else extraAreas + missionAreas
-+        return if (gta.mapCard && regionWatcher?.mapOpen == true)
++        if (gta.solo >= 0) return areas
++        val map = regionWatcher?.mapOpen == true
++        val withCard = if (gta.mapCard && map)
 +            areas + com.couchsubs.mobile.core.ExtraArea(gta.MAP_AREA_ID, "Harita kartı", gta.mapArea)
 +        else areas
++        return if (map || menuOpen)
++            withCard + com.couchsubs.mobile.core.ExtraArea(gta.TOP_AREA_ID, "Menü sekmeleri", gta.topArea, menu = true)
++        else withCard
++    }
++
++    /** Üstteki menü şeridi görünüyor mu (yarım saniyede bir, birkaç yüz nokta). */
++    private var menuOpen = false
++    private var menuCheckedAt = 0L
++
++    private fun checkMenu(frame: com.couchsubs.mobile.remoteplay.VideoFrame) {
++        val now = android.os.SystemClock.elapsedRealtime()
++        if (now - menuCheckedAt < 500) return
++        menuCheckedAt = now
++        val strip = SubtitleReader.copyRegion(frame, com.couchsubs.mobile.core.GtaMode.topArea) ?: return
++        val color = strip.color ?: return
++        menuOpen = com.couchsubs.mobile.core.GtaMode.menuBar(strip.width, strip.height, color)
 +    }
 +
      /** Hazır alanlar: ayar açık, oyunun tabloda satırı var, kullanıcının etkin ek alanı ve etkin alan profili yok. */
      private fun refreshPresetAreas() {
          presetAreas = com.couchsubs.mobile.core.GameAreaPresets.active(
-@@ -686,6 +728,7 @@ class TranslationService : Service() {
+@@ -686,6 +746,7 @@ class TranslationService : Service() {
          }
          phoneSeen = seen
          phoneBounds = seenBounds
@@ -1445,7 +1616,7 @@ index c48df41c..6828ea71 100644
          // Telefon indirildi (yerindeki sahne değişti): TV'deki telefon kutusu beklemeden kalkar; başka kapanışta kutu kısa süre
          // tutulur, telefon aynı yerde yeniden açılınca yeniden gönderilmez ([com.couchsubs.mobile.core.PhoneRegionSession.CLOSE_HOLD_MS];
          // Mac/iPhone ve Windows aynı).
-@@ -703,6 +746,7 @@ class TranslationService : Service() {
+@@ -703,6 +764,7 @@ class TranslationService : Service() {
          regionWatcher?.closePhone()
          phoneSeen = false
          phoneBounds = null
@@ -1453,7 +1624,7 @@ index c48df41c..6828ea71 100644
          setPhoneOpen(false)
      }
  
-@@ -721,7 +765,7 @@ class TranslationService : Service() {
+@@ -721,7 +783,7 @@ class TranslationService : Service() {
          // Oyun telefonu açıkken ekranı telefon oturumu okur; otomatik ekran yazısı aynı yazıyı ikinci kez çevirmesin. Telefon
          // çevirisi kapalıyken de görünen telefonun ekranına kutu çizilmez ([phoneSeen]): telefonun yeri dışlanır, dışındaki
          // tuş çubuğu ("SCROLL / SEND / EXIT") yine çevrilir ([com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone]).
@@ -1462,7 +1633,7 @@ index c48df41c..6828ea71 100644
              if (autoAreas.isNotEmpty()) resetScreenText()
              return
          }
-@@ -945,7 +989,8 @@ class TranslationService : Service() {
+@@ -945,7 +1007,8 @@ class TranslationService : Service() {
          subtitleServer.onLegacyClient = { LiveState.update { it.copy(legacyTv = true) }; Log.i(TAG, "TV uygulamasını güncelleyin; geçiş bağlantısı.") }
          // TV uygulaması sürümünü akışla bildirir; eskiyse ana ekran "TV uygulamasını güncelle" der (#884, #891).
          subtitleServer.onTvAppVersion = { version, host ->
@@ -1472,7 +1643,7 @@ index c48df41c..6828ea71 100644
                  .onFailure { Log.w(TAG, "TV uygulaması sürümü işlenemedi: ${it.message}") }
          }
          // Telefondaki TV paketinin sürümü `link` olayıyla TV'ye gider; TV daha eskiyse paneli "TV uygulaması eski" der
-@@ -1000,14 +1045,10 @@ class TranslationService : Service() {
+@@ -1000,14 +1063,10 @@ class TranslationService : Service() {
          targetListener = settings.onTargetChanged { server?.sendsToTv = settings.target.showsOnTv }
          // Xbox sesi çeviri sürerken hemen değişir; Xbox'a yeni oturum açılmaz (#871, iPhone/Mac/Windows ile aynı).
          xboxAudioListener = settings.onXboxAudioChanged { session?.setPlayAudio(settings.xboxAudioOnDevice) }
@@ -1489,7 +1660,7 @@ index c48df41c..6828ea71 100644
              refreshPresetAreas()
          }
          try {
-@@ -1148,8 +1189,8 @@ class TranslationService : Service() {
+@@ -1148,8 +1207,8 @@ class TranslationService : Service() {
          // ortak havuza önerilmez (arayüz yazıları havuzu kirletmesin). Mac ve iPhone ile aynı.
          val areaReader = SubtitleReader(settings.sourceLanguage).also { regionReader = it }
          // Ön okuma, bulut kotasını tüketmemeli veya paketin son eşleşmesini (oyun tanıma) değiştirmemeli.
@@ -1500,7 +1671,7 @@ index c48df41c..6828ea71 100644
          regionWatcher = com.couchsubs.mobile.core.RegionWatcher({ crop -> (regionReader ?: areaReader).read(crop.pixels as RegionPixels) },
              areaTranslator, subtitleServer,
              prefetchWork = regionPrefetch,
-@@ -1259,9 +1300,11 @@ class TranslationService : Service() {
+@@ -1259,9 +1318,11 @@ class TranslationService : Service() {
              if (menuSender?.poll() == true) pipeline?.skipForMenu()
              // Telefon izleyicisi altyazı okumasından önce bakar: telefon açık değilken onun bu aralıktaki araması altyazı
              // hattının da sonucudur, telefon kare iş parçacığında ikinci kez aranmaz ([GamePhoneTracker.unaided], CS-5KWE5M).
@@ -1513,7 +1684,7 @@ index c48df41c..6828ea71 100644
                  val area = region
                  // Karenin geldiği an: gecikme buradan TV'ye gidene kadar ölçülür (hattın saatiyle).
                  val capturedAt = com.couchsubs.mobile.core.monotonicClock()
-@@ -1325,7 +1368,7 @@ class TranslationService : Service() {
+@@ -1325,7 +1386,7 @@ class TranslationService : Service() {
                  // GTA 6'nın sağ alttaki bildirim kartı (gelen arama, mesaj) altyazı alanından bağımsız kendi yerinde çevrilir
                  // (NoticeCard, #1443): oyun GTA 6 iken ve ekran yazısı ya da telefon çevirisi açıkken. Kart araması kare
                  // arabelleği yeniden kullanıldığı için Y düzleminin küçük kopyasında yapılır (Mac/iPhone ve Windows aynı).
@@ -1522,7 +1693,7 @@ index c48df41c..6828ea71 100644
                      val buffer = frame.buffer
                      val limit = buffer.capacity()
                      com.couchsubs.mobile.core.NoticeCard.grid(frame.width, frame.height) { x, y ->
-@@ -1352,8 +1395,10 @@ class TranslationService : Service() {
+@@ -1352,8 +1413,11 @@ class TranslationService : Service() {
              var screenTaken: RegionPixels? = null
              val screenText = com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone(autoAreas, if (phoneSeen) phoneBounds else null)
              // "Menülerde Türkçeyi yanına yaz" kapalıyken (varsayılan) arayüz yazısı yerinde örtülür (Mac/iPhone ve Windows aynı).
@@ -1530,12 +1701,13 @@ index c48df41c..6828ea71 100644
 -            regionWatcher?.offer(extraAreas + presetAreas + missionAreas + notices + screenText, crop = { r ->
 +            val manual = com.couchsubs.mobile.core.GtaMode.on
 +            regionWatcher?.writesBeside = !manual && settings.screenTextBeside
++            if (manual) checkMenu(frame)
 +            val watched = if (manual) gtaWatched() else extraAreas + presetAreas + missionAreas + notices + screenText
 +            regionWatcher?.offer(watched, crop = { r ->
                  SubtitleReader.copyRegion(frame, r)?.let {
                      com.couchsubs.mobile.core.RegionWatcher.Crop(it, com.couchsubs.mobile.core.RegionSignature.of(it.nv21, it.width, it.height), it.gray, it.color)
                  }
-@@ -1376,6 +1421,7 @@ class TranslationService : Service() {
+@@ -1376,6 +1440,7 @@ class TranslationService : Service() {
          }
          var wasUnreachable = false
          val onState: (SessionState) -> Unit = { state ->
@@ -1543,7 +1715,7 @@ index c48df41c..6828ea71 100644
              val wasStreaming = streaming
              streaming = state == SessionState.Streaming
              // "PS5 bağlantısı koptuğunda bildir" (iPhone ile aynı): uygulama ekranda değilken akış koparsa bildirim.
-@@ -1414,11 +1460,15 @@ class TranslationService : Service() {
+@@ -1414,11 +1479,15 @@ class TranslationService : Service() {
              PlayedGame.packTitles = { packTitles?.filterKeys { it != GameSense.GENERAL_PACK }?.values?.toList() ?: emptyList() }
              // Elle seçilen oyunda satırlar yalnız o oyunun paketinde aranır, paketi yoksa hiç aranmaz (#218).
              PlayedGame.packs = library
@@ -1560,7 +1732,7 @@ index c48df41c..6828ea71 100644
                  pipeline?.lightInkGame = playsGta6
                  refreshPresetAreas()
                  resetScreenText()
-@@ -1467,7 +1517,10 @@ class TranslationService : Service() {
+@@ -1467,7 +1536,10 @@ class TranslationService : Service() {
                  ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, Services.xboxOpenSession, it, onFrame, stateOf, ::describeXbox,
                      playAudio = settings.xboxAudioOnDevice) }
                  ?: StreamSession(settings.console ?: console!!, accountId!!, onFrame, stateOf,
@@ -1572,7 +1744,7 @@ index c48df41c..6828ea71 100644
          }
          sourceFactory = makeSource
          val source = makeSource()
-@@ -1881,7 +1934,7 @@ class TranslationService : Service() {
+@@ -1881,7 +1953,7 @@ class TranslationService : Service() {
                  val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
                  val reading = echo.filter(read, geometry = echo.hasRecent)
                  // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
@@ -1581,7 +1753,7 @@ index c48df41c..6828ea71 100644
                  // Yazıların içindeki kumanda simgeleri okunan kareden kesilir (ButtonIcons). Çeviriler özgün yazının
                  // stilinde kendi yerlerine çizilir; GTA 6 telefonunun yazıları yanında mesaj kartında (ScreenPhoneCard).
                  val phone = com.couchsubs.mobile.core.ScreenPhoneCard.phone(
-@@ -1939,6 +1992,8 @@ class TranslationService : Service() {
+@@ -1939,6 +2011,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -1590,7 +1762,7 @@ index c48df41c..6828ea71 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -2050,6 +2105,9 @@ class TranslationService : Service() {
+@@ -2050,6 +2124,9 @@ class TranslationService : Service() {
          XboxError.SERVER_CLOSED -> R.string.xbox_error_server_closed
      })
  
@@ -1600,7 +1772,7 @@ index c48df41c..6828ea71 100644
      /** Oturumun PlayStation'ı (PS5 ya da PS4): durum metinleri ve TV notu onun adıyla yazılır (#1648). */
      @Volatile private var psKind = ConsoleKind.PS5
  
-@@ -2104,7 +2162,9 @@ class TranslationService : Service() {
+@@ -2104,7 +2181,9 @@ class TranslationService : Service() {
          SessionState.Connecting -> connectingText()
          SessionState.Streaming -> getString(R.string.phase_streaming)
          is SessionState.Disconnected -> when (state.kind) {
@@ -1611,7 +1783,7 @@ index c48df41c..6828ea71 100644
              DisconnectKind.NOT_FOUND -> state.detail?.let { getString(R.string.phase_not_found_host, it) } ?: getString(R.string.phase_not_found)
              DisconnectKind.NETWORK -> getString(R.string.phase_network)
              DisconnectKind.REGISTRATION_INVALID -> getString(R.string.phase_registration_invalid)
-@@ -2166,6 +2226,7 @@ class TranslationService : Service() {
+@@ -2166,6 +2245,7 @@ class TranslationService : Service() {
      /** Kurulan parçaları kapatır; onDestroy'dan ve hizmet kurulum bitmeden durdurulduysa kurulum iş parçacığından çağrılır. */
      /** Yeni oturum açıldı: "Yeniden bağlan" düğmesinin süresi baştan sayılır. */
      private fun markReconnectStart() {
@@ -1619,7 +1791,7 @@ index c48df41c..6828ea71 100644
          val now = System.currentTimeMillis()
          synchronized(reconnectOffer) { reconnectOffer.reset(now) }
          LiveState.update { it.copy(notLiveSince = now, gaveUp = false) }
-@@ -2191,6 +2252,7 @@ class TranslationService : Service() {
+@@ -2191,6 +2271,7 @@ class TranslationService : Service() {
  
      private fun releaseParts() = synchronized(lifecycle) {
          PlayedGame.stop()
@@ -1628,7 +1800,7 @@ index c48df41c..6828ea71 100644
          styleListener?.let(settings::removeListener)
          styleListener = null
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 1d1a660e..79c517ce 100644
+index 1d1a660..79c517c 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -251,7 +251,7 @@ class AppSettings(context: Context) : AreaStore {
@@ -1663,7 +1835,7 @@ index 1d1a660e..79c517ce 100644
          get() = prefs.getBoolean("stackPrevious", true)
          set(value) = prefs.edit().putBoolean("stackPrevious", value).apply()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/TvAppUpdate.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/TvAppUpdate.kt
-index 40b92513..a393edd6 100644
+index 40b9251..a393edd 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/TvAppUpdate.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/TvAppUpdate.kt
 @@ -36,8 +36,11 @@ sealed interface TvAppStatus {
@@ -1729,7 +1901,7 @@ index 40b92513..a393edd6 100644
      }
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvInstaller.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvInstaller.kt
-index 05dd2e0d..77441036 100644
+index 05dd2e0..7744103 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvInstaller.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvInstaller.kt
 @@ -448,8 +448,18 @@ class AndroidTvInstaller(
@@ -1813,7 +1985,7 @@ index 05dd2e0d..77441036 100644
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvSetup.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvSetup.kt
 new file mode 100644
-index 00000000..3fb8e26f
+index 0000000..3fb8e26
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/android/AndroidTvSetup.kt
 @@ -0,0 +1,16 @@
@@ -1834,7 +2006,7 @@ index 00000000..3fb8e26f
 +    fun opensDebugPath(fromUpdate: Boolean, hasInstalledTv: Boolean): Boolean = fromUpdate || hasInstalledTv
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
-index 2287e79e..d56d2400 100644
+index 2287e79..d56d240 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
 @@ -174,9 +174,9 @@ object SamsungLogin {
@@ -1850,7 +2022,7 @@ index 2287e79e..d56d2400 100644
              val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; else -> "Not Found" }
              val body = page.toByteArray(Charsets.UTF_8)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AndroidTvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AndroidTvInstallScreen.kt
-index 52e034ae..a7b486b0 100644
+index 52e034a..a7b486b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AndroidTvInstallScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AndroidTvInstallScreen.kt
 @@ -43,6 +43,7 @@ import com.couchsubs.mobile.tv.android.AdbMode
@@ -1907,7 +2079,7 @@ index 52e034ae..a7b486b0 100644
  
          InstallListTitle(stringResource(R.string.tvinstall_android_tvs), searching = candidates == null)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
-index a2e9b524..22846ec7 100644
+index a2e9b52..22846ec 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
 @@ -267,6 +267,9 @@ fun AreaTile() {
@@ -1921,7 +2093,7 @@ index a2e9b524..22846ec7 100644
          Segmented(listOf(stringResource(R.string.area_bottom), stringResource(R.string.area_top), stringResource(R.string.area_full),
              stringResource(R.string.area_custom)), presets.indexOf(preset)) { index ->
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
-index 38eff14e..b7515659 100644
+index 38eff14..b751565 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
 @@ -89,7 +89,7 @@ fun PipSubtitleView(status: LiveStatus) {
@@ -1934,7 +2106,7 @@ index 38eff14e..b7515659 100644
          }
          val line = status.current.trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
-index 8005cb54..bed03184 100644
+index 8005cb5..bed0318 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 @@ -7,32 +7,30 @@ package com.couchsubs.mobile.ui
@@ -2008,7 +2180,7 @@ index 8005cb54..bed03184 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
-index 1f189b19..a2e75201 100644
+index 1f189b1..a2e7520 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
 @@ -91,6 +91,9 @@ private fun GameAskCard() {
@@ -2022,7 +2194,7 @@ index 1f189b19..a2e75201 100644
              suggestions.forEachIndexed { index, name ->
                  if (index > 0) HorizontalDivider(color = Tokens.Color.border)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
-index 24114e09..3e487b31 100644
+index 24114e0..3e487b3 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
 @@ -101,5 +101,5 @@ private fun HistoryRow(entry: SubtitleHistory.Entry) {
@@ -2033,7 +2205,7 @@ index 24114e09..3e487b31 100644
 +    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ST Subs", text))
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
-index 9d9bb28b..7c888ce4 100644
+index 9d9bb28..7c888ce 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
 @@ -103,7 +103,7 @@ internal fun shareLogs(context: Context) {
@@ -2046,7 +2218,7 @@ index 9d9bb28b..7c888ce4 100644
          send.clipData = ClipData.newRawUri(LogShare.FILE_NAME, uri)
          Handler(Looper.getMainLooper()).post {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
-index 4e68a494..fa65ccb5 100644
+index 4e68a49..fa65ccb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 @@ -33,7 +33,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
@@ -2071,7 +2243,7 @@ index 4e68a494..fa65ccb5 100644
              CouchSubsTheme(forceDark = inPip) {
                  // Görünüm değişince durum ve gezinme çubuğu simgeleri de zemine uyar (koyu zeminde açık, açık zeminde koyu).
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
-index d92f4b15..0e5c702d 100644
+index d92f4b1..0e5c702 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 @@ -102,7 +102,6 @@ import kotlinx.coroutines.withContext
@@ -2106,7 +2278,7 @@ index d92f4b15..0e5c702d 100644
                      InfoCard(listOf(
                          { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
-index cc3cee10..d569a6be 100644
+index cc3cee1..d569a6b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 @@ -71,9 +71,9 @@ import kotlinx.coroutines.withContext
@@ -2164,7 +2336,7 @@ index cc3cee10..d569a6be 100644
          }
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
-index ae6cf019..6b842b98 100644
+index ae6cf01..6b842b9 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
 @@ -958,9 +958,9 @@ fun LogoMark(height: Dp = 24.dp) {
@@ -2180,7 +2352,7 @@ index ae6cf019..6b842b98 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72a..b11dfebd 100644
+index 575ce72..b11dfeb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 @@ -390,30 +390,7 @@ object AdCatalog {
@@ -2235,7 +2407,7 @@ index 575ce72a..b11dfebd 100644
      SettingsPageId.DUBBING -> Tokens.Color.plum
      SettingsPageId.EXTRA_AREAS -> Tokens.Color.teal
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
-index 6acf20f9..ed276163 100644
+index 6acf20f..ed27616 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
 @@ -172,7 +172,7 @@ class PhoneSubtitleActivity : ComponentActivity() {
@@ -2248,7 +2420,7 @@ index 6acf20f9..ed276163 100644
                          previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
                          current = currentText, showHint = status.current.isEmpty(),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-index ba21f102..6c8289a5 100644
+index ba21f10..6c8289a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 @@ -104,7 +104,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
@@ -2293,7 +2465,7 @@ index ba21f102..6c8289a5 100644
                          }) { Text(stringResource(if (copied) R.string.history_copied else R.string.history_copy)) }
                          Text(stringResource(R.string.log_sent_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
-index d5c226cc..8c8c3af2 100644
+index d5c226c..8c8c3af 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
 @@ -65,7 +65,7 @@ fun SecondScreenTile(modifier: Modifier = Modifier, version: Int = 0) {
@@ -2306,7 +2478,7 @@ index d5c226cc..8c8c3af2 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad6..353d49d8 100644
+index 2f822ad..353d49d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -107,14 +107,18 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
@@ -2402,7 +2574,7 @@ index 2f822ad6..353d49d8 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 00000000..ea380c45
+index 0000000..ea380c4
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 @@ -0,0 +1,388 @@
@@ -2795,7 +2967,7 @@ index 00000000..ea380c45
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
-index 1156b116..8aa5364b 100644
+index 1156b11..8aa5364 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 @@ -169,6 +169,11 @@ internal fun TvAppUpdateCard(onUpdate: (InstalledTv) -> Unit) {
@@ -4059,7 +4231,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e56..1ddf92bc 100644
+index 06343e5..1ddf92b 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -3,7 +3,7 @@
@@ -4451,7 +4623,7 @@ index 06343e56..1ddf92bc 100644
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb8..d2b1e941 100644
+index 74a8fbb..d2b1e94 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -3,7 +3,7 @@
@@ -4845,7 +5017,7 @@ index 74a8fbb8..d2b1e941 100644
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
  </resources>
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/GameAreaPresetsTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/GameAreaPresetsTest.kt
-index 1ff22968..f5936b1c 100644
+index 1ff2296..f5936b1 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/GameAreaPresetsTest.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/GameAreaPresetsTest.kt
 @@ -40,7 +40,8 @@ class GameAreaPresetsTest {
@@ -4896,7 +5068,7 @@ index 1ff22968..f5936b1c 100644
  
      /** #1717 (CS-T5EBG4): harita ekrandayken sağ alttaki tuş çubuğu mesaj alanında değil, otomatik alanda okunur. */
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
-index 4946f640..fb4e8c35 100644
+index 4946f64..fb4e8c3 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
 @@ -15,7 +15,7 @@ class ReadPaceTest {
@@ -4909,7 +5081,7 @@ index 4946f640..fb4e8c35 100644
          assertEquals(1000L, ReadPace.intervalMs(3))
          assertEquals(1000L, ReadPace.intervalMs(6))
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/SubtitleAccessTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/SubtitleAccessTest.kt
-index aba40a5d..c361746d 100644
+index aba40a5..c361746 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/SubtitleAccessTest.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/SubtitleAccessTest.kt
 @@ -121,7 +121,24 @@ class SubtitleAccessTest {
@@ -4939,7 +5111,7 @@ index aba40a5d..c361746d 100644
          assertTrue(SubtitleServer.isTvAppOutdated("0.9.49", "0.9.69"))
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/remoteplay/InUseRetryTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/remoteplay/InUseRetryTest.kt
 new file mode 100644
-index 00000000..ac11a75e
+index 0000000..ac11a75
 --- /dev/null
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/remoteplay/InUseRetryTest.kt
 @@ -0,0 +1,60 @@
@@ -5004,7 +5176,7 @@ index 00000000..ac11a75e
 +    }
 +}
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/tv/android/AndroidTvTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/tv/android/AndroidTvTest.kt
-index dc0d2c8f..24c9c190 100644
+index dc0d2c8..24c9c19 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/tv/android/AndroidTvTest.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/tv/android/AndroidTvTest.kt
 @@ -447,9 +447,54 @@ class AndroidTvTest {
@@ -5103,7 +5275,7 @@ index dc0d2c8f..24c9c190 100644
      fun currentPlayCopyIsLeftAlone() {
          val key = tempKey()
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
-index 8ab8cc79..7c1ed132 100644
+index 8ab8cc7..7c1ed13 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
 @@ -193,6 +193,12 @@ class PerdeScreenshots {
@@ -5121,7 +5293,7 @@ index 8ab8cc79..7c1ed132 100644
      /**
 diff --git a/couchsubs-android/app/src/test/resources/fixtures/inuse-retry.json b/couchsubs-android/app/src/test/resources/fixtures/inuse-retry.json
 new file mode 100644
-index 00000000..cc84dc2e
+index 0000000..cc84dc2
 --- /dev/null
 +++ b/couchsubs-android/app/src/test/resources/fixtures/inuse-retry.json
 @@ -0,0 +1,17 @@
@@ -5143,7 +5315,7 @@ index 00000000..cc84dc2e
 +  ]
 +}
 diff --git a/couchsubs-android/app/src/test/resources/fixtures/notice-card.json b/couchsubs-android/app/src/test/resources/fixtures/notice-card.json
-index 99079999..4313c40e 100644
+index 9907999..4313c40 100644
 --- a/couchsubs-android/app/src/test/resources/fixtures/notice-card.json
 +++ b/couchsubs-android/app/src/test/resources/fixtures/notice-card.json
 @@ -2,7 +2,9 @@
@@ -5158,7 +5330,7 @@ index 99079999..4313c40e 100644
    "synthetic": {
      "width": 960,
 diff --git a/couchsubs-ios/CouchSubs/PhoneModel.swift b/couchsubs-ios/CouchSubs/PhoneModel.swift
-index c8e8eec1..dc19f4e6 100644
+index c8e8eec..dc19f4e 100644
 --- a/couchsubs-ios/CouchSubs/PhoneModel.swift
 +++ b/couchsubs-ios/CouchSubs/PhoneModel.swift
 @@ -647,8 +647,9 @@ final class PhoneModel: ObservableObject {
@@ -5294,7 +5466,7 @@ index c8e8eec1..dc19f4e6 100644
          if brand == .lg {
 diff --git a/couchsubs-ios/CouchSubs/TVInstall/AndroidTVSetup.swift b/couchsubs-ios/CouchSubs/TVInstall/AndroidTVSetup.swift
 new file mode 100644
-index 00000000..8379aac8
+index 0000000..8379aac
 --- /dev/null
 +++ b/couchsubs-ios/CouchSubs/TVInstall/AndroidTVSetup.swift
 @@ -0,0 +1,11 @@
@@ -5310,7 +5482,7 @@ index 00000000..8379aac8
 +    static func opensDebugPath(fromUpdate: Bool, hasInstalledTV: Bool) -> Bool { fromUpdate || hasInstalledTV }
 +}
 diff --git a/couchsubs-ios/CouchSubs/TVInstall/AndroidTvInstall.swift b/couchsubs-ios/CouchSubs/TVInstall/AndroidTvInstall.swift
-index b6019d0b..920c0155 100644
+index b6019d0..920c015 100644
 --- a/couchsubs-ios/CouchSubs/TVInstall/AndroidTvInstall.swift
 +++ b/couchsubs-ios/CouchSubs/TVInstall/AndroidTvInstall.swift
 @@ -510,19 +510,28 @@ final class AndroidTvInstaller {
@@ -5388,7 +5560,7 @@ index b6019d0b..920c0155 100644
      }
  
 diff --git a/couchsubs-ios/CouchSubs/TVInstall/TVPackages.swift b/couchsubs-ios/CouchSubs/TVInstall/TVPackages.swift
-index a985a797..30c7befa 100644
+index a985a79..30c7bef 100644
 --- a/couchsubs-ios/CouchSubs/TVInstall/TVPackages.swift
 +++ b/couchsubs-ios/CouchSubs/TVInstall/TVPackages.swift
 @@ -79,6 +79,8 @@ struct TVAppUpdate: Equatable {
@@ -5401,7 +5573,7 @@ index a985a797..30c7befa 100644
  
  /// TV'deki CouchSubs sürümünü sessizce okur (kurmadan, TV'de pencere açmadan). Ulaşılamazsa nil.
 diff --git a/couchsubs-ios/CouchSubs/TVInstall/TVText.swift b/couchsubs-ios/CouchSubs/TVInstall/TVText.swift
-index 143053a5..0e18a7ef 100644
+index 143053a..0e18a7e 100644
 --- a/couchsubs-ios/CouchSubs/TVInstall/TVText.swift
 +++ b/couchsubs-ios/CouchSubs/TVInstall/TVText.swift
 @@ -108,7 +108,15 @@ enum TVText {
@@ -5444,7 +5616,7 @@ index 143053a5..0e18a7ef 100644
 +    static var androidErrPlayCopy: String { String(localized: "CouchSubs on the TV was installed from Google Play, so it is updated from the Play Store on the TV too. Open the Play Store on the TV, search for “CouchSubs” and press Update (a new version can take a few hours to show up on Play). If you want the version this phone installs (only it has Overlay mode), the button below removes the TV's copy and installs it; the TV app's settings are deleted.") }
  }
 diff --git a/couchsubs-ios/CouchSubs/UI/Home.swift b/couchsubs-ios/CouchSubs/UI/Home.swift
-index cc267d42..3fccf673 100644
+index cc267d4..3fccf67 100644
 --- a/couchsubs-ios/CouchSubs/UI/Home.swift
 +++ b/couchsubs-ios/CouchSubs/UI/Home.swift
 @@ -585,16 +585,15 @@ struct SubtitleScreen: View {
@@ -5495,7 +5667,7 @@ index cc267d42..3fccf673 100644
              Color.clear
                  .onAppear { areaHeight = proxy.size.height }
 diff --git a/couchsubs-ios/CouchSubs/UI/TVInstallScreen.swift b/couchsubs-ios/CouchSubs/UI/TVInstallScreen.swift
-index 7833b671..015e6f3e 100644
+index 7833b67..015e6f3 100644
 --- a/couchsubs-ios/CouchSubs/UI/TVInstallScreen.swift
 +++ b/couchsubs-ios/CouchSubs/UI/TVInstallScreen.swift
 @@ -389,8 +389,35 @@ struct AndroidTVInstallSection: View {
@@ -5552,7 +5724,7 @@ index 7833b671..015e6f3e 100644
      }
  }
 diff --git a/design/yeni-arayuz/tasarim.json b/design/yeni-arayuz/tasarim.json
-index 43db5981..9ec0f860 100644
+index 43db598..9ec0f86 100644
 --- a/design/yeni-arayuz/tasarim.json
 +++ b/design/yeni-arayuz/tasarim.json
 @@ -17,12 +17,12 @@
@@ -5596,7 +5768,7 @@ index 43db5981..9ec0f860 100644
      "infoSoft": { "light": "#4F8FCB1F", "dark": "#78AEE224" },
      "infoText": { "light": "#2A659C", "dark": "#78AEE2" },
 diff --git a/docs/surum-notlari.md b/docs/surum-notlari.md
-index 739f7cab..bbc3cb8c 100644
+index 739f7ca..bbc3cb8 100644
 --- a/docs/surum-notlari.md
 +++ b/docs/surum-notlari.md
 @@ -6,12 +6,14 @@ CouchSubs'ın yeni deneme sürümü. Türkçe dil desteği olmayan PS5 oyunları
@@ -5621,7 +5793,7 @@ index 739f7cab..bbc3cb8c 100644
  **beta.131'de gelenler:** Üstünü örtsün iç boşluğu ve Sıkı örtü seçeneği, italik yazı onarımı, yan panel kesikleri, GTA 6 telefonu kartlı sayfa.
  
 diff --git a/docs/tv-kurulum.md b/docs/tv-kurulum.md
-index af60a428..54b52657 100644
+index af60a42..54b5265 100644
 --- a/docs/tv-kurulum.md
 +++ b/docs/tv-kurulum.md
 @@ -211,7 +211,18 @@ Gerçek TV'de denendi. Bazı TV'ler HDMI görüntüsünü başka uygulamaya verm
@@ -5645,7 +5817,7 @@ index af60a428..54b52657 100644
  1. **Ayarlar › Cihaz Tercihleri › Hakkında**'ya girin (Google TV'de **Ayarlar › Sistem › Hakkında**).
  2. **Yapı numarası**'nın üstünde Tamam tuşuna 7 kez basın. "Geliştiricisiniz" uyarısı çıkar.
 diff --git a/docs/tv-setup.md b/docs/tv-setup.md
-index 07fb276f..7310fc29 100644
+index 07fb276..7310fc2 100644
 --- a/docs/tv-setup.md
 +++ b/docs/tv-setup.md
 @@ -55,6 +55,14 @@ the TV step and continues the install.
@@ -5664,7 +5836,7 @@ index 07fb276f..7310fc29 100644
  2. In **Developer options** turn on **USB debugging** (and **Network debugging** if you see it).
  3. In the TV step of CouchSubs, select **Android TV / Google TV**. CouchSubs finds the TV on the network.
 diff --git a/linux/CouchSubs.Linux/LinuxServices.cs b/linux/CouchSubs.Linux/LinuxServices.cs
-index 0374cece..33b2ef5d 100644
+index 0374cec..33b2ef5 100644
 --- a/linux/CouchSubs.Linux/LinuxServices.cs
 +++ b/linux/CouchSubs.Linux/LinuxServices.cs
 @@ -315,6 +315,7 @@ public sealed class LinuxServices : IAppServices
@@ -5676,7 +5848,7 @@ index 0374cece..33b2ef5d 100644
              }, error.Message);
          }
 diff --git a/linux/CouchSubs.Linux/Panel/index.html b/linux/CouchSubs.Linux/Panel/index.html
-index 2de8eca2..5f9237d3 100644
+index 2de8eca..5f9237d 100644
 --- a/linux/CouchSubs.Linux/Panel/index.html
 +++ b/linux/CouchSubs.Linux/Panel/index.html
 @@ -187,8 +187,11 @@ function wizard(s) {
@@ -5694,7 +5866,7 @@ index 2de8eca2..5f9237d3 100644
          (s.tv ? tvApp(s) : '') + pairingOpen();
        break;
 diff --git a/mac/CouchSubs/AppModel.swift b/mac/CouchSubs/AppModel.swift
-index 8bc9dba5..49d6c1b0 100644
+index 8bc9dba..49d6c1b 100644
 --- a/mac/CouchSubs/AppModel.swift
 +++ b/mac/CouchSubs/AppModel.swift
 @@ -693,6 +693,8 @@ struct TVAppOutdated: Equatable {
@@ -5819,7 +5991,7 @@ index 8bc9dba5..49d6c1b0 100644
          case .refused: return String(localized: "The PS5 did not accept the connection yet. It may still be starting up, or its network address may have changed. Reconnecting and searching for the PS5… If this keeps happening, make sure the PS5 is on and on the same network.")
          case .loginPasscode:
 diff --git a/mac/CouchSubs/Resources/Localizable.xcstrings b/mac/CouchSubs/Resources/Localizable.xcstrings
-index 78e5eee9..7243440e 100644
+index 78e5eee..7243440 100644
 --- a/mac/CouchSubs/Resources/Localizable.xcstrings
 +++ b/mac/CouchSubs/Resources/Localizable.xcstrings
 @@ -1,6 +1,24 @@
@@ -5925,7 +6097,7 @@ index 78e5eee9..7243440e 100644
        "localizations": {
          "en": {
 diff --git a/mac/CouchSubs/TVInstall/TVHelper.swift b/mac/CouchSubs/TVInstall/TVHelper.swift
-index bed6922c..aaca5c9b 100644
+index bed6922..aaca5c9 100644
 --- a/mac/CouchSubs/TVInstall/TVHelper.swift
 +++ b/mac/CouchSubs/TVInstall/TVHelper.swift
 @@ -262,6 +262,7 @@ enum TVHelper {
@@ -5937,7 +6109,7 @@ index bed6922c..aaca5c9b 100644
          }
      }
 diff --git a/mac/CouchSubs/UI/Onboarding/TVAppCard.swift b/mac/CouchSubs/UI/Onboarding/TVAppCard.swift
-index 3b4d145e..412d6d96 100644
+index 3b4d145..412d6d9 100644
 --- a/mac/CouchSubs/UI/Onboarding/TVAppCard.swift
 +++ b/mac/CouchSubs/UI/Onboarding/TVAppCard.swift
 @@ -227,6 +227,10 @@ struct TVAppCard: View {
@@ -5971,7 +6143,7 @@ index 3b4d145e..412d6d96 100644
      }
  }
 diff --git a/mac/CouchSubs/UI/Yeni/HomeStatus.swift b/mac/CouchSubs/UI/Yeni/HomeStatus.swift
-index 48c6a31b..2263f6a6 100644
+index 48c6a31..2263f6a 100644
 --- a/mac/CouchSubs/UI/Yeni/HomeStatus.swift
 +++ b/mac/CouchSubs/UI/Yeni/HomeStatus.swift
 @@ -284,14 +284,20 @@ struct HomeNotices: View {
@@ -6004,7 +6176,7 @@ index 48c6a31b..2263f6a6 100644
          case .tvReinstall:
              NoticeCard(text: model.tvStatusText) {
 diff --git a/mac/CouchSubs/UI/Yeni/TVSetupView.swift b/mac/CouchSubs/UI/Yeni/TVSetupView.swift
-index c78b9ca5..5aea3ba0 100644
+index c78b9ca..5aea3ba 100644
 --- a/mac/CouchSubs/UI/Yeni/TVSetupView.swift
 +++ b/mac/CouchSubs/UI/Yeni/TVSetupView.swift
 @@ -432,6 +432,15 @@ struct TVChecklistCard: View {
@@ -6032,7 +6204,7 @@ index c78b9ca5..5aea3ba0 100644
      }
  }
 diff --git a/mac/CouchSubsTests/AppModelTests.swift b/mac/CouchSubsTests/AppModelTests.swift
-index a5547c31..4c7a77bb 100644
+index a5547c3..4c7a77b 100644
 --- a/mac/CouchSubsTests/AppModelTests.swift
 +++ b/mac/CouchSubsTests/AppModelTests.swift
 @@ -1341,6 +1341,11 @@ final class AppModelRunTests: XCTestCase {
@@ -6048,7 +6220,7 @@ index a5547c31..4c7a77bb 100644
          XCTAssertEqual(AppModel.statusText(.disconnected(.network), running: true),
                         String(localized: "Lost the connection to the PS5. Reconnecting… If this keeps happening, connect the PS5 to the router with a cable."))
 diff --git a/scripts/tv-live-page.js b/scripts/tv-live-page.js
-index 75d45b48..24597ddd 100644
+index 75d45b4..24597dd 100644
 --- a/scripts/tv-live-page.js
 +++ b/scripts/tv-live-page.js
 @@ -179,6 +179,8 @@ function startPage(options) {
@@ -6062,7 +6234,7 @@ index 75d45b48..24597ddd 100644
    };
 diff --git a/scripts/tv-play-store.test.js b/scripts/tv-play-store.test.js
 new file mode 100644
-index 00000000..2b3ee2fd
+index 0000000..2b3ee2f
 --- /dev/null
 +++ b/scripts/tv-play-store.test.js
 @@ -0,0 +1,83 @@
@@ -6150,7 +6322,7 @@ index 00000000..2b3ee2fd
 +  });
 +}
 diff --git a/server/pool/src/official-tr.js b/server/pool/src/official-tr.js
-index a77bc673..b005842b 100644
+index a77bc67..b005842 100644
 --- a/server/pool/src/official-tr.js
 +++ b/server/pool/src/official-tr.js
 @@ -22,6 +22,8 @@ export const OFFICIAL_TURKISH = Object.freeze([
@@ -6163,7 +6335,7 @@ index a77bc673..b005842b 100644
    { name: "EA Sports FC / FIFA", keys: ["fc", "fifa"], patterns: [/^fc \d{2}$/, /^fifa \d{2}$/] },
  ]);
 diff --git a/server/pool/test/official-tr.test.js b/server/pool/test/official-tr.test.js
-index 2fbcfcf9..f0e88039 100644
+index 2fbcfcf..f0e8803 100644
 --- a/server/pool/test/official-tr.test.js
 +++ b/server/pool/test/official-tr.test.js
 @@ -10,11 +10,12 @@ test("official Turkish list matches titles by normalized key and edition words o
@@ -6181,7 +6353,7 @@ index 2fbcfcf9..f0e88039 100644
    assert.equal(isOfficialTurkish({ titleId: "ZAAB14811", game: null }), true);
    assert.equal(isOfficialTurkish({ titleId: "PPSA1", game: "Witcher 3" }), true);
 diff --git a/site/public/android-tv-kurulumu.html b/site/public/android-tv-kurulumu.html
-index 4df2889b..fddad0c4 100644
+index 4df2889..fddad0c 100644
 --- a/site/public/android-tv-kurulumu.html
 +++ b/site/public/android-tv-kurulumu.html
 @@ -11,21 +11,21 @@
@@ -6250,7 +6422,7 @@ index 4df2889b..fddad0c4 100644
        <li>TV'de <strong>Ayarlar › Cihaz Tercihleri › Hakkında</strong>'da <strong>Yapı numarası</strong>'na 7 kez bas.</li>
        <li><strong>Geliştirici seçenekleri</strong>'nden USB hata ayıklamayı (varsa ağ hata ayıklamayı da) aç.</li>
 diff --git a/site/public/surum-notlari.html b/site/public/surum-notlari.html
-index b6a0e372..c783fde2 100644
+index b6a0e37..c783fde 100644
 --- a/site/public/surum-notlari.html
 +++ b/site/public/surum-notlari.html
 @@ -86,6 +86,17 @@
@@ -6272,7 +6444,7 @@ index b6a0e372..c783fde2 100644
        <h3>0.1.0-beta.132 <time datetime="2026-12-21">21 Aralık 2026</time></h3>
        <ul>
 diff --git a/testdata/frames/frames.json b/testdata/frames/frames.json
-index 4c5e90e3..b5ad2479 100644
+index 4c5e90e..b5ad247 100644
 --- a/testdata/frames/frames.json
 +++ b/testdata/frames/frames.json
 @@ -318,6 +318,21 @@
@@ -15491,7 +15663,7 @@ HcmV?d00001
 
 diff --git a/testdata/frames/ocr/gta6-1897-kart-cal.json b/testdata/frames/ocr/gta6-1897-kart-cal.json
 new file mode 100644
-index 00000000..7cdf1c03
+index 0000000..7cdf1c0
 --- /dev/null
 +++ b/testdata/frames/ocr/gta6-1897-kart-cal.json
 @@ -0,0 +1,277 @@
@@ -15775,7 +15947,7 @@ index 00000000..7cdf1c03
 \ No newline at end of file
 diff --git a/testdata/frames/ocr/gta6-1897-kart-kirk.json b/testdata/frames/ocr/gta6-1897-kart-kirk.json
 new file mode 100644
-index 00000000..4c2bd42b
+index 0000000..4c2bd42
 --- /dev/null
 +++ b/testdata/frames/ocr/gta6-1897-kart-kirk.json
 @@ -0,0 +1,175 @@
@@ -15956,7 +16128,7 @@ index 00000000..4c2bd42b
 +}
 \ No newline at end of file
 diff --git a/testdata/frames/ocr/selection.json b/testdata/frames/ocr/selection.json
-index 55e3095d..c2bf20b6 100644
+index 55e3095..c2bf20b 100644
 --- a/testdata/frames/ocr/selection.json
 +++ b/testdata/frames/ocr/selection.json
 @@ -23,6 +23,8 @@
@@ -15969,7 +16141,7 @@ index 55e3095d..c2bf20b6 100644
    "gta6-n6-sahne": "",
    "sentetik-1124-kagit-ilan": "",
 diff --git a/tools/packs/README.md b/tools/packs/README.md
-index ab27567c..47ef7953 100644
+index ab27567..47ef795 100644
 --- a/tools/packs/README.md
 +++ b/tools/packs/README.md
 @@ -150,3 +150,13 @@ yazıldı. v17 ve eski `index.json` yerelde yedekte.
@@ -15987,7 +16159,7 @@ index ab27567c..47ef7953 100644
 +Death Stranding Director's Cut resmi Türkçe altyazılı olduğu için paket yapılmadı ve `server/pool/src/official-tr.js`
 +listesine eklendi.
 diff --git a/tv-android/app/build.gradle b/tv-android/app/build.gradle
-index bb5dd3e2..67d37e74 100644
+index bb5dd3e..67d37e7 100644
 --- a/tv-android/app/build.gradle
 +++ b/tv-android/app/build.gradle
 @@ -6,7 +6,8 @@ plugins { id 'com.android.application' }
@@ -16013,7 +16185,7 @@ index bb5dd3e2..67d37e74 100644
      signingConfigs {
 diff --git a/tv-android/app/src/main/java/com/couchsubs/tv/StoreSource.java b/tv-android/app/src/main/java/com/couchsubs/tv/StoreSource.java
 new file mode 100644
-index 00000000..0d920b96
+index 0000000..0d920b9
 --- /dev/null
 +++ b/tv-android/app/src/main/java/com/couchsubs/tv/StoreSource.java
 @@ -0,0 +1,43 @@
@@ -16061,7 +16233,7 @@ index 00000000..0d920b96
 +    }
 +}
 diff --git a/tv-android/app/src/main/java/com/couchsubs/tv/TvPage.java b/tv-android/app/src/main/java/com/couchsubs/tv/TvPage.java
-index 8f53fb99..3e6a97ee 100644
+index 8f53fb9..3e6a97e 100644
 --- a/tv-android/app/src/main/java/com/couchsubs/tv/TvPage.java
 +++ b/tv-android/app/src/main/java/com/couchsubs/tv/TvPage.java
 @@ -328,6 +328,14 @@ final class TvPage {
@@ -16081,7 +16253,7 @@ index 8f53fb99..3e6a97ee 100644
          public String appVersion() {
 diff --git a/tv-android/app/src/test/java/com/couchsubs/tv/StoreSourceTest.java b/tv-android/app/src/test/java/com/couchsubs/tv/StoreSourceTest.java
 new file mode 100644
-index 00000000..d36573f0
+index 0000000..d36573f
 --- /dev/null
 +++ b/tv-android/app/src/test/java/com/couchsubs/tv/StoreSourceTest.java
 @@ -0,0 +1,18 @@
@@ -16105,20 +16277,20 @@ index 00000000..d36573f0
 +}
 diff --git a/tv-android/fastlane/metadata/android/en-US/changelogs/152.txt b/tv-android/fastlane/metadata/android/en-US/changelogs/152.txt
 new file mode 100644
-index 00000000..455e2acc
+index 0000000..455e2ac
 --- /dev/null
 +++ b/tv-android/fastlane/metadata/android/en-US/changelogs/152.txt
 @@ -0,0 +1 @@
 +0.9.149: When the app installed from Google Play is out of date, it says to update it from the Play Store on the TV; the phone and the computer know this too.
 diff --git a/tv-android/fastlane/metadata/android/tr-TR/changelogs/152.txt b/tv-android/fastlane/metadata/android/tr-TR/changelogs/152.txt
 new file mode 100644
-index 00000000..9c17cce2
+index 0000000..9c17cce
 --- /dev/null
 +++ b/tv-android/fastlane/metadata/android/tr-TR/changelogs/152.txt
 @@ -0,0 +1 @@
 +0.9.149: Google Play'den kurulan uygulama, güncel olmadığında TV'deki Play Store'dan güncellenmesi gerektiğini söylüyor; telefon ve bilgisayar da bunu biliyor.
 diff --git a/tv-android/platform.js b/tv-android/platform.js
-index 6f196d80..e890a4fe 100644
+index 6f196d8..e890a4f 100644
 --- a/tv-android/platform.js
 +++ b/tv-android/platform.js
 @@ -103,6 +103,10 @@
@@ -16133,7 +16305,7 @@ index 6f196d80..e890a4fe 100644
      // sarmalayıcı da sesi arka planda susturabilir.
      speechElement: true,
 diff --git a/tv-tizen/config.xml b/tv-tizen/config.xml
-index 5ce2f78c..e2146b84 100644
+index 5ce2f78..e2146b8 100644
 --- a/tv-tizen/config.xml
 +++ b/tv-tizen/config.xml
 @@ -7,7 +7,7 @@
@@ -16146,7 +16318,7 @@ index 5ce2f78c..e2146b84 100644
      <content src="index.html"/>
      <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
 diff --git a/tv-webos/app.js b/tv-webos/app.js
-index 75c62a30..9e521005 100644
+index 75c62a3..9e52100 100644
 --- a/tv-webos/app.js
 +++ b/tv-webos/app.js
 @@ -6,7 +6,7 @@
@@ -16187,7 +16359,7 @@ index 75c62a30..9e521005 100644
      // Bu bağlantının akışı. Kapatılmış eski akışın sırada bekleyen geri çağrıları (onopen, onerror, ping, olaylar) yok
      // sayılır: eski akışın geç gelen hatası o anki bağlantı numarasını okuyup 5 sn sonra eski adrese yeniden bağlanıyordu.
 diff --git a/tv-webos/appinfo.json b/tv-webos/appinfo.json
-index 370a88b6..c5e2407f 100644
+index 370a88b..c5e2407 100644
 --- a/tv-webos/appinfo.json
 +++ b/tv-webos/appinfo.json
 @@ -1,6 +1,6 @@
@@ -16199,7 +16371,7 @@ index 370a88b6..c5e2407f 100644
    "type": "web",
    "main": "index.html",
 diff --git a/tv-webos/i18n.js b/tv-webos/i18n.js
-index 5b35ac16..cc9ec3ec 100644
+index 5b35ac1..cc9ec3e 100644
 --- a/tv-webos/i18n.js
 +++ b/tv-webos/i18n.js
 @@ -26,6 +26,7 @@
@@ -16668,7 +16840,7 @@ zrkMC><$Y-G(XHgR2exZ66qpM#5{Xkzm^^Mo%%i4K3@mZS2CImk!3**;v@5ZHm1+L{
 gzdpiRjA$<ej*ge>Y{^4A|9#x@(#lfR62?LQ1Ec7O3IG5A
 
 diff --git a/windows/src/CouchSubs.App/Services/LiveServices.cs b/windows/src/CouchSubs.App/Services/LiveServices.cs
-index 94f2e99c..c6655e65 100644
+index 94f2e99..c6655e6 100644
 --- a/windows/src/CouchSubs.App/Services/LiveServices.cs
 +++ b/windows/src/CouchSubs.App/Services/LiveServices.cs
 @@ -451,8 +451,7 @@ public sealed class LiveServices : IAppServices
@@ -16690,7 +16862,7 @@ index 94f2e99c..c6655e65 100644
              }, error.Message);
          }
 diff --git a/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml b/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml
-index 21a0f3c8..d8dd3e76 100644
+index 21a0f3c..d8dd3e7 100644
 --- a/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml
 +++ b/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml
 @@ -66,6 +66,11 @@
@@ -16706,7 +16878,7 @@ index 21a0f3c8..d8dd3e76 100644
                      <TextBlock Style="{StaticResource ChecklistText}" Text="{t:T '2. Press OK on Build 7 times until it says you are a developer.'}" />
                      <StackPanel>
 diff --git a/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml.cs b/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml.cs
-index 401cd7e0..7df989e3 100644
+index 401cd7e..7df989e 100644
 --- a/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml.cs
 +++ b/windows/src/CouchSubs.App/Views/Steps/TvAppCard.xaml.cs
 @@ -222,6 +222,7 @@ public partial class TvAppCard : UserControl
@@ -16719,7 +16891,7 @@ index 401cd7e0..7df989e3 100644
  
 diff --git a/windows/src/CouchSubs.Core/InUseRetry.cs b/windows/src/CouchSubs.Core/InUseRetry.cs
 new file mode 100644
-index 00000000..14cf3645
+index 0000000..14cf364
 --- /dev/null
 +++ b/windows/src/CouchSubs.Core/InUseRetry.cs
 @@ -0,0 +1,36 @@
@@ -16760,7 +16932,7 @@ index 00000000..14cf3645
 +    public bool Releasing => Count is >= 1 and <= ReleasingTries;
 +}
 diff --git a/windows/src/CouchSubs.Core/LgTv/DevModeInstaller.cs b/windows/src/CouchSubs.Core/LgTv/DevModeInstaller.cs
-index 90df8ad7..bb53bdf8 100644
+index 90df8ad..bb53bdf 100644
 --- a/windows/src/CouchSubs.Core/LgTv/DevModeInstaller.cs
 +++ b/windows/src/CouchSubs.Core/LgTv/DevModeInstaller.cs
 @@ -58,6 +58,9 @@ public enum DevModeError
@@ -16774,7 +16946,7 @@ index 90df8ad7..bb53bdf8 100644
  
  /// <param name="detail">Sorunu bulmak için ayrıntı (komut çıktısı gibi); hata günlüğüne yazılır, kullanıcıya gösterilmez.</param>
 diff --git a/windows/src/CouchSubs.Core/NoticeCard.cs b/windows/src/CouchSubs.Core/NoticeCard.cs
-index 9f644075..47a9ac2d 100644
+index 9f64407..47a9ac2 100644
 --- a/windows/src/CouchSubs.Core/NoticeCard.cs
 +++ b/windows/src/CouchSubs.Core/NoticeCard.cs
 @@ -50,6 +50,8 @@ public static class NoticeCard
@@ -16817,7 +16989,7 @@ index 9f644075..47a9ac2d 100644
          double w = card.Right - card.Left, h = card.Bottom - card.Top;
          if (card.Right < MinRight || card.Right > MaxRight || card.Left < CardLeft
 diff --git a/windows/src/CouchSubs.Core/RegionWatcher.cs b/windows/src/CouchSubs.Core/RegionWatcher.cs
-index 4998787e..925b6492 100644
+index 4998787..925b649 100644
 --- a/windows/src/CouchSubs.Core/RegionWatcher.cs
 +++ b/windows/src/CouchSubs.Core/RegionWatcher.cs
 @@ -534,6 +534,31 @@ public sealed partial class RegionWatcher
@@ -16883,7 +17055,7 @@ index 4998787e..925b6492 100644
          }
          if (regularDue || phoneDue) Interlocked.Increment(ref passes);
 diff --git a/windows/src/CouchSubs.Core/SubtitleServer.cs b/windows/src/CouchSubs.Core/SubtitleServer.cs
-index 91a1e178..5cc2a7af 100644
+index 91a1e17..5cc2a7a 100644
 --- a/windows/src/CouchSubs.Core/SubtitleServer.cs
 +++ b/windows/src/CouchSubs.Core/SubtitleServer.cs
 @@ -445,6 +445,18 @@ public sealed class SubtitleServer(int port = 8787, TimeSpan? pingInterval = nul
@@ -16920,7 +17092,7 @@ index 91a1e178..5cc2a7af 100644
                      var peer = tcp.Client.RemoteEndPoint is System.Net.IPEndPoint reporter ? SubtitleAccess.TvHost(reporter.Address) : "";
                      // TV uygulamasının sistemi (Tizen/webOS/Android TV): yanlış markayla kaydedilmiş TV'nin onarımı için (#1862).
 diff --git a/windows/src/CouchSubs.Shell/AppController.cs b/windows/src/CouchSubs.Shell/AppController.cs
-index 65ed1b49..bf313277 100644
+index 65ed1b4..bf31327 100644
 --- a/windows/src/CouchSubs.Shell/AppController.cs
 +++ b/windows/src/CouchSubs.Shell/AppController.cs
 @@ -348,7 +348,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
@@ -17040,7 +17212,7 @@ index 65ed1b49..bf313277 100644
          // "Çeviri Başlayınca Ekranı Karart" (#1584): görüntü ilk geldiğinde (oturumda bir kez) ekran kendiliğinden kararır.
          if (state.Phase == SessionPhase.Streaming && !wasStreaming && isRunning
 diff --git a/windows/src/CouchSubs.Shell/Contracts.cs b/windows/src/CouchSubs.Shell/Contracts.cs
-index 4953edf6..75a5b8f2 100644
+index 4953edf..75a5b8f 100644
 --- a/windows/src/CouchSubs.Shell/Contracts.cs
 +++ b/windows/src/CouchSubs.Shell/Contracts.cs
 @@ -1186,7 +1186,8 @@ public enum TvAppKind { Unknown, Working, UpToDate, DevModeOff, NeedsPassphrase,
@@ -17054,7 +17226,7 @@ index 4953edf6..75a5b8f2 100644
      /// <summary>0.9.69'den eski TV uygulamaları sürüm bildirmez; ekranda böyle görünür.</summary>
      public const string Unreported = "< 0.9.69";
 diff --git a/windows/src/CouchSubs.Shell/TvAppMessages.cs b/windows/src/CouchSubs.Shell/TvAppMessages.cs
-index ca295122..98894607 100644
+index ca29512..9889460 100644
 --- a/windows/src/CouchSubs.Shell/TvAppMessages.cs
 +++ b/windows/src/CouchSubs.Shell/TvAppMessages.cs
 @@ -66,6 +66,16 @@ public static class TvAppMessages
@@ -17094,7 +17266,7 @@ index ca295122..98894607 100644
      };
  }
 diff --git a/windows/src/CouchSubs.TvHelper/Program.cs b/windows/src/CouchSubs.TvHelper/Program.cs
-index 224a2723..92a550c4 100644
+index 224a272..92a550c 100644
 --- a/windows/src/CouchSubs.TvHelper/Program.cs
 +++ b/windows/src/CouchSubs.TvHelper/Program.cs
 @@ -71,8 +71,8 @@ try
@@ -17109,7 +17281,7 @@ index 224a2723..92a550c4 100644
                  // --replace-foreign: kullanıcı "Kaldırıp Kur" dedi; yoksa başka imzalı uygulamada ForeignApp hatası döner.
                  ReplaceForeign = args.Contains("--replace-foreign"),
 diff --git a/windows/src/CouchSubs.TvInstall/Android/AdbConnection.cs b/windows/src/CouchSubs.TvInstall/Android/AdbConnection.cs
-index ee4c7b41..27f9520e 100644
+index ee4c7b4..27f9520 100644
 --- a/windows/src/CouchSubs.TvInstall/Android/AdbConnection.cs
 +++ b/windows/src/CouchSubs.TvInstall/Android/AdbConnection.cs
 @@ -13,7 +13,11 @@ namespace CouchSubs.TvInstall.Android;
@@ -17126,7 +17298,7 @@ index ee4c7b41..27f9520e 100644
  public sealed class AndroidInstallException(AndroidInstallError error, string? detail = null)
      : Exception(detail is null ? error.ToString() : $"{error}: {detail}")
 diff --git a/windows/src/CouchSubs.TvInstall/Android/AndroidTvInstaller.cs b/windows/src/CouchSubs.TvInstall/Android/AndroidTvInstaller.cs
-index 6c7da34f..ee6ac56f 100644
+index 6c7da34..ee6ac56 100644
 --- a/windows/src/CouchSubs.TvInstall/Android/AndroidTvInstaller.cs
 +++ b/windows/src/CouchSubs.TvInstall/Android/AndroidTvInstaller.cs
 @@ -170,20 +170,31 @@ public sealed partial class AndroidTvInstaller(string host, string keyDirectory,
@@ -17181,7 +17353,7 @@ index 6c7da34f..ee6ac56f 100644
      internal TvStall? Stall { get; set; }
  
 diff --git a/windows/src/CouchSubs.TvInstall/Android/PlayStoreRedirect.cs b/windows/src/CouchSubs.TvInstall/Android/PlayStoreRedirect.cs
-index b22a7e68..5538e6fa 100644
+index b22a7e6..5538e6f 100644
 --- a/windows/src/CouchSubs.TvInstall/Android/PlayStoreRedirect.cs
 +++ b/windows/src/CouchSubs.TvInstall/Android/PlayStoreRedirect.cs
 @@ -21,6 +21,9 @@ public sealed partial class AndroidTvInstaller
@@ -17241,7 +17413,7 @@ index b22a7e68..5538e6fa 100644
      }
  }
 diff --git a/windows/tests/CouchSubs.Core.Tests/GameAreaPresetsTests.cs b/windows/tests/CouchSubs.Core.Tests/GameAreaPresetsTests.cs
-index 52ae86f4..c2a5fa0a 100644
+index 52ae86f..c2a5fa0 100644
 --- a/windows/tests/CouchSubs.Core.Tests/GameAreaPresetsTests.cs
 +++ b/windows/tests/CouchSubs.Core.Tests/GameAreaPresetsTests.cs
 @@ -29,7 +29,8 @@ public class GameAreaPresetsTests
@@ -17294,7 +17466,7 @@ index 52ae86f4..c2a5fa0a 100644
      /// <summary>
 diff --git a/windows/tests/CouchSubs.Core.Tests/InUseRetryTests.cs b/windows/tests/CouchSubs.Core.Tests/InUseRetryTests.cs
 new file mode 100644
-index 00000000..41e347fc
+index 0000000..41e347f
 --- /dev/null
 +++ b/windows/tests/CouchSubs.Core.Tests/InUseRetryTests.cs
 @@ -0,0 +1,52 @@
@@ -17351,7 +17523,7 @@ index 00000000..41e347fc
 +    }
 +}
 diff --git a/windows/tests/CouchSubs.Core.Tests/SubtitleServerTests.cs b/windows/tests/CouchSubs.Core.Tests/SubtitleServerTests.cs
-index 560eaa1f..8febb48b 100644
+index 560eaa1..8febb48 100644
 --- a/windows/tests/CouchSubs.Core.Tests/SubtitleServerTests.cs
 +++ b/windows/tests/CouchSubs.Core.Tests/SubtitleServerTests.cs
 @@ -185,6 +185,15 @@ public class SubtitleServerTests
@@ -17371,7 +17543,7 @@ index 560eaa1f..8febb48b 100644
          Assert.True(SubtitleServer.IsTvAppOutdated("", "0.9.69"));
          Assert.True(SubtitleServer.IsTvAppOutdated("0.9.49", "0.9.69"));
 diff --git a/windows/tests/CouchSubs.Shell.Tests/AppControllerTests.cs b/windows/tests/CouchSubs.Shell.Tests/AppControllerTests.cs
-index 946bf127..88d53f29 100644
+index 946bf12..88d53f2 100644
 --- a/windows/tests/CouchSubs.Shell.Tests/AppControllerTests.cs
 +++ b/windows/tests/CouchSubs.Shell.Tests/AppControllerTests.cs
 @@ -2517,6 +2517,11 @@ public class AppControllerRunTests
@@ -17423,7 +17595,7 @@ index 946bf127..88d53f29 100644
      /// Öbür TV'nin bildirdiği sürüm LG'ninki sayılmaz: LG için güncelleme önerilmez, kurulmaya çalışılmaz. LG'nin kendi
      /// bildirimi sayılır. Mac, iPhone ve Android ile aynı.</summary>
 diff --git a/windows/tests/CouchSubs.TvInstall.Tests/AdbConnectionTests.cs b/windows/tests/CouchSubs.TvInstall.Tests/AdbConnectionTests.cs
-index 9ecbe7b3..a23f8659 100644
+index 9ecbe7b..a23f865 100644
 --- a/windows/tests/CouchSubs.TvInstall.Tests/AdbConnectionTests.cs
 +++ b/windows/tests/CouchSubs.TvInstall.Tests/AdbConnectionTests.cs
 @@ -429,9 +429,55 @@ public class AdbConnectionTests
