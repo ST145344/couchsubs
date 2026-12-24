@@ -543,7 +543,7 @@ index 4551964..7353b39 100644
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-index e881de2..6d2e4f8 100644
+index e881de2..690ed2e 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 @@ -1344,6 +1344,28 @@ class RegionWatcher(
@@ -623,7 +623,7 @@ index e881de2..6d2e4f8 100644
                      else if (ScreenNotices.isNotice(area.id) && wantedAreas.none { GameAreaPresets.isPreset(it.id) })
                          "ek alan ${area.name}: kart kendi ek alanınızın içinde, o alan okuyor"
                      else "ek alan ${area.name}: yazı hazır alanın içinde, hazır alan okuyor")
-@@ -2305,7 +2343,12 @@ class RegionWatcher(
+@@ -2305,7 +2343,13 @@ class RegionWatcher(
              }
              Reading(emptyList())
          }
@@ -631,13 +631,14 @@ index e881de2..6d2e4f8 100644
 +        val kindOwn = if (ScreenTextKind.dropsButtonBar(area, allows)) ScreenTextKind.withoutButtonBar(source) else source
 +        val own = when (area.id) {
 +            GtaMode.MAP_AREA_ID -> GtaMode.cardOnly(kindOwn)
-+            GtaMode.TOP_AREA_ID, GtaMode.PROMPT_AREA_ID -> if (GtaMode.on) GtaMode.tabs(kindOwn, area.region) else kindOwn
++            GtaMode.TOP_AREA_ID -> if (GtaMode.on) GtaMode.tabs(kindOwn, area.region) else kindOwn
++            GtaMode.PROMPT_AREA_ID -> if (GtaMode.on) GtaMode.prompts(GtaMode.tabs(kindOwn, area.region), area.region) else kindOwn
 +            else -> kindOwn
 +        }
          // Okumadan önceki süzgeçlerin attığı satırlar da sayılır (#1774 tanısı; "yazı okunmadı" ret satırı).
          val tally = ReadTally(reading.lines.size)
          tally.dropped("telefon", reading.lines, shielded.kept.lines)
-@@ -2330,7 +2373,7 @@ class RegionWatcher(
+@@ -2330,7 +2374,7 @@ class RegionWatcher(
          // özgün stilinde, grup grup ve çizim kipiyle (yanına yazma, ikiz kutu) çizilir: önceden tek kutu tuş simgelerinin
          // üstünü örtüyor, yazı boyu her okumada alanın kutusuna göre değişiyordu. Mac ve Windows aynı.
          var candidate = candidate(text, area.region, crop.frame, keepPrompts = area.menu, auto = area.auto, styled = true,
@@ -646,7 +647,7 @@ index e881de2..6d2e4f8 100644
          if (candidate.unsure != state.unsureLogged) {
              state.unsureLogged = candidate.unsure
              if (candidate.unsure.isNotEmpty()) {
-@@ -2356,7 +2399,7 @@ class RegionWatcher(
+@@ -2356,7 +2400,7 @@ class RegionWatcher(
              // Arayüz sözlüğündeki tek sözcüklük menü/ipucu etiketi ("Map", "Settings", "EXIT") ve tuş simgeli ipucu kısa
              // olsa da menü etiketi gibi çevrilir: kısa metin filtresi (en az 8 harf, iki sözcük) menü durumu kısa süre
              // kaçınca onları atıyordu (Sinan Bey, beta.93: "Map", "Settings", "EXIT" İngilizce kaldı; Mac ve Windows aynı).
@@ -657,10 +658,10 @@ index e881de2..6d2e4f8 100644
              val rejected = when {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..96ee229
+index 0000000..b5c85cd
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,359 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -748,6 +749,18 @@ index 0000000..96ee229
 +            }
 +        }.filter { !isKey(it.text) })
 +    }
++
++    /**
++     * Sağ alt alanın arkasındaki hareketli sahneden okunan kırıntılar her turda değişip tuş yazılarının çevrilmesini
++     * geciktiriyor: yalnız sağdaki tuş sütununun yazıları, büyük harfli tuş adları ve cümleler kalır.
++     */
++    fun prompts(reading: Reading, area: CropRegion): Reading = Reading(reading.lines.filter { line ->
++        val box = line.box ?: return@filter true
++        val letters = line.text.filter { it.isLetter() }
++        val right = area.left + box.right * (area.right - area.left)
++        letters.length >= 3 && (right > 0.80 || letters.all { it.isUpperCase() } && letters.length >= 4 ||
++            line.text.trim().split(' ').size >= 3)
++    })
 +
 +    private fun isKey(word: String) = word.uppercase(Locale.ROOT) in BUMPERS || (word.length == 1 && word != "&") ||
 +        word.none { it.isLetterOrDigit() || it == '&' }
@@ -2621,10 +2634,10 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..9ac9d51
+index 0000000..5f92a1d
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,388 @@
+@@ -0,0 +1,390 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -2795,7 +2808,7 @@ index 0000000..9ac9d51
 +            .map { ExtraArea("gta-$it", gtaAreaNames[it], gtaArea(p, it)) }
 +    }
 +    GtaMode.words = gta && p.getBoolean("$id.words", true)
-+    GtaMode.smartSubtitle = gta && p.getBoolean("$id.smart", true)
++    GtaMode.smartSubtitle = false
 +    GtaMode.fullMenu = false
 +    GtaMode.on = gta
 +    p.edit().putString("active", id).apply()
@@ -2913,11 +2926,14 @@ index 0000000..9ac9d51
 +            Text(when {
 +                !running -> "Ana sayfadaki genel ayarlar geçerli."
 +                translating -> "Yalnız altyazı ve aşağıda açtıklarınız okunuyor. Ana sayfadaki alan ayarları pasif."
-+                else -> "Şimdi ana sayfadan çeviriyi başlatın; görüntü 720p açılır, telefon daha az ısınır."
++                else -> "Çeviri başlatılıyor. Açılmazsa ana ekrandaki duruma bakın."
 +            }, style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +            SecondaryButton(if (running) "Durdur" else "Başlat", Modifier.fillMaxWidth()) {
 +                running = !running
 +                StProfiles.setGtaRunning(context, running)
++                // Tek düğme: mod ve çeviri birlikte başlar, birlikte durur. Mod önce işaretlenir ki görüntü 720p açılsın.
++                if (!running) TranslationService.stop(context)
++                else if (!LiveState.status.value.running) TranslationService.start(context)
 +            }
 +        }
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
@@ -2935,7 +2951,6 @@ index 0000000..9ac9d51
 +                phonePlace = it; p.edit().putInt("$id.phonePlace", it).apply(); changed()
 +            }
 +            GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed)
-+            GtaSwitch(p, "$id.smart", "Akıllı altyazı yeri", "Telefon açıkken altyazı sol alta geçer.", ::changed)
 +        }
 +        var picked by remember { mutableStateOf(p.getInt("$id.solo", -1).coerceAtLeast(0)) }
 +        var solo by remember { mutableStateOf(p.getInt("$id.solo", -1)) }
