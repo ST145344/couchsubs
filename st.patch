@@ -667,10 +667,10 @@ index e881de2..337a4dd 100644
                  else grounds(state.renderedLayout, state.renderedStyles)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..8a95fc5
+index 0000000..7691e72
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,396 @@
+@@ -0,0 +1,457 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -741,6 +741,39 @@ index 0000000..8a95fc5
 +        return hit * 10 >= all * 4
 +    }
 +
++    /** Menü çevirisi, telefon paneli ve sağ alttaki mesaj kartı boyu: 0 küçük, 1 orta, 2 büyük. */
++    @Volatile var menuSize = 1
++    @Volatile var phoneSize = 1
++    @Volatile var cardSize = 1
++    fun phoneLine() = doubleArrayOf(0.023, 0.028, 0.034)[phoneSize.coerceIn(0, 2)]
++
++    /** Alt alta telefon mesajları: solda sabit sütun; telefonun üstüne taşmaz. */
++    fun phoneColumn(phoneLeft: Double): TextBox {
++        val wanted = doubleArrayOf(0.28, 0.32, 0.36)[phoneSize.coerceIn(0, 2)]
++        val room = Math.floor((phoneLeft - 0.025) / 0.04) * 0.04
++        val width = minOf(wanted, maxOf(0.20, room))
++        return TextBox(0.012, 0.08, 0.012 + width, 0.95)
++    }
++
++    /** Telefonda seçili mesaj: balonun solunda koyu mavi çerçeve çizgisi aranır. [color]: telefonun düz ekranındaki nokta. */
++    fun framed(spot: TextBox, color: (Double, Double) -> Int): Boolean {
++        var hits = 0
++        for (part in doubleArrayOf(0.25, 0.5, 0.75)) {
++            val v = spot.top + (spot.bottom - spot.top) * part
++            var u = spot.left - 0.008
++            while (u > maxOf(0.02, spot.left - 0.17)) {
++                val rgb = color(u, v)
++                val r = rgb shr 16 and 0xff
++                val g = rgb shr 8 and 0xff
++                val b = rgb and 0xff
++                if (b >= 130 && g <= 125 && b - r >= 90 && b - g >= 55) { hits++; break }
++                u -= 0.003
++            }
++        }
++        return hits >= 2
++    }
++    val selectedSurface = TextSurface("#1565E8", "#FFFFFF", true)
++
 +    /** Çeviri kutularının arka plan rengi (kalibrasyondan seçilir). */
 +    @Volatile var boxColor = "#252432"
 +
@@ -809,6 +842,8 @@ index 0000000..8a95fc5
 +     */
 +    fun restyle(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
 +        if (!on) return items
++        val (card, others0) = items.partition(::inCard)
++        if (card.any { it.source.trim().split(Regex("\\s+")).size >= 3 }) return restyle(others0) + message(card)
 +        val (single, rest) = items.partition { it.paint != null && it.rows <= 1 && !it.paragraphs }
 +        val lines = joined(single)
 +        val bottom = lines.filter(::isPrompt)
@@ -866,7 +901,7 @@ index 0000000..8a95fc5
 +                if (align == "right") cover.right else (cover.right + REACH).coerceAtMost(1.0), cover.bottom,
 +            )
 +            item.copy(
-+                lineHeight = height, room = null,
++                lineHeight = height * doubleArrayOf(0.84, 1.0, 1.2)[menuSize.coerceIn(0, 2)], room = null,
 +                surface = TextSurface(boxColor, TEXT_COLOR, true),
 +                look = TextLook(true, false, align, item.look?.upper ?: false),
 +                paint = paint.copy(background = boxColor, background2 = null, direction = null, patterned = false,
@@ -879,8 +914,34 @@ index 0000000..8a95fc5
 +        }
 +    }
 +
++    /** Sağ alttaki gelen mesaj kartı: küçük harfli yazı (tuş yazıları büyük harflidir). */
++    private fun inCard(item: ScreenTranslation.Item) =
++        item.paint != null && item.box.left > 0.66 && item.box.top > 0.6 && item.source.any { it.isLowerCase() }
++
++    /** Kartın mesaj satırları tek kutu: seçilen renkle, İngilizce yazının yerinde, kartın dışına taşmadan. Adlar kalır. */
++    private fun message(card: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
++        val lines = card.filter { it.translation.trim() != it.source.trim() }.sortedBy { it.box.top }
++        if (lines.isEmpty()) return emptyList()
++        val paint = lines.first().paint!!
++        var cover = lines.map { it.paint!!.cover }.reduce { a, b -> a.union(b) }
++        cover = TextBox((cover.left - 0.004).coerceAtLeast(0.0), (cover.top - 0.004).coerceAtLeast(0.0),
++            (cover.right + 0.006).coerceAtMost(1.0), (cover.bottom + 0.006).coerceAtMost(1.0))
++        val rows = lines.sumOf { maxOf(1, it.rows) }
++        val line = lines.map { it.lineHeight }.sorted()[lines.size / 2].coerceAtMost(0.032) *
++            doubleArrayOf(0.85, 1.0, 1.12)[cardSize.coerceIn(0, 2)]
++        return listOf(lines.first().copy(
++            source = lines.joinToString(" ") { it.source }, translation = lines.joinToString(" ") { it.translation },
++            box = cover, lineHeight = line, room = null, rows = maxOf(2, rows),
++            surface = TextSurface(boxColor, TEXT_COLOR, true), look = TextLook(false, false, "left", false),
++            paint = paint.copy(background = boxColor, background2 = null, direction = null, patterned = false,
++                cover = cover, pitch = line * 1.3, grow = cover, group = null, iconSide = null, mode = TextPaint.MODE_COVER,
++                spot = null, spotRoom = null, twin = null, radius = 0.0, scale = 1.0, tail = null, portrait = null,
++                portraitTwin = null, portraitImage = null, edge = null),
++        ))
++    }
++
 +    private fun isPrompt(item: ScreenTranslation.Item) =
-+        item.box.left > 0.45 && item.box.top > 0.55 && item.lineHeight < 0.07
++        item.source.none { it.isLowerCase() } && item.box.left > 0.45 && item.box.top > 0.55 && item.lineHeight < 0.07
 +
 +    private fun dark(item: ScreenTranslation.Item) = item.copy(
 +        surface = TextSurface(boxColor, TEXT_COLOR, true),
@@ -1223,6 +1284,53 @@ index f1f7887..f21eb0b 100644
          val card = TextBox(l.toDouble() / gw, t.toDouble() / gh, (r + 1).toDouble() / gw, (b + 1).toDouble() / gh)
          val w = card.right - card.left
          val h = card.bottom - card.top
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
+index a16deb8..a4dab37 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
+@@ -262,6 +262,7 @@ internal class PhoneRegionSession(
+     private var sentScale = 0.0
+     /** Son gönderinin ayarı: ayar değişince aynı mesajlar yeni düzende yeniden gönderilir. */
+     private var sentOptions: PhonePanelOptions? = null
++    private var sentChosen: Set<String> = emptySet()
+     /** Son gönderilen düzen ve Yanda Panel'in dayandığı telefon yeri ([PhoneSteady.steadyPose], [PhoneSteady.samePicture]). */
+     private var sentShown: List<ScreenTranslation.Item> = emptyList()
+     /** Yanda Panel'in kilitli telefon yeri ve yazı boyu (#1152): el titremesiyle değişmez; hafızada kalır. */
+@@ -724,7 +725,22 @@ internal class PhoneRegionSession(
+         val line = if (fresh.isEmpty()) null else panelSteady.steadyLine(ScreenPhoneCard.measuredLine(items), now)
+         if (!options.enabled) items = PhoneSteady.uniformLine(items, line)
+         sent = items
+-        if (rendered == items && (sentOptions == options || items.isEmpty())) return
++        // ST STUDIO: telefonda seçili (mavi çerçeveli) mesaj soldaki listede de mavi.
++        val frame = latest
++        val chosen = if (!GtaMode.on || !options.enabled || placed == null || frame?.pose == null) emptySet() else {
++            val image = frame.image
++            val handset = ScreenPhoneCard.Handset(frame.pose!!, aspect)
++            items.filter { item ->
++                val spot = item.phone?.spot ?: return@filter false
++                GtaMode.framed(spot) { u, v ->
++                    val (x, y) = handset.point(u, v)
++                    image.rgb((x * (image.width - 1)).toInt().coerceIn(0, image.width - 1),
++                        (y * (image.height - 1)).toInt().coerceIn(0, image.height - 1))
++                }
++            }.map { it.source }.toSet()
++        }
++        if (rendered == items && (sentOptions == options || items.isEmpty()) && chosen == sentChosen) return
++        sentChosen = chosen
+         val sameOptions = sentOptions == options
+         rendered = items
+         sentOptions = options
+@@ -738,6 +754,10 @@ internal class PhoneRegionSession(
+         // [PhoneListLook]). Android'de yapışık çeviri yok: kutular her zaman karenin koordinatında.
+         capture?.let { shown = memory.rows.apply(shown, it.image) }
+         if (sameOptions) shown = PhoneSteady.steadyCard(shown, sentShown)
++        if (chosen.isNotEmpty()) shown = shown.map { item ->
++            if (chosen.any { it == item.source || item.source.startsWith(it + "\n") }) item.copy(surface = GtaMode.selectedSurface)
++            else item
++        }
+         if (sameOptions && PhoneSteady.samePicture(shown, sentShown)) {
+             // Çeviriler aynı ama özgün mesajlar değişti: yeni mesaj TV'ye gitmedi (yalnız bu durum günlüğe; Mac ile aynı).
+             val sources = shown.map { it.source }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 index d6c81f6..a79d3f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
@@ -1272,6 +1380,41 @@ index 8e640c4..7282f1b 100644
              return total
          }
  
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
+index 9c840ad..c9d1e62 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
+@@ -393,6 +393,9 @@ object ScreenPhoneCard {
+         val onPhone = items.filter { it.phone?.role?.inCard == true }.sortedBy { it.phone!!.spot.top }
+         if (onPhone.none { !it.unchanged }) return items
+         val others = items.filter { it.phone?.role?.inCard != true }
++        // ST STUDIO, GTA 6 "Alt alta": solda sabit sütun, sabit yazı boyu; telefon sallansa da yer değişmez.
++        if (GtaMode.on) return arrange(items, onPhone, others, GtaMode.phoneColumn(handset.bounds.left), handset,
++            GtaMode.phoneLine()).first
+         val start = cardBox(handset.bounds, others.filter { !it.unchanged }.map { it.box })
+         val measured = lockedLine ?: measuredLine(onPhone) ?: 0.0
+         val scale = minOf(MAX_SCALE, maxOf(MIN_SCALE, textScale))
+@@ -507,9 +510,18 @@ object ScreenPhoneCard {
+             }
+             return tops
+         }
+-        var tops = alignedTops()
++        fun stackedTops(): DoubleArray {
++            val tops = DoubleArray(rows.size)
++            for (i in rows.indices) tops[i] = if (i == 0) start.top else tops[i - 1] + rows[i - 1].height + spacing
++            return tops
++        }
++        var tops = if (GtaMode.on) stackedTops() else alignedTops()
+         var dropped = false
+-        while (rows.size > 1 && tops[0] < bodyTop - 1e-9) {
++        while (GtaMode.on && rows.size > 1 && tops.last() + rows.last().height > limit) {
++            rows.removeAt(0)
++            tops = stackedTops()
++        }
++        while (!GtaMode.on && rows.size > 1 && tops[0] < bodyTop - 1e-9) {
+             rows.removeAt(0)
+             dropped = true
+             tops = alignedTops()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 index fb99657..2ddefa5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
@@ -2655,14 +2798,15 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..a08b324
+index 0000000..639016a
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,431 @@
+@@ -0,0 +1,470 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
 +
++import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.background
@@ -2818,6 +2962,14 @@ index 0000000..a08b324
 +        s.setCustomRegion(gtaArea(p, 0))
 +        GtaMode.subtitleArea = s.region
 +        GtaMode.boxColor = p.getString("$id.boxColor", "#252432")!!
++        GtaMode.menuSize = p.getInt("$id.menuSize", 1)
++        GtaMode.phoneSize = p.getInt("$id.phoneSize", 1)
++        GtaMode.cardSize = p.getInt("$id.cardSize", 1)
++        s.setGamePhoneChoice(when (p.getInt("$id.phoneStyle", 0)) {
++            1 -> GamePhoneChoice.BUBBLES
++            2 -> GamePhoneChoice.OFF
++            else -> GamePhoneChoice.PANEL
++        })
 +        // "Tam ekran çeviri" (3): yalnız ekranın tamamı okunur; altyazı yolu, telefon ve öteki alanlar durur.
 +        val full = p.getBoolean("$id.full", false)
 +        val solo = if (full) 3 else p.getInt("$id.solo", -1)
@@ -2924,25 +3076,40 @@ index 0000000..a08b324
 +    "Kırmızı" to "#C62828", "Mat kırmızı" to "#8C3B3B",
 +    "Pembe" to "#C2185B", "Mat pembe" to "#9C5C73",
 +    "Mor" to "#6A1B9A", "Mat mor" to "#5E4B73",
++    "Patlıcan" to "#543557", "Gece" to "#22202E",
++    "Lavanta gri" to "#8C8596",
 +)
 +
 +@Composable
 +private fun BoxColors(picked: String, pick: (String) -> Unit) {
-+    boxColors.chunked(2).forEach { pair ->
++    boxColors.chunked(5).forEach { row ->
 +        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
-+            pair.forEach { (name, hex) ->
-+                androidx.compose.material3.Text(
-+                    if (hex == picked) "✓ $name" else name,
-+                    color = androidx.compose.ui.graphics.Color.White,
-+                    modifier = Modifier.weight(1f)
-+                        .padding(androidx.compose.ui.unit.Dp(3f))
-+                        .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex)))
-+                        .clickable { pick(hex) }
-+                        .padding(androidx.compose.ui.unit.Dp(10f)),
-+                )
++            row.forEach { (_, hex) ->
++                androidx.compose.foundation.layout.Box(
++                    Modifier.weight(1f).clickable { pick(hex) }.padding(androidx.compose.ui.unit.Dp(4f)),
++                    contentAlignment = androidx.compose.ui.Alignment.Center,
++                ) {
++                    val ring = if (hex == picked) Tokens.Color.accent else androidx.compose.ui.graphics.Color.Gray
++                    androidx.compose.foundation.layout.Box(
++                        Modifier.size(androidx.compose.ui.unit.Dp(if (hex == picked) 40f else 34f))
++                            .background(ring, androidx.compose.foundation.shape.CircleShape)
++                            .padding(androidx.compose.ui.unit.Dp(if (hex == picked) 3f else 1f))
++                            .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex)),
++                                androidx.compose.foundation.shape.CircleShape),
++                    )
++                }
 +            }
++            repeat(5 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
 +        }
 +    }
++    Text("Seçili renk: " + (boxColors.firstOrNull { it.second == picked }?.first ?: picked),
++        style = Tokens.Type.caption, color = Tokens.Color.secondary)
++}
++
++@Composable
++private fun SizePick(p: SharedPreferences, key: String, changed: () -> Unit) {
++    var size by remember { mutableStateOf(p.getInt(key, 1)) }
++    Segmented(listOf("Küçük", "Orta", "Büyük"), size) { size = it; p.edit().putInt(key, it).apply(); changed() }
 +}
 +
 +@Composable
@@ -2991,11 +3158,6 @@ index 0000000..a08b324
 +                if (!running) TranslationService.stop(context)
 +                else if (!LiveState.status.value.running) TranslationService.start(context)
 +            }
-+        }
-+        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+            SectionTitle("Çevirilerin arka plan rengi")
-+            var picked by remember { mutableStateOf(p.getString("$id.boxColor", "#252432")!!) }
-+            BoxColors(picked) { picked = it; p.edit().putString("$id.boxColor", it).apply(); changed() }
 +        }
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +            var full by remember { mutableStateOf(p.getBoolean("$id.full", false)) }
@@ -3064,6 +3226,26 @@ index 0000000..a08b324
 +        }
 +        SliderRow("Yazı boyutu", "${size.toInt()} px", size, { size = it; p.edit().putInt("$id.size", it.toInt()).apply() },
 +            valueRange = 16f..50f, steps = 33, onValueChangeFinished = { changed() })
++    }
++    if (game == StGame.GTA6) {
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Menü çevirisi: arka plan rengi ve boyutu")
++            var picked by remember { mutableStateOf(p.getString("$id.boxColor", "#252432")!!) }
++            BoxColors(picked) { picked = it; p.edit().putString("$id.boxColor", it).apply(); changed() }
++            SizePick(p, "$id.menuSize", ::changed)
++        }
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Telefon menüsü")
++            var style by remember { mutableStateOf(p.getInt("$id.phoneStyle", 0)) }
++            Segmented(listOf("Alt alta (solda)", "Baloncuk", "Kapalı"), style) {
++                style = it; p.edit().putInt("$id.phoneStyle", it).apply(); changed()
++            }
++            if (style == 0) SizePick(p, "$id.phoneSize", ::changed)
++        }
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Gelen mesaj kartı (sağ alt)")
++            SizePick(p, "$id.cardSize", ::changed)
++        }
 +    }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Görünüm ve test")
