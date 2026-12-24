@@ -33,6 +33,7 @@
       "Setup · Step 3/3": "Setup · Step %1$d/3"
     },
     "iphone_only": {
+      "In OBS on a computer on the same Wi-Fi, add a Browser source with this address (width 1920, height 1080).": "Yerleşim farkı: Android aynı adımı altyazının yeri seçilirken 'Subtitles go only to OBS…' açıklamasının sonunda verir (target_obs_body).",
       "LG": "Eşli TV kartında marka adı (çevrilmez); Android'de pairedTvDetail düz metinle yazar.",
       "Samsung": "Eşli TV kartında marka adı (çevrilmez); Android'de pairedTvDetail düz metinle yazar.",
       "Android TV": "Eşli TV kartında marka adı (çevrilmez); Android'de pairedTvDetail düz metinle yazar.",
@@ -78,11 +79,14 @@
     "android_iphone": {}
   },
   "mac_settings_on_iphone": {
+    "Translation keeps running on a black screen: it saves battery and doesn't light up a dark room. Touch the screen, click or press a key to bring it back.": "Bilinçli: telefonda tıklama ve tuş yok; aynı açıklama iPhone'da yalnız \"Touch the screen to bring it back.\" der.",
     "Show In-Place Translations Over the Game Window": "Masaüstüne özgü (#1479): saydam altyazı penceresi ile ayrı oyun penceresi yalnız bilgisayarda var. iPhone ve Android'de görüntü uygulamanın içindedir; telefon balonları, harita kartı ve ek alanlar zaten kendi yerinde çizilir (iPhone Home.swift ExactScreenText/PhonePanelInFrame, Android PhoneSubtitleActivity).",
     "When the picture is read from a window, phone messages, map cards and extra areas are drawn over that window in their own place. Subtitles stay in the subtitle window.": "Masaüstüne özgü (#1479): saydam altyazı penceresi ile ayrı oyun penceresi yalnız bilgisayarda var. iPhone ve Android'de görüntü uygulamanın içindedir; telefon balonları, harita kartı ve ek alanlar zaten kendi yerinde çizilir (iPhone Home.swift ExactScreenText/PhonePanelInFrame, Android PhoneSubtitleActivity).",
     "Live Preview": "Ayar değil, Altyazı Görünümü önizlemesinin üstündeki etiket (Perde, Mac adım 4). iPhone Perde ekranları (adım 5) aynı etiketi alacak; o zaman bu satır silinir.",
     "%@ pauses or resumes the live subtitle translation, which helps when you translate areas.": "Klavye kısayolu (fiziksel: telefonda klavye yok). Telefondaki karşılığı çeviri ekranındaki düğmelerdir (Ekranı çevir, duraklat).",
     "Press %@ while playing: every text on the screen is translated once and shown on the TV in its own place. Press again to remove the translations.": "Klavye kısayolu (fiziksel: telefonda klavye yok). Telefondaki karşılığı çeviri ekranındaki düğmelerdir (Ekranı çevir, duraklat).",
+    "Press %@ while playing: every text on the screen is translated once and shown on this computer's screen. Press again to remove the translations.": "Yukarıdaki kısayol açıklamasının çıkış bilgisayarken görünen hâli (klavye kısayolu; telefonda yok).",
+    "Subtitles don't go to the TV right now. Under Show Subtitles On, choose the TV, then try again.": "Masaüstünde TV kartı çıkış bu bilgisayar ya da OBS iken de görünür; kartın deneme düğmesi bu durumda nedeni söyler.",
     "Press %@ while playing: the picture freezes on the PC, drag over any part of it to translate that part once. Esc closes.": "Klavye kısayolu (fiziksel: telefonda klavye yok). Telefondaki karşılığı çeviri ekranındaki düğmelerdir (Ekranı çevir, duraklat). Serbest alan fareyle donmuş PC görüntüsünde seçilir.",
     "Free area": "Klavye kısayolu (fiziksel: telefonda klavye yok). Telefondaki karşılığı çeviri ekranındaki düğmelerdir (Ekranı çevir, duraklat). Serbest alan fareyle donmuş PC görüntüsünde seçilir.",
     "Refresh picture (%@)": "Klavye kısayolu (fiziksel: telefonda klavye yok). Telefondaki karşılığı çeviri ekranındaki düğmelerdir (Ekranı çevir, duraklat).",

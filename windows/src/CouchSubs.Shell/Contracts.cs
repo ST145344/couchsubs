@@ -23,6 +23,8 @@ public static class StoreKeys
     public const string Tv = "tv";
     /// <summary>PS5'in adına göre son seçilen oyun ("Hangi oyunu oynuyorsunuz?" kartının ilk önerisi).</summary>
     public const string LastGames = "lastGames";
+    /// <summary>Kapatılan oyun paketlerinin kimlikleri (Mac ve telefonlarda da "disabledPacks").</summary>
+    public const string DisabledPacks = "disabledPacks";
     public const string TvKey = "tvKey";
     public const string TvDevKey = "tvDevKey";
     /// <summary>Samsung ve Android TV'ye CouchSubs'ın kurduğu sürüm (LG'de sürüm TV'den okunur).</summary>
@@ -987,6 +989,11 @@ public interface IAppServices
     /// <summary>Bu bilgisayarda açık olan Remote Play uygulamasının adı (PS Remote Play ya da chiaki-ng); yoksa null. Yalnız
     /// günlük için sorulur: CouchSubs o uygulamaya dokunmaz.</summary>
     string? RunningRemotePlayApp() => null;
+    /// <summary>Seçilen Remote Play uygulaması açık mı (Bağlantı Testi; hangisi açıksa seçildiyse ikisinden biri).</summary>
+    bool RemotePlayWindowOpen(RemotePlayApp app) => RunningRemotePlayApp() is not null;
+    /// <summary>Kayıtlı konsol ağda yanıt veriyor mu (Bağlantı Testi; dinlenme modunda da yanıt verir).</summary>
+    async Task<bool> ConsoleAnswersAsync(RegisteredConsole console) =>
+        (await DiscoverConsolesAsync()).Any(found => ConsoleIdentity.IsRegistered(found, console));
     /// <param name="appConnected">TV uygulaması bilgisayara bağlı mı (Samsung'da bağlıyken TV'ye dokunulmaz).</param>
     /// <param name="onMoved">TV ağda yeni bir adreste bulununca çağrılır.</param>
     /// <param name="onKey">TV bağlantıda yeni jeton verdi (Samsung); saklanır.</param>
