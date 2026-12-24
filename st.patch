@@ -543,7 +543,7 @@ index 4551964..7353b39 100644
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-index e881de2..b71b75b 100644
+index e881de2..6d2e4f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 @@ -1344,6 +1344,28 @@ class RegionWatcher(
@@ -631,7 +631,7 @@ index e881de2..b71b75b 100644
 +        val kindOwn = if (ScreenTextKind.dropsButtonBar(area, allows)) ScreenTextKind.withoutButtonBar(source) else source
 +        val own = when (area.id) {
 +            GtaMode.MAP_AREA_ID -> GtaMode.cardOnly(kindOwn)
-+            GtaMode.TOP_AREA_ID -> GtaMode.tabs(kindOwn)
++            GtaMode.TOP_AREA_ID, GtaMode.PROMPT_AREA_ID -> if (GtaMode.on) GtaMode.tabs(kindOwn, area.region) else kindOwn
 +            else -> kindOwn
 +        }
          // Okumadan önceki süzgeçlerin attığı satırlar da sayılır (#1774 tanısı; "yazı okunmadı" ret satırı).
@@ -657,10 +657,10 @@ index e881de2..b71b75b 100644
              val rejected = when {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..f606ade
+index 0000000..96ee229
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,300 @@
+@@ -0,0 +1,347 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -705,6 +705,8 @@ index 0000000..f606ade
 +
 +    /** Duraklatma menüsünün sekmeleri (Jason & Lucia, Map, Brief, Progress): yalnız menü ya da harita açıkken okunur. */
 +    const val TOP_AREA_ID = "gta-top"
++    /** "2 · Sağ alt" okuma alanı. */
++    const val PROMPT_AREA_ID = "gta-1"
 +    val topArea = CropRegion(top = 0.0, bottom = 0.13, left = 0.05, right = 0.95)
 +
 +    /** Üstteki şeritte menünün düz mavi zemini mi var? Birkaç yüz nokta bakılır; yazı tanıma çalıştırmaz. */
@@ -722,87 +724,124 @@ index 0000000..f606ade
 +        return blue * 10 >= all * 7
 +    }
 +
-+    /** Sekme satırı tek satır okunursa geniş boşluklardan bölünür; L1/R1 tuşları atılır. */
-+    fun tabs(reading: Reading): Reading = Reading(reading.lines.flatMap { line ->
-+        val words = line.words
-+        if (words.isNullOrEmpty()) return@flatMap listOf(line)
-+        val groups = mutableListOf(mutableListOf<TextWord>())
-+        for (word in words.sortedBy { it.box.left }) {
-+            val last = groups.last().lastOrNull()
-+            // Alan 16:9 karenin enine şerididir: boşluk satır yüksekliğiyle karşılaştırılırken en boy oranı hesaba katılır.
-+            val wide = last != null && (word.box.left - last.box.right) * TOP_ASPECT > (word.box.bottom - word.box.top) * 1.1
-+            val key = word.text.uppercase(Locale.ROOT) in BUMPERS
-+            if (wide || key) groups.add(mutableListOf())
-+            if (!key) groups.last().add(word)
-+        }
-+        groups.filter { it.isNotEmpty() }.map { part ->
-+            TextLine(part.joinToString(" ") { it.text }, part.map { it.box }.reduce { a, b -> a.union(b) }, part,
-+                confidence = line.confidence)
-+        }
-+    }.filter { it.text.uppercase(Locale.ROOT) !in BUMPERS })
++    /**
++     * Üst sekmeler ve alttaki tuş çubuğu tek satır okunabiliyor ("PHOTO STUDIO ▢ SELECT ✕ BACK"): geniş boşluklardan ve
++     * tuş simgesi sanılan tek harflerden bölünür; simgeler ve L1/R1 çeviriye girmez.
++     */
++    fun tabs(reading: Reading, area: CropRegion): Reading {
++        // Boşluk satır yüksekliğiyle karşılaştırılırken alanın 16:9 karedeki en boy oranı hesaba katılır.
++        val aspect = (area.right - area.left) * 16 / maxOf(1e-6, (area.bottom - area.top) * 9)
++        return Reading(reading.lines.flatMap { line ->
++            val words = line.words
++            if (words.isNullOrEmpty()) return@flatMap listOf(line)
++            val groups = mutableListOf(mutableListOf<TextWord>())
++            for (word in words.sortedBy { it.box.left }) {
++                val last = groups.last().lastOrNull()
++                val wide = last != null && (word.box.left - last.box.right) * aspect > (word.box.bottom - word.box.top) * 1.1
++                val key = isKey(word.text)
++                if (wide || key) groups.add(mutableListOf())
++                if (!key) groups.last().add(word)
++            }
++            groups.filter { it.isNotEmpty() }.map { part ->
++                TextLine(part.joinToString(" ") { it.text }, part.map { it.box }.reduce { a, b -> a.union(b) }, part,
++                    confidence = line.confidence)
++            }
++        }.filter { !isKey(it.text) })
++    }
 +
-+    private val TOP_ASPECT = 0.90 * 16 / (0.13 * 9)
-+    private val BUMPERS = setOf("L1", "R1", "LI", "RI", "L2", "R2")
++    private fun isKey(word: String) = word.uppercase(Locale.ROOT) in BUMPERS || (word.length == 1 && word != "&") ||
++        word.none { it.isLetterOrDigit() || it == '&' }
++
++    private val BUMPERS = setOf("L1", "R1", "LI", "RI", "L2", "R2", "L3", "R3")
 +
 +    /** Menü, harita ve görev çevirilerinin kutu rengi (kullanıcının gönderdiği koyu gri-lacivert). */
 +    const val BOX_COLOR = "#252432"
 +    private const val TEXT_COLOR = "#FFFFFF"
 +
 +    /**
-+     * Ekrandaki çevirilerin son hali: hepsi [BOX_COLOR] zeminde; sağ alttaki tuş yazıları (Ortala, 2B Görünüm, İşaret
-+     * Ekle, Hedef Belirle, Çık) aynı boyda ve simgelerin solunda aynı hizada.
++     * Ekrandaki çevirilerin son hali. Tek satırlık yazı iki kat çizilir: altta İngilizceyi oyunun kendi zemin rengiyle
++     * örten boşluk, üstte [BOX_COLOR] zeminli, tam Türkçe yazının eninde kutu (sağında solunda boşluk yok). Çok satırlı
++     * kartlar tek [BOX_COLOR] kutudur. Sağ alttaki tuş yazıları aynı boyda ve aynı sağ hizadadır.
 +     */
 +    fun restyle(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
 +        if (!on) return items
-+        val (prompts, rest) = items.partition(::isPrompt)
-+        return rest.map(::dark) + aligned(prompts)
++        val (single, rest) = items.partition { it.paint != null && it.rows <= 1 && !it.paragraphs }
++        val lines = joined(single)
++        // Alttaki tuş yazıları: ortak satır yüksekliği; simge sütunundakilerin ortak sağ kenarı.
++        val bottom = lines.filter(::isPrompt)
++        val line = bottom.map { it.lineHeight }.sorted().getOrNull(bottom.size / 2)?.coerceIn(PROMPT_MIN, PROMPT_MAX)
++        val rights = bottom.map { it.paint!!.cover.right }.filter { it > 0.82 }.sorted()
++        val column = rights.getOrNull(rights.size / 2)
++        val under = ArrayList<ScreenTranslation.Item>()
++        val over = ArrayList<ScreenTranslation.Item>()
++        for (item in lines) {
++            val paint = item.paint!!
++            val prompt = isPrompt(item)
++            val height = if (prompt && line != null) line else item.lineHeight
++            val inColumn = prompt && column != null && kotlin.math.abs(paint.cover.right - column) < 0.04
++            val align = if (inColumn) "right" else paint.iconSide ?: item.look?.align ?: "left"
++            val right = if (inColumn) column!! else paint.cover.right
++            val left = paint.cover.left
++            val middle = (paint.cover.top + paint.cover.bottom) / 2
++            val top = (middle - height * 0.65).coerceAtLeast(0.0)
++            val low = (middle + height * 0.65).coerceAtMost(1.0)
++            // Yazının yaslandığı yerdeki çok dar şerit: TV kutuyu yazının enine kadar kendisi genişletir.
++            val from = when (align) {
++                "right" -> right - THIN
++                "center" -> (left + right) / 2
++                else -> left
++            }.coerceIn(0.0, 1.0 - THIN)
++            val strip = TextBox(from, top, from + THIN, low)
++            val grow = TextBox(
++                if (align == "left") from else (from - REACH).coerceAtLeast(0.0), top,
++                if (align == "right") from + THIN else (from + REACH).coerceAtMost(1.0), low,
++            )
++            // Alttaki örtü: İngilizcenin yeri, oyunun ölçülen zemin renginde, yazısız.
++            under.add(item.copy(translation = BLANK, icons = null, room = null,
++                paint = paint.copy(cover = paint.cover, grow = null, group = null, mode = TextPaint.MODE_COVER,
++                    spot = null, spotRoom = null, twin = null, portraitImage = null, edge = null)))
++            over.add(item.copy(
++                box = strip, lineHeight = height, room = null,
++                surface = TextSurface(BOX_COLOR, TEXT_COLOR, true),
++                look = TextLook(true, false, align, item.look?.upper ?: false),
++                paint = paint.copy(background = BOX_COLOR, background2 = null, direction = null, patterned = false,
++                    cover = strip, pitch = height, grow = grow, group = if (prompt) PROMPT_GROUP else null,
++                    iconSide = null, mode = TextPaint.MODE_COVER, spot = null, spotRoom = null, twin = null,
++                    radius = 0.0, scale = 1.0, tail = null, portrait = null, portraitTwin = null, portraitImage = null,
++                    edge = null),
++            ))
++        }
++        return rest.map(::dark) + under + over
 +    }
 +
-+    private fun isPrompt(item: ScreenTranslation.Item) = item.paint != null && item.rows <= 1 && !item.paragraphs &&
-+        item.box.left > 0.55 && item.box.top > 0.55 && item.box.right > 0.82 && item.lineHeight < 0.07
++    private fun isPrompt(item: ScreenTranslation.Item) =
++        item.box.left > 0.45 && item.box.top > 0.55 && item.lineHeight < 0.07
 +
 +    private fun dark(item: ScreenTranslation.Item) = item.copy(
 +        surface = TextSurface(BOX_COLOR, TEXT_COLOR, true),
 +        paint = item.paint?.copy(background = BOX_COLOR, background2 = null, direction = null, patterned = false),
 +    )
 +
-+    private fun aligned(prompts: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
-+        if (prompts.isEmpty()) return prompts
-+        fun middle(item: ScreenTranslation.Item) = (item.box.top + item.box.bottom) / 2
-+        val line = prompts.map { it.lineHeight }.sorted()[prompts.size / 2].coerceIn(PROMPT_MIN, PROMPT_MAX)
-+        // Aynı satırdan iki parça okunmuşsa (yarım okunan "SET DESTINATION") tek yazı olur: en uzunu kalır.
-+        val rows = mutableListOf<MutableList<ScreenTranslation.Item>>()
-+        for (item in prompts.sortedBy(::middle)) {
-+            val row = rows.lastOrNull()
-+            if (row != null && middle(item) - middle(row.first()) < line) row.add(item) else rows.add(mutableListOf(item))
++    /** Aynı satırda üst üste ya da bitişik okunan parçalar (yarım "SET DESTINATION") tek yazıdır: en uzunu kalır. */
++    private fun joined(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
++        val result = ArrayList<ScreenTranslation.Item>()
++        for (item in items.sortedByDescending { it.source.length }) {
++            val cover = item.paint!!.cover
++            val index = result.indexOfFirst {
++                val other = it.paint!!.cover
++                kotlin.math.abs((other.top + other.bottom) - (cover.top + cover.bottom)) / 2 < it.lineHeight &&
++                    cover.left - other.right < it.lineHeight * 0.3 && other.left - cover.right < it.lineHeight * 0.3
++            }
++            if (index < 0) {
++                result.add(item)
++            } else {
++                val kept = result[index]
++                result[index] = kept.copy(paint = kept.paint!!.copy(cover = kept.paint.cover.union(cover)))
++            }
 +        }
-+        // Tuş simgeleri tek sütundadır: hepsinin sağ kenarı en sağdakinin hizasıdır.
-+        val typical = prompts.map { it.box.right }.sorted()[prompts.size / 2]
-+        val right = prompts.map { it.box.right }.filter { it - typical < 0.08 }.max()
-+        return rows.mapNotNull { row ->
-+            val main = row.maxBy { it.source.length }
-+            if (main.translation.count { it.isLetter() } < 2) return@mapNotNull null
-+            val letters = maxOf(main.translation.length, main.source.length)
-+            val left = minOf(row.minOf { it.box.left }, right - letters * line * LETTER_WIDTH - line * 0.3)
-+            val center = middle(main)
-+            val cover = TextBox(left.coerceAtLeast(0.0), center - line * 0.75, right, (center + line * 0.75).coerceAtMost(1.0))
-+            val paint = main.paint ?: return@mapNotNull dark(main)
-+            main.copy(
-+                box = cover, lineHeight = line, room = null,
-+                surface = TextSurface(BOX_COLOR, TEXT_COLOR, true),
-+                look = TextLook(true, false, "right", true),
-+                paint = paint.copy(background = BOX_COLOR, background2 = null, direction = null, patterned = false,
-+                    cover = cover, pitch = line, grow = cover, group = PROMPT_GROUP, iconSide = null,
-+                    mode = TextPaint.MODE_COVER, spot = null, spotRoom = null, twin = null, radius = 0.0, scale = 1.0,
-+                    tail = null, portrait = null, portraitTwin = null, portraitImage = null, edge = null),
-+            )
-+        }
++        return result.filter { item -> item.translation.count { it.isLetter() } >= 2 }.sortedBy { it.box.top }
 +    }
 +
-+    private const val PROMPT_MIN = 0.022
-+    private const val PROMPT_MAX = 0.030
-+    private const val LETTER_WIDTH = 0.34
-+    private const val PROMPT_GROUP = 9001
 +    /** Mod ya da alanlar her değiştiğinde artar; servis bir sonraki karede yeniden okur. */
 +    @Volatile var version = 0
 +
@@ -831,6 +870,13 @@ index 0000000..f606ade
 +        if (room < MIN_ROOM) return box
 +        return TextBox(MARGIN, box.top, MARGIN + minOf(WIDTH, room), box.bottom)
 +    }
++
++    private const val BLANK = "\u00a0"
++    private const val THIN = 0.001
++    private const val REACH = 0.35
++    private const val PROMPT_MIN = 0.022
++    private const val PROMPT_MAX = 0.030
++    private const val PROMPT_GROUP = 9001
 +}
 +
 +/**
@@ -918,6 +964,7 @@ index 0000000..f606ade
 +        "Liquor Stores" to "İçki Dükkanları", "Bars" to "Barlar", "Street Food" to "Sokak Yemekleri",
 +        "Recenter" to "Ortala", "2D View" to "2B Görünüm", "3D View" to "3B Görünüm", "Add Marker" to "İşaret Ekle",
 +        "Set Destination" to "Hedef Belirle", "Destination" to "Hedef Belirle", "Exit" to "Çık",
++        "Photo Studio" to "Fotoğraf Stüdyosu", "Studio" to "Stüdyo", "Select" to "Seç", "Back" to "Geri",
 +    )
 +
 +    private val table: Map<String, String> =
@@ -2574,7 +2621,7 @@ index 2f822ad..353d49d 100644
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..ea380c4
+index 0000000..9ac9d51
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 @@ -0,0 +1,388 @@
@@ -2653,7 +2700,7 @@ index 0000000..ea380c4
 +
 +private val gtaDefaults = listOf(
 +    CropRegion(),
-+    CropRegion(top = 0.50, bottom = 0.95, left = 0.72, right = 0.98),
++    CropRegion(top = 0.50, bottom = 0.98, left = 0.55, right = 0.99),
 +    CropRegion(top = 0.30, bottom = 0.88, left = 0.02, right = 0.30),
 +)
 +private val gtaAreaNames = listOf("1 · Altyazı", "2 · Sağ alt", "3 · Sol")
