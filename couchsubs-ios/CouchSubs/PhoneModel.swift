@@ -100,13 +100,8 @@ final class PhoneModel: ObservableObject {
                 let (pool, enabled) = (pool, settings.sharePool)
                 Task { await pool.setEnabled(enabled) }
             }
-            let translationChanged = settings.onlineTranslation != oldValue.onlineTranslation
-                || settings.onlineEngine != oldValue.onlineEngine || settings.geminiModel != oldValue.geminiModel
-                || settings.openAIModel != oldValue.openAIModel || settings.claudeModel != oldValue.claudeModel
-                || settings.deepSeekModel != oldValue.deepSeekModel
-                || settings.localAIBaseURL != oldValue.localAIBaseURL || settings.localAIModel != oldValue.localAIModel
-                || settings.aiInstruction != oldValue.aiInstruction || settings.geminiPaidTier != oldValue.geminiPaidTier
-            if translationChanged { Task { await refreshTranslatorStatus() } }
+            let change = PipelineChange(from: oldValue, to: settings)
+            if change.changesTranslatorStatus { Task { await refreshTranslatorStatus() } }
             if settings.readsGamePhone != oldValue.readsGamePhone { configureGamePhone() }
             if settings.readsGamePhone { showsGamePhoneHint = false }
             if settings.dubbing != oldValue.dubbing { dubbingSettingsChanged() }
@@ -115,11 +110,10 @@ final class PhoneModel: ObservableObject {
             if settings.misreadWaitMs != oldValue.misreadWaitMs || settings.partialWaitMs != oldValue.partialWaitMs {
                 pipeline?.applyWaits(from: settings)
             }
-            // "Yalnızca Oyun Paketi" değişti: hat yeniden kurulur (Mac ile aynı).
-            let packOnlyChanged = settings.usesPackOnlySubtitles != oldValue.usesPackOnlySubtitles
-            if isRunning, translationChanged || packOnlyChanged || settings.fastSubtitleDetection != oldValue.fastSubtitleDetection {
+            // Motor, oyunun dili ya da "Yalnızca Oyun Paketi" değişti: hat yeniden kurulur, bağlantı sürer (Mac ile aynı).
+            if isRunning, change.rebuildsPipeline {
                 makePipeline()
-                if packOnlyChanged {
+                if change.packOnly {
                     SubtitleLog.write("yalnızca oyun paketi: \(settings.usesPackOnlySubtitles ? "açık" : "kapalı")")
                 }
             }
@@ -219,6 +213,16 @@ final class PhoneModel: ObservableObject {
     @Published private(set) var sessionPackLines = 0
     /// Çevirinin başladığı an (çalışma ekranındaki süre).
     @Published private(set) var runningSince: Date?
+    /// "Bu telefonda" altyazı ekranı bu oturumda kendiliğinden açıldı.
+    private var subtitleScreenOpened = false
+
+    /// Altyazı yalnız bu telefondayken altyazı ekranı kendiliğinden açılsın mı: oturumda bir kez. Eskiden kapatılsa da ana
+    /// sekmeye her dönüşte yeniden açılıyordu. Deneme modunda örnek görüntü ana ekranda görünsün diye açılmaz.
+    func opensSubtitleScreen() -> Bool {
+        guard isRunning, !demoMode, settings.output == .computer, !subtitleScreenOpened else { return false }
+        subtitleScreenOpened = true
+        return true
+    }
 
     struct RecentLine: Identifiable, Equatable {
         let id: Int
@@ -271,6 +275,20 @@ final class PhoneModel: ObservableObject {
 
     /// Çeviri sürerken ekran kararmasın (iOS uygulamayı askıya alınca bağlantı da durur). Uygulama UIKit'e bağlar.
     var keepScreenAwake: (Bool) -> Void = { _ in }
+    private var awake = ScreenAwake()
+
+    /// TV'ye uygulama kurulurken ekran açık kalır. Kurulum bitince yalnız çeviri de sürmüyorsa bırakılır: eskiden kurulum
+    /// ekranı zamanlayıcıyı doğrudan açıyor, çeviri sürerken telefon kilitleniyordu.
+    func installStarted() {
+        awake.installStarted()
+        keepScreenAwake(awake.isOn)
+    }
+
+    func installEnded() {
+        awake.installEnded()
+        keepScreenAwake(awake.isOn)
+    }
+
     /// "Ekranı Karart" (#1584): ekranın parlaklığını okur ve yazar. Uygulama UIScreen'e bağlar; testlerde kayıt.
     var readBrightness: () -> Double? = { nil }
     var setBrightness: (Double) -> Void = { _ in }
@@ -406,7 +424,8 @@ final class PhoneModel: ObservableObject {
         let savedPlatform = defaults.string(forKey: XboxStoreKey.platform).flatMap(ConsolePlatform.init(rawValue:))
         platform = savedPlatform ?? .playstation
         // PS5'i önceden eşlenmiş kurulumlar PlayStation sayılır, yeniden sorulmaz.
-        platformChosen = savedPlatform != nil || accountId != nil || console != nil
+        let platformChosen = savedPlatform != nil || accountId != nil || console != nil
+        self.platformChosen = platformChosen
         xboxConsole = store.load(XboxConsole.self, for: XboxStoreKey.console)
         let xboxToken = XboxUserToken.parse(store.load(String.self, for: XboxStoreKey.userToken))
         xboxSignedIn = xboxToken != nil
@@ -428,12 +447,9 @@ final class PhoneModel: ObservableObject {
         if loaded?.autoScreenTextReset != true || loaded?.screenTextExtrasReset != true, let data = try? JSONEncoder().encode(curated) {
             defaults.set(data, forKey: StoreKey.settings)
         }
-        // "Şimdilik geç" ile PSN ve PS5 atlandıysa PS5'siz ana ekrana gidilir; altyazı hedefi seçilmediyse oradan sürer.
-        let skipped = defaults.bool(forKey: Self.setupSkippedKey)
-        let done = (skipped || accountId != nil && console != nil) && store.load(Bool.self, for: StoreKey.setupComplete) == true
-        let xboxReady = savedPlatform == .xbox && xboxToken != nil && store.load(XboxConsole.self, for: XboxStoreKey.console) != nil
-        let doneAny = (done || xboxReady && store.load(Bool.self, for: StoreKey.setupComplete) == true)
-        step = doneAny ? .done : skipped ? .output : .welcome
+        step = Self.launchStep(setupComplete: store.load(Bool.self, for: StoreKey.setupComplete) == true,
+                               platformChosen: platformChosen,
+                               skipped: defaults.bool(forKey: Self.setupSkippedKey))
         disabledPacks = Set(defaults.stringArray(forKey: Self.disabledPacksKey) ?? [])
         let testing = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if !testing {
@@ -481,12 +497,29 @@ final class PhoneModel: ObservableObject {
         }
     }
 
+    /// Açılıştaki kurulum adımı. Kurulum bir kez bittiyse ana ekran açılır; sonradan eksilen PSN girişi, PS5 eşleşmesi ya da
+    /// Microsoft girişi orada istenir (Android ile aynı). Eskiden PSN'den çıkan ya da Microsoft girişinin süresi dolan
+    /// kullanıcı sonraki açılışta "Hoş geldiniz"e düşüyordu. Konsol türü bilinmiyorsa (uygulama silinip yeniden kuruldu:
+    /// Anahtar Zinciri kalır, tercihler gider) kurulum yeniden sorulur. `skipped`: "Şimdilik geç" ile PSN ve PS5 atlandı;
+    /// altyazı hedefi seçilmediyse oradan sürer.
+    nonisolated static func launchStep(setupComplete: Bool, platformChosen: Bool, skipped: Bool) -> Step {
+        if setupComplete, platformChosen || skipped { return .done }
+        return skipped ? .output : .welcome
+    }
+
     // MARK: - Xbox (Beta)
 
+    /// Konsol türü seçildi. Çeviri sürerken değişirse eski konsolun oturumu kapanır; yeni konsol kuruluysa çeviri onunla
+    /// yeniden başlar (Mac ile aynı). Eskiden seçim değişiyor, eski oturum sürüyordu.
     func choosePlatform(_ value: ConsolePlatform) {
+        let changed = value != platform
+        let wasRunning = changed && isRunning && !demoMode
+        if wasRunning { stop() }
         platform = value
         platformChosen = true
         defaults.set(value.rawValue, forKey: XboxStoreKey.platform)
+        if changed { RemotePlayLog.write("Konsol türü: \(value == .xbox ? "Xbox (Beta)" : "PlayStation 5")") }
+        if wasRunning { Task { await start() } }
     }
 
     func chooseXbox(_ console: XboxConsole) {
@@ -494,8 +527,12 @@ final class PhoneModel: ObservableObject {
         store.save(console, for: XboxStoreKey.console)
     }
 
+    /// Microsoft'tan çıkış: süren Xbox oturumu durur, giriş bu telefondan silinir (Mac ile aynı).
     func signOutXbox() {
-        Task { await xboxAuth.signOut() }
+        if isXbox, isRunning, !demoMode { stop() }
+        let auth = xboxAuth
+        Task { await auth.signOut() }
+        store.remove(XboxStoreKey.userToken)
         xboxSignedIn = false
     }
 
@@ -507,6 +544,8 @@ final class PhoneModel: ObservableObject {
         accountId = nil
         console = nil
         hasLoginPasscode = false
+        // Konsol türü seçimi sorulmadan önceki kurulumlarda kayıtlı değildir; hesap da silinince kurulum baştan sorulmasın.
+        defaults.set(platform.rawValue, forKey: XboxStoreKey.platform)
         RemotePlayLog.write("PSN hesabından çıkıldı; PS5 eşleşmesi silindi")
     }
 
@@ -623,7 +662,15 @@ final class PhoneModel: ObservableObject {
         tvPairingRequest = nil
         tvPairingOpened = false
         subtitleAccessKey = key
-        startKeeper()
+        // Çeviri yokken TV açık tutulmaz: anahtar yenilenince TV kendiliğinden açılıyordu.
+        if isRunning { startKeeper() }
+    }
+
+    /// TV'de elle seçilen giriş (yalnız kayıtlı TV'den) "TV girişi" ayarına yazılır. Dört platformda aynı.
+    func tvInputChosen(_ port: Int, from host: String) {
+        guard SubtitleServer.isFromSavedTV(reporter: host, saved: tv?.host), settings.style.hdmiInput != port else { return }
+        settings.style.hdmiInput = port
+        SubtitleLog.write("TV girişi TV'de seçildi: HDMI \(port), ayara yazıldı")
     }
 
     private func attachServer() {
@@ -650,6 +697,10 @@ final class PhoneModel: ObservableObject {
         server.onTVAppVersion = { [weak self, weak server = self.server] version, host in
             let fromPlay = server?.tvAppFromPlay ?? false
             Task { @MainActor [weak self] in self?.tvAppReported(version, from: host, fromPlay: fromPlay) }
+        }
+        // Kullanıcı girişi TV'de kumandayla düzeltti: "TV girişi" ayarı da değişir, otomatik denemeler yazılmaz.
+        server.onTVInputChosen = { [weak self] port, host in
+            Task { @MainActor [weak self] in self?.tvInputChosen(port, from: host) }
         }
         shareLatestTVAppVersion()
 
@@ -811,6 +862,11 @@ final class PhoneModel: ObservableObject {
         InstallLog.shared.write(TVReach.pairDoneLine(tv, launched: pairing.launched))
         self.tv = tv
         store.save(tv, for: StoreKey.tv)
+        if let installed = installedTVApp, !tv.hasRecord(brand: installed.brand, host: installed.host) {
+            forgetInstalledTVApp()
+        } else if let update = tvAppUpdate, !tv.hasRecord(brand: update.brand, host: update.host) {
+            tvAppUpdate = nil
+        }
         // Samsung jetonla gelen bağlantıda jetonu yeniden göndermeyebilir; boş jeton saklı olanı silmez (#40).
         store.save(SamsungTokenHolder.keptToken(stored: savedKey, received: pairing.key), for: StoreKey.tvKey)
         tvKeySaved = true
@@ -843,6 +899,7 @@ final class PhoneModel: ObservableObject {
         tv = nil
         tvKeySaved = false
         tvAppMissing = false
+        forgetInstalledTVApp()
         tvNotResponding = false
         tvUnreachableHost = nil
         defaults.removeObject(forKey: Self.setupSkippedKey)
@@ -920,6 +977,7 @@ final class PhoneModel: ObservableObject {
         }
         startedAt = Date()
         runningSince = startedAt
+        subtitleScreenOpened = false
         recentLines = []
         subtitleOffTip.reset()
         updateSubtitleOffTip()
@@ -929,7 +987,8 @@ final class PhoneModel: ObservableObject {
         sessionLines = 0
         sessionPackLines = 0
         packInUse = nil
-        keepScreenAwake(true)
+        awake.translation(true)
+        keepScreenAwake(awake.isOn)
         // Görüntü çeviri "açık" sayılmadan geldiyse (deneme modu hemen bağlanır) kendiliğinden karartma şimdi.
         if sessionState == .streaming { autoDimIfWanted() }
         startHealth()
@@ -1090,7 +1149,8 @@ final class PhoneModel: ObservableObject {
         updateSubtitleOffTip()
         phoneHide()
         wakeScreen(.translationStopped)
-        keepScreenAwake(false)
+        awake.translation(false)
+        keepScreenAwake(awake.isOn)
         stopMarkTask?.cancel()
         stopMarkTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(SessionHealth.stopGrace))
@@ -2015,7 +2075,8 @@ final class PhoneModel: ObservableObject {
         // "Yalnızca Oyun Paketi" (#1431): deneme modunda kapalı (Mac ile aynı).
         let pipeline = SubtitlePipeline(reader: VisionReader(language: settings.sourceLanguage), translator: makeTranslator(),
                                         server: sender, scheduler: scheduler,
-                                        packOnly: !demoMode && settings.usesPackOnlySubtitles)
+                                        packOnly: !demoMode && settings.usesPackOnlySubtitles,
+                                        sourceLanguage: settings.sourceLanguage)
         // Altyazı alanında konuşan adıyla satır okundu: ekranda menü yok (#1240).
         pipeline.onDialogue = { [weak self] in self?.screenTextDetector?.noteDialogue(now: SubtitleStabilizer.uptimeMs()) }
         // Altyazı alanında menünün geçmiş listesi okundu: menü sürer, listeden bekletilen satır gönderilmez.
@@ -2230,7 +2291,8 @@ final class PhoneModel: ObservableObject {
 
     /// Ek alanlar aynı dil, motor ve paketlerle okunur; ayrı bir okuyucu ve çevirmenle (altyazının sırasını beklemez).
     private func makeRegionWatcher(packLookup: ((String) -> PackMatch?)?) -> RegionWatcher {
-        let watcher = RegionWatcher(reader: VisionReader(language: settings.sourceLanguage), translator: makeTranslator(), server: server)
+        let watcher = RegionWatcher(reader: VisionReader(language: settings.sourceLanguage), translator: makeTranslator(), server: server,
+                                    sourceLanguage: settings.sourceLanguage)
         watcher.packLookup = packLookup
         watcher.subtitleEcho = .shared
         // Ayarlar'daki ekran yazısı türleri (telefon, görev, yardım/eylemler, menüler, diğer).
@@ -2839,6 +2901,7 @@ final class PhoneModel: ObservableObject {
         let memory = screenMemory
         let server = self.server
         let phoneCard = settings.phoneMessagesPanel
+        let sourceLanguage = settings.sourceLanguage
         let panelScale = ScreenPhoneCard.textScale(fontSize: settings.style.fontSize)
         screenTask = Task { [weak self] in
             do {
@@ -2870,7 +2933,8 @@ final class PhoneModel: ObservableObject {
                 let echo = SubtitleEcho.shared
                 let reading = echo.filter(read, geometry: echo.hasRecent)
                 let items = try await ScreenTranslation.translate(reading, using: translator, frame: frame, memory: memory,
-                                                                  phoneCard: phoneCard, panelScale: panelScale) { @MainActor shown in
+                                                                  phoneCard: phoneCard, panelScale: panelScale,
+                                                                  sourceLanguage: sourceLanguage) { @MainActor shown in
                     // Ana iş parçacığında: sonuçlar @Published alanlara yazılır (arka iş parçacığından yazınca SwiftUI uyarıyordu).
                     // İzlemenin yenilemesinde aynı çeviriler yeniden gönderilmez (TV'de kart yeniden çizilmesin).
                     guard !Task.isCancelled, !(refresh && self?.screenShown == shown) else { return }
@@ -3163,6 +3227,7 @@ final class PhoneModel: ObservableObject {
         guard let bundled = TVPackages.version(for: target.0) else { return }
         checkingTVApp = true
         tvAppCheckedAt = Date()
+        let savedTV = tv
         defer { checkingTVApp = false }
         let version: String
         switch await TVAppVersionCheck.check(brand: target.0, host: target.1, port: target.2) {
@@ -3173,6 +3238,8 @@ final class PhoneModel: ObservableObject {
             return
         case .version(let value): version = value
         }
+        // Denetim sürerken başka TV seçildiyse eski TV'nin sürümü yeni TV'nin kaydı olmaz.
+        guard tv?.brand == savedTV?.brand, tv?.host == savedTV?.host else { return }
         if Versions.isNewer(bundled, than: version) {
             tvAppUpdate = TVAppUpdate(brand: target.0, host: target.1, port: target.2, installed: version, bundled: bundled)
         } else {
@@ -3266,16 +3333,34 @@ final class PhoneModel: ObservableObject {
         tvAppStaleRunning = running
     }
 
-    /// Telefondan kurulum ya da sürüm denetimi bitti: TV hatırlanır. Android TV onaysız eşlendiği için altyazı hedefi olur.
     /// Android TV uygulaması TV'nin Play Store'undan kuruldu (kurulum ekranındaki önerilen yol, 22 Ara): telefon TV'ye bağlanıp
-    /// kurmadı, TV kaydı yok. Altyazı TV'ye gider; TV uygulaması telefonu ağda kendisi bulur ve eşleşmek ister. Android'deki
-    /// TvAppUpdate.installedFromStore ile aynı.
-    func tvAppInstalledFromStore() {
+    /// kurmadı. "TV'm listede yok › Android TV" gibi adressiz Android TV kaydı oluşur; kayıt yokken "Devam" ve "Çeviriyi
+    /// Başlat" kapalı kalıyor, sunucu açılmadığı için TV de telefonu bulamıyordu (1.0.31). Kayıtlı Android TV korunur.
+    /// Sunucu açılamazsa hata fırlatır. Android'deki TvAppUpdate.installedFromStore ile aynı.
+    func tvAppInstalledFromStore() async throws {
         InstallLog.shared.write("TV kurulumu (Android TV): kullanıcı TV uygulamasını TV'nin Play Store'undan kurdu")
+        if let record = PairedTV.storeInstallRecord(saved: tv, hasKey: tvKeySaved) {
+            try await pair(record)
+            tvNotResponding = false
+            tvUnreachableHost = nil
+            if keeper != nil {
+                // Çeviri sürüyorsa eski TV'nin bekçisi bırakılır.
+                keeper?.stop()
+                keeper = nil
+                startKeeper()
+            }
+        } else {
+            try await startServer()
+        }
         tvAppMissing = false
         if !settings.output.showsOnTV { settings.output = .tv }
+        // TV'de CouchSubs şimdi açılıyor: eşleşme iki dakika açık kalır, TV'nin kodu bu telefonda onaylanır.
+        server.pairing.open()
+        tvPairingOpened = true
+        syncTVPairing()
     }
 
+    /// Telefondan kurulum ya da sürüm denetimi bitti: TV hatırlanır. Android TV onaysız eşlendiği için altyazı hedefi olur.
     func tvAppInstalled(brand: TVBrand, host: String, port: UInt16?, version: String) async {
         // LG: kurulum (ya da kapat-aç) açık uygulamayı kapatıp açtı; açılan uygulamanın bildirdiği sürüm denetlenir.
         if brand == .lg {
@@ -3328,6 +3413,17 @@ final class PhoneModel: ObservableObject {
     func androidTVPortChanged(host: String, port: UInt16) {
         guard let installed = installedTVApp, installed.brand == .androidTV, installed.host == host, installed.port != port else { return }
         saveInstalledTVApp(InstalledTVApp(brand: installed.brand, host: host, port: port, version: installed.version))
+    }
+
+    /// Başka bir TV seçildi ya da kurulum sıfırlandı: önceki TV'deki uygulamanın kaydı ve ona ait öneriler bırakılır. Eskiden
+    /// kayıt kalıyor, sürüm denetimi, güncelleme önerisi ve kurulum ekranı eski TV'ye bakıyordu.
+    private func forgetInstalledTVApp() {
+        installedTVApp = nil
+        defaults.removeObject(forKey: StoreKey.tvAppInstalled)
+        tvAppUpdate = nil
+        tvAppStaleRunning = nil
+        lgRunningCheck = nil
+        tvAppCheckedAt = nil
     }
 
     private func saveInstalledTVApp(_ value: InstalledTVApp) {

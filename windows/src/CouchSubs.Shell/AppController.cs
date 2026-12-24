@@ -182,6 +182,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         if (settings.ActiveAreaProfile is not null || settings.GeneralAreas is not null) settings = settings.WithGeneralAreas();
         services.Translation.SelectCpuThreads(settings.CpuTranslationThreads);
         services.Translation.SelectDevice(settings.TranslationDevice);
+        disabledPacks = [.. store.Load<string[]>(StoreKeys.DisabledPacks) ?? []];
         // Listede olmayan model varsayılana döndüyse ayar hemen kaydedilir.
         if (settings != loaded) settingsStore.Save(settings);
         var paired = tv is not null && store.Load<string>(StoreKeys.TvKey) is not null;
@@ -224,6 +225,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.ScreenGone += OnScreenGone;
         server.LegacyClientConnected += OnLegacyClient;
         server.TvAppVersionReported += OnTvAppVersion;
+        server.TvInputChosen += OnTvInputChosen;
         server.PairingRequested += OnPairingRequest;
         server.TvStale += OnTvStale;
         server.ViewerConnected += OnViewerConnected;
@@ -241,6 +243,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.ScreenGone -= OnScreenGone;
         server.LegacyClientConnected -= OnLegacyClient;
         server.TvAppVersionReported -= OnTvAppVersion;
+        server.TvInputChosen -= OnTvInputChosen;
         server.PairingRequested -= OnPairingRequest;
         server.TvStale -= OnTvStale;
         server.ViewerConnected -= OnViewerConnected;
@@ -338,6 +341,39 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // Eşli TV yanıt vermiyorsa kart bunu söyler (adres değişmiş olabilir); önceden düğme hiçbir şey göstermiyordu.
         await EnsureTvReachableAsync();
     }
+    private CancellationTokenSource? pairingHold;
+    private int pairingHolders;
+    /// <summary>
+    /// Kurulumun TV adımı ekrandayken sunucu ve eşleştirme açık tutulur, iki dakikalık süre yenilenir: TV'de CouchSubs
+    /// açılınca kodu "TV'de görünen kod" kartına gelir. Eskiden bu adımda eşleştirmeyi açan yoktu; TV 409 alıp kod
+    /// göstermiyordu. Kodu yine kullanıcı onaylar (Mac ile aynı).
+    /// </summary>
+    public async Task HoldTvPairingAsync()
+    {
+        // Adıma hızlıca geri dönülünce yeni ekran eskisi kalkmadan açılabilir; son ekran kalkınca kapanır.
+        pairingHolders++;
+        if (pairingHold is not null) return;
+        var hold = pairingHold = new CancellationTokenSource();
+        try { await StartServerAsync(); }
+        catch (SocketException error) { SubtitleLog.Write($"TV eşleştirme sunucusu açılamadı: {error.SocketErrorCode}"); }
+        if (hold.IsCancellationRequested) return;
+        SubtitleLog.Write($"TV eşleştirme açık (kurulumun TV adımı); port={ServerPort}");
+        while (!hold.IsCancellationRequested)
+        {
+            server.Pairing.Open();
+            try { await Task.Delay(SubtitlePairing.RenewEvery, hold.Token); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    /// <summary>TV adımından çıkıldı: yeni eşleşme isteği alınmaz; bekleyen istek sonraki adımlarda da onaylanabilir.</summary>
+    public void ReleaseTvPairing()
+    {
+        if (pairingHolders == 0 || --pairingHolders > 0 || pairingHold is not { } hold) return;
+        pairingHold = null;
+        hold.Cancel();
+        server.Pairing.CloseWindow();
+    }
     public bool LegacyTvWarning => server.HasLegacyClient;
     public string ObsAddress => $"http://localhost:{ServerPort}/obs?k={server.AccessKey}";
 
@@ -352,6 +388,17 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     {
         var fromPlay = server.TvAppFromPlay;
         post(() => TvAppReported(version, host, fromPlay));
+    }
+
+    private void OnTvInputChosen(int input, string host) => post(() => TvInputChosen(input, host));
+
+    /// <summary>TV'de elle seçilen giriş (yalnız kayıtlı TV'den) "TV girişi" ayarına yazılır; TV'nin otomatik denemeleri
+    /// yazılmaz. Dört platformda aynı.</summary>
+    public void TvInputChosen(int input, string host)
+    {
+        if (!SubtitleServer.IsFromSavedTv(host, tv?.Host) || settings.Style.HdmiInput == input) return;
+        TryHdmiInput(input, confirmed: true);
+        SubtitleLog.Write($"TV girişi TV'de seçildi: HDMI {input}, ayara yazıldı");
     }
 
     /// <summary>
@@ -755,6 +802,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             FrameSource.CaptureWindow => "OBS projector or game window",
             _ => "The PS5 (second account)",
         }];
+    /// <summary>Bağlantı Testi'nin ilk satırı: başlığın metin anahtarı ve kaynağın adı (Mac TryItStep ile aynı).</summary>
+    public (string TitleKey, string Name) TestedSource => (
+        ReadsCaptureWindow || ReadsRemotePlayWindow ? "Game Window" : IsXbox ? "Xbox · Beta" : "PS5 Connection",
+        !IsXbox && !ReadsCaptureWindow && !ReadsRemotePlayWindow && console is { } saved
+            ? string.IsNullOrEmpty(saved.Name) ? ConsoleNames.Title(saved.Kind) : saved.Name
+            : PictureSourceTitle ?? "");
     public bool HasXboxAccount => xboxToken is not null;
     public XboxConsole? SelectedXboxConsole => xboxConsole;
     public void SelectConsoleKind(GameConsoleKind kind)
@@ -1232,7 +1285,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     public string MetricsText { get => metricsText; private set => Set(ref metricsText, value); }
     /// <summary>Çevrilen satırlar, en yenisi başta (bu ve önceki oturumlar). Değişince bu özellik bildirilir.</summary>
     public IReadOnlyList<SubtitleHistory.Entry> History => [.. history.Entries];
-    public TranslatorStatus TranslatorStatus { get => translatorStatus; private set => Set(ref translatorStatus, value); }
+    public TranslatorStatus TranslatorStatus { get => translatorStatus; private set => Set(ref translatorStatus, value, [nameof(TranslatorNeedsWarning)]); }
+    /// <summary>Motorun art arda çeviremediği satırlar; "çeviri yok" uyarısı buna göre gösterilir.</summary>
+    private readonly TranslatorGap translatorGap = new();
+    /// <summary>
+    /// Ana ekran çeviri motorunun çalışmadığını söylesin mi: "Yalnızca Oyun Paketi"nde ve satırlar paketten gelirken söylemez
+    /// (<see cref="TranslatorGap"/>; Mac translatorNeedsWarning ile aynı). Durum, ayar, paketler ya da satır sonucu değişince bildirilir.
+    /// </summary>
+    public bool TranslatorNeedsWarning =>
+        translatorGap.NeedsWarning(TranslatorStatus, settings.UsesPackOnlySubtitles(), PacksActive && installedPacks.Count > 0);
+    /// <summary>Ücretsiz çeviri bu bilgisayarda çalışabilir durumda mı (model kurulu, motor açılabildi). Çevrimiçi motor açıkken
+    /// <see cref="TranslatorStatus"/> ücretsiz motoru söylemez; "bu arada ücretsiz çeviri kullanılıyor" metni buna bakar.</summary>
+    public bool FreeTranslationWorks => ModelInstalled && !services.Translation.EngineFailed;
     private bool gpuFallbackWarning;
     /// <summary>CUDA kullanılamadığı için ücretsiz çeviri CPU'da çalışıyor.</summary>
     public bool GpuFallbackWarning { get => gpuFallbackWarning; private set => Set(ref gpuFallbackWarning, value); }
@@ -1398,6 +1462,9 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             consoleKindLocked = true;
             store.Save(StoreKeys.ConsoleKindLocked, true);
             Changed(nameof(ConsoleKindLocked));
+            // Konsol seçildi: görüntü o konsoldan okunur. Önceki kurulumdan kalan Remote Play ya da OBS penceresi seçimi
+            // kalırsa kurulum bitince eşleşen konsol hiç kullanılmıyordu (Mac ile aynı).
+            Settings = IsXbox ? settings with { XboxFrameSource = XboxFrameSource.Xbox } : settings with { FrameSource = FrameSource.Ps5 };
         }
         // Ayarlar'dan Xbox bağlanırken Xbox seçilince kurulumun geri kalanı atlanır.
         if (linkingXbox && step == OnboardingStep.Console)
@@ -2609,7 +2676,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// Ana ekrandaki "TV'de dene": çeviri başlamadıysa altyazı sunucusu da açılır (TV uygulaması ona bağlanabilsin),
     /// sonra deneme altyazısı gönderilir. Port açılamazsa yalnız bilgisayar ekranındaki pencereye gider.
     /// </summary>
-    public async Task SendTestSubtitleAsync()
+    /// <returns>Yazı gitmesi gereken yere gitti mi: TV'de gösterilecekse TV uygulaması bağlı mı (Mac testSubtitle ile aynı).</returns>
+    public async Task<bool> SendTestSubtitleAsync()
     {
         try { await StartServerAsync(); } catch (SocketException) { }
         // Çeviri sürmüyorken TV'nin eşleştirme isteği (TV 0.9.34+) reddediliyordu: Android TV anahtarı başlatma yoluyla
@@ -2628,6 +2696,124 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             await WaitForTvForTestAsync(TestPairWait);
         TestTvNotConnected = ShowsOnTv && HasTv && server.ConnectedClients == 0;
         SendTestSubtitle();
+        // TV eşli değilse ve yazı bilgisayarda da görünüyorsa TV beklenmez.
+        var expectsTv = ShowsOnTv && (HasTv || !ShowsOnComputer);
+        return !expectsTv || server.ConnectedClients > 0;
+    }
+
+    /// <summary>TV uygulaması denemede bağlanmadı (Ayarlar › Cihazlar › TV ve Bağlantı Testi aynı metni gösterir).</summary>
+    public const string TvDidNotConnect = "The TV app did not connect. Make sure the TV is on and on the same network, then try again.";
+
+    // --- Bağlantı Testi ---
+
+    /// <summary>Kurulumun son adımındaki "Bağlantı Testi"nin sonuçları; adım açılınca sıfırlanır.</summary>
+    public ConnectionTest ConnectionTest { get => connectionTest; private set => Set(ref connectionTest, value); }
+    private ConnectionTest connectionTest = new();
+    public bool TestingConnection { get => testingConnection; private set => Set(ref testingConnection, value); }
+    private bool testingConnection;
+
+    public void ResetConnectionTest()
+    {
+        if (!testingConnection) ConnectionTest = new ConnectionTest();
+    }
+
+    /// <summary>
+    /// Sırayla dener: konsola (ya da pencereye) ulaşılıyor mu, çeviri çalışıyor mu, deneme altyazısı gösteriliyor mu
+    /// (Mac runConnectionTest ile aynı). Bir adımın hatası sonrakileri durdurmaz.
+    /// </summary>
+    public async Task RunConnectionTestAsync()
+    {
+        if (testingConnection) return;
+        TestingConnection = true;
+        try
+        {
+            ConnectionTest = new ConnectionTest { Picture = TestOutcome.Running };
+            var picture = await TryPart("görüntü", PictureTestProblemAsync);
+            ConnectionTest = ConnectionTest with { Picture = picture, Translation = TestOutcome.Running };
+            var translation = await TryPart("çeviri", TranslationTestProblemAsync);
+            ConnectionTest = ConnectionTest with { Translation = translation, Subtitle = TestOutcome.Running };
+            var subtitle = await TryPart("altyazı", async () => await SendTestSubtitleAsync() ? null : text[TvDidNotConnect]);
+            ConnectionTest = ConnectionTest with { Subtitle = subtitle };
+        }
+        finally { TestingConnection = false; }
+    }
+
+    private async Task<TestOutcome> TryPart(string part, Func<Task<string?>> run)
+    {
+        try { return TestOutcome.Of(await run()); }
+        catch (Exception error)
+        {
+            SubtitleLog.Write($"bağlantı testi ({part}): {error.GetType().Name}: {error.Message}");
+            return TestOutcome.Of(text["Something went wrong. Try again."]);
+        }
+    }
+
+    /// <summary>Görüntünün kaynağına ulaşılamıyorsa nedeni; ulaşılıyorsa null. Konsol dinlenme modundaysa da ulaşılmıştır
+    /// (çeviri başlayınca uyandırılır).</summary>
+    private async Task<string?> PictureTestProblemAsync()
+    {
+        if (isRunning && !demoMode)
+        {
+            if (sessionState.Phase == SessionPhase.Streaming) return null;
+            if (sessionState.Phase == SessionPhase.Disconnected) return Ps5StatusText;
+        }
+        if (ReadsCaptureWindow)
+        {
+            var target = settings.CaptureWindow;
+            var open = target is { ProcessName.Length: > 0, Title.Length: > 0 } && AvailableCaptureWindows().Any(window =>
+                window.Title == target.Title && string.Equals(window.ProcessName, target.ProcessName, StringComparison.OrdinalIgnoreCase));
+            return open ? null : CaptureWindowStatusText(SessionState.Connecting, running: true, text, target);
+        }
+        if (ReadsRemotePlayWindow)
+            return !RemotePlayMissing && services.RemotePlayWindowOpen(settings.RemotePlayApp) ? null
+                : WindowStatusText(SessionState.Connecting, running: true, text, installed: !RemotePlayMissing);
+        if (IsXbox)
+        {
+            try
+            {
+                var found = await DiscoverXboxConsolesAsync();
+                return found.Any(item => item.Id == xboxConsole?.Id && item.StreamingEnabled) ? null
+                    : text["Can't reach your Xbox. Make sure it's on and remote play is enabled in Settings › Devices & connections › Remote features, then start translation again."];
+            }
+            // Giriş süresi doldu, ağ yok…: metin Xbox adımındaki ile aynı (hizmet yerelleştirilmiş ileti verir).
+            catch (Exception error) when (error.Message.Length > 0) { return error.Message; }
+        }
+        if (console is not { } saved) return text["Not connected"];
+        // Tek aramada yanıt kaçabildiği için bir kez daha aranır (Mac ve iPhone'daki arama gibi).
+        for (var attempt = 0; attempt < 2; attempt++)
+            if (await services.ConsoleAnswersAsync(saved)) return null;
+        return ConsoleNames.Named(saved.Kind, text["The PS5 is not answering. Make sure it is on and on the same network as this device."]);
+    }
+
+    /// <summary>
+    /// Seçilen motor örnek satırı çeviremiyorsa nedeni; çeviriyorsa null. Çevrimiçi motorda hizmete gerçekten sorulur
+    /// (Ayarlar'daki "Dene" ile aynı istek), ücretsiz motorda bir cümle çevrilir.
+    /// </summary>
+    private async Task<string?> TranslationTestProblemAsync()
+    {
+        if (settings.UsesPackOnlySubtitles()) return installedPacks.Count == 0 ? text["No game pack is installed."] : null;
+        RefreshTranslatorStatus();
+        if (OnlineTranslationActive)
+        {
+            var engine = settings.OnlineEngine;
+            var state = engine == TranslationEngine.DeepL ? (await CheckDeepLKeyAsync()).State
+                : engine == TranslationEngine.Local ? (await TestLocalAiAsync()).State
+                : engine.Provider() is { } provider ? (await TestAiKeyAsync(provider)).State
+                : OnlineKeyState.Valid;
+            return state == OnlineKeyState.Valid ? null : state.Describe(engine, text, settings.LocalAiServer);
+        }
+        if (TranslatorStatus == TranslatorStatus.Ready)
+        {
+            var translator = MakeEngineTranslator();
+            try { await Task.Run(() => translator.TranslateAsync("Let me know when you're ready. We're leaving.")); }
+            catch (TranslatorException error) { TranslatorStatus = error.Status; }
+        }
+        return TranslatorStatus switch
+        {
+            TranslatorStatus.Ready => null,
+            TranslatorStatus.NeedsDownload => text["The free translation isn't downloaded yet."],
+            _ => text["The free translation engine could not start on this computer."] + " " + text["Choose Gemini (free) or DeepL in Settings › Translation."],
+        };
     }
 
     /// <summary>
@@ -2769,7 +2955,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             }
             catch (TranslatorException error)
             {
-                post(() => TranslatorStatus = error.Status);
+                post(() => TranslatorStatus = TranslatorGap.After(error.Status, OnlineTranslationActive));
                 return (ExtraRegionOutcome.TranslatorUnavailable, null);
             }
             catch
@@ -2898,7 +3084,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 screenItems = shown;
                 screenShownUntil = DateTime.UtcNow.AddMilliseconds(milliseconds);
             }, work.Token, frame, memory, phoneCard: settings.PhoneMessagesPanel,
-                panelScale: ScreenPhoneCard.TextScale(settings.Style.FontSize));
+                panelScale: ScreenPhoneCard.TextScale(settings.Style.FontSize), sourceLanguage: settings.SourceLanguage);
             if (!refresh) SubtitleLog.Write(ScreenTranslateLog.Done(items.Count, Elapsed(), reader.GetType().Name));
             if (!refresh) server.Clear();
             if (items.Count == 0)
@@ -2918,7 +3104,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         catch (TranslatorException error)
         {
             if (!refresh) SubtitleLog.Write(ScreenTranslateLog.Failed($"{error.GetType().Name}: {error.Message}", Elapsed()));
-            post(() => TranslatorStatus = error.Status);
+            post(() => TranslatorStatus = TranslatorGap.After(error.Status, OnlineTranslationActive));
             // İzlemenin yenilemesi başarısızsa eski kart kalır; aynı görüntü yeniden denenmez.
             if (refresh) _ = FollowPhoneAsync(frame);
             else ShowScreenFailure(error, translator);
@@ -3074,7 +3260,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         server.Clear();
     }
 
-    /// <summary>Kurulumu baştan başlatır (kayıtlı her şeyi siler).</summary>
+    /// <summary>Kurulumu baştan başlatır: konsol, hesap ve TV eşleşmesi silinir, görüntü kaynağı konsola döner; öteki ayarlar kalır.</summary>
     public void ResetSetup()
     {
         Stop();
@@ -3092,6 +3278,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         tv = null;
         tvAppMissing = false;
         TvApp = TvAppState.Unknown;
+        // Görüntü kaynağı da başa döner: pencere seçili kalınca yarıda kapatılan yeni kurulum açılışta bitmiş sayılıyordu.
+        Settings = settings with { FrameSource = FrameSource.Ps5, XboxFrameSource = XboxFrameSource.Xbox };
         Step = OnboardingStep.Welcome;
         Changed(nameof(HasAccount), nameof(Console), nameof(ConsoleKind), nameof(ConsoleKindLocked), nameof(IsXbox), nameof(ConsoleTitle), nameof(HasXboxAccount),
             nameof(SelectedXboxConsole), nameof(StepCount), nameof(StepNumber), nameof(Ps5StatusText), nameof(Tv), nameof(CanReinstallTvApp), nameof(CanReconnectTv), nameof(CanChangeTv), nameof(HasTv), nameof(NeedsTv), nameof(CanStart), nameof(HasLoginPasscode));
@@ -3145,6 +3333,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             MetricsText = "";
             framesSince = null;
             sawLineThisRun = false;
+            CountTranslated();
             ShowsSubtitleOffTip = false;
             ShowsGamePhoneHint = false;
             lock (gamePhoneHint) gamePhoneHint.Reset();
@@ -3154,7 +3343,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 + $"motor: {(OnlineTranslationActive ? settings.OnlineEngine.ToString() : "ücretsiz")}, seçilen motor: {settings.Engine}, "
                 + $"yalnızca oyun paketi: {(!demoMode && settings.UsesPackOnlySubtitles() ? "açık" : "kapalı")}, "
                 + $"görüntü: {(demoMode ? "deneme modu" : readsCapture ? IsXbox ? "seçilen pencere (Xbox, bağlanılmaz)" : "seçilen pencere" : IsXbox ? "Xbox" : readsWindow ? "Remote Play penceresi" : "PS5")}"
-                + $", {ocrSummary}, {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}, {SessionSummary.Packs(settings)}");
+                + $", {SessionSummary.Output(settings)}, {ocrSummary}, {SessionSummary.ScreenText(settings)}, {SessionSummary.ScreenTextKinds(settings)}, {SessionSummary.Packs(settings)}");
             // Dinlenen port her oturumda günlüğe (#1709: 8787 başka uygulamadaydı, günlükte görünmüyordu).
             SubtitleLog.Write(serverStarted ? PortLogLine() : "Altyazı sunucusu açılamadı; TV bağlanamaz");
 
@@ -3189,6 +3378,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 stream = MakeConsoleStream();
             }
             sessionIsConsole = !demoMode && !readsWindow && !readsCapture;
+            windowPicture.Restart();
+            sessionReadsWindow = readsWindow || readsCapture;
             Attach(stream);
             // Oturum başlamadan atanır: bağlanır bağlanmaz gelen durum "eski oturumun" sayılıp atılmasın (bkz. Attach).
             session = stream;
@@ -3411,6 +3602,22 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     /// </summary>
     public void StopForRestart() => _ = StopSession(closeTvApp: false);
 
+    /// <summary>Son kapatılan oturumun konsoldaki bağlantısının gerçekten kapanması (<see cref="IStreamSession.Closed"/>).</summary>
+    private Task sessionClosed = Task.CompletedTask;
+
+    /// <summary>
+    /// Uygulama kapanmadan PS5 oturumunun kapanması için en çok bu kadar beklenir (Mac StreamSession.stopAndWait). Oturum
+    /// arka planda kapanır; süreç hemen biterse PS5 bağlantıyı açık sanıyor, sonraki açılışta bir süre "Uzaktan Oynatma
+    /// kullanımda" diyordu.
+    /// </summary>
+    public static readonly TimeSpan SessionCloseLimit = TimeSpan.FromSeconds(1.5);
+
+    private void WaitForSessionClose()
+    {
+        try { sessionClosed.Wait(SessionCloseLimit); }
+        catch (AggregateException) { }
+    }
+
     /// <summary>Oturumu bitirir; TV uygulamasına çıkış gönderildiyse mesajın yazılmasını bekleyen görevi döner.</summary>
     private Task StopSession(bool closeTvApp)
     {
@@ -3425,9 +3632,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         stoppedKeeper?.Stop();
         OpenProblem = null;
         var exiting = closeTvApp && stoppedKeeper is not null ? server.ExitTvApp() : Task.CompletedTask;
-        session?.Stop();
-        session?.Dispose();
-        session = null;
+        if (session is { } ending)
+        {
+            ending.Stop();
+            ending.Dispose();
+            sessionClosed = sessionClosed.IsCompleted ? ending.Closed : Task.WhenAll(sessionClosed, ending.Closed);
+            session = null;
+        }
         UpdateGameProbe(connected: false);
         StopGameSense();
         EndGameAreas();
@@ -3607,6 +3818,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     private readonly ReconnectOffer reconnectOffer = new();
     /// <summary>Bu çeviri PS5'e ya da Xbox'a doğrudan bağlanıyor (Remote Play ya da seçilen pencereden okumuyor).</summary>
     private bool sessionIsConsole;
+    /// <summary>Görüntü bu bilgisayardaki bir pencereden okunuyor (<see cref="windowPicture"/>); kare iş parçacığından da okunur.</summary>
+    private volatile bool sessionReadsWindow;
 
     private void UpdateReconnectOffer() =>
         OffersReconnect = isRunning && !demoMode && sessionIsConsole && session is not null
@@ -3704,11 +3917,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         services.Translation.EngineFailure -= OnEngineFailure;
         services.Translation.GpuFallback -= OnGpuFallback;
         if (services.Xbox is { } xbox) xbox.TokenUpdated -= OnXboxTokenUpdated;
+        pairingHold?.Cancel();
         var exiting = StopSession(closeTvApp: true);
         if (services.Xbox is IDisposable disposableXbox) disposableXbox.Dispose();
         // Sunucu kapanmadan TV'ye çıkış mesajı yazılsın; TV yanıt vermiyorsa kapanış en çok bir saniye bekler.
         try { exiting.Wait(TimeSpan.FromSeconds(1)); }
         catch (AggregateException) { }
+        WaitForSessionClose();
         server.Dispose();
         poolTimer?.Dispose();
         packTimer?.Dispose();
@@ -3731,7 +3946,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
     // --- Oyun paketleri ve ortak havuz ---
 
     /// <summary>Ayarlarda listelenen paketler (açılışta arka planda yüklenince dolar).</summary>
-    public IReadOnlyList<GamePackLibrary.Info> InstalledPacks { get => installedPacks; private set => Set(ref installedPacks, value); }
+    public IReadOnlyList<GamePackLibrary.Info> InstalledPacks { get => installedPacks; private set => Set(ref installedPacks, value, [nameof(TranslatorNeedsWarning)]); }
 
     /// <summary>Paketler arayüz iş parçacığının dışında yeniden okunur (bütün paketleri çözmek saniyeler sürebilir; CS-E4NP92).</summary>
     public async Task ReloadGamePacks()
@@ -3742,6 +3957,65 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             packs.Reload();
             return packs.Packs;
         });
+    }
+
+    /// <summary>Kapatılan paketler; değişince küme yenisiyle değiştirilir (okuma hattı başka iş parçacığında bakar).</summary>
+    private volatile HashSet<string> disabledPacks = [];
+
+    /// <summary>Raftaki paket açık mı: oyunun asıl paketi ve "(ek satırlar)" paketi birlikte açılır ya da kapanır.</summary>
+    public bool PackEnabled(PackShelfItem pack) => !pack.PackIds.Any(disabledPacks.Contains);
+
+    /// <summary>Paketi açar ya da kapatır (iPhone setPacks ile aynı); kapalı paketin satırları çeviri motoruna gider.</summary>
+    public void SetPack(PackShelfItem pack, bool on)
+    {
+        SaveDisabledPacks(on ? disabledPacks.Except(pack.PackIds) : disabledPacks.Union(pack.PackIds));
+        SubtitleLog.Write($"paket {(on ? "açıldı" : "kapatıldı")}: {string.Join(", ", pack.PackIds)}");
+        // Ekranda duran görev ve ipuçları da yeni duruma göre yeniden çevrilir (oyun değişince olduğu gibi).
+        regionWatcher?.Reset();
+        Changed(nameof(InstalledPacks));
+    }
+
+    private void SaveDisabledPacks(IEnumerable<string> ids)
+    {
+        disabledPacks = [.. ids];
+        try
+        {
+            store.Save(StoreKeys.DisabledPacks, disabledPacks.Order(StringComparer.Ordinal).ToArray());
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Dosya o an kilitli: seçim bu oturumda geçerli kalır.
+            SubtitleLog.Write($"kapalı paket listesi kaydedilemedi ({error.GetType().Name})");
+        }
+    }
+
+    /// <summary>Pakette içe aktarılmış (silinebilir) bir dosya var mı.</summary>
+    public bool CanDeletePack(PackShelfItem pack) =>
+        services.GamePacks?.Folder is { } folder && pack.PackIds.Any(id => GamePackImporter.IsImported(id, folder));
+
+    /// <summary>İçe aktarılan paketi siler ve paketleri yeniden okur. Yeniden içe aktarılırsa açık gelir.</summary>
+    /// <exception cref="IOException">Dosya silinemedi (kullanımda).</exception>
+    /// <exception cref="UnauthorizedAccessException">Silme izni yok.</exception>
+    public async Task DeletePackAsync(PackShelfItem pack)
+    {
+        if (services.GamePacks?.Folder is not { } folder) return;
+        var imported = pack.PackIds.Where(id => GamePackImporter.IsImported(id, folder)).ToList();
+        if (imported.Count == 0) return;
+        await Task.Run(() => imported.ForEach(id => GamePackImporter.Remove(id, folder)));
+        SaveDisabledPacks(disabledPacks.Except(imported));
+        SubtitleLog.Write($"içe aktarılan paket silindi: {string.Join(", ", imported)}");
+        await ReloadGamePacks();
+    }
+
+    /// <summary>
+    /// Açık paketlerde arama. Paketler tek sözlükte birleştiği için eşleşmeyi veren paket bulanık aramanın kapsamından
+    /// (son tam eşleşmenin paketi) okunur; o paket kapalıysa satır motorla çevrilir (iPhone connectPacks ile aynı).
+    /// </summary>
+    private PackMatch? FindInEnabledPacks(string line)
+    {
+        var found = services.FindInPacks(line);
+        return found is null || disabledPacks.Count == 0 || services.GamePacks?.SearchScope is not { } scope || !disabledPacks.Contains(scope)
+            ? found : null;
     }
 
     /// <summary>Oynanan oyunun adı (bilinmiyorsa null): ana ekrandaki "Oynanan oyun: X · Değiştir".</summary>
@@ -4279,18 +4553,18 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             target.PackLookup = null;
             return;
         }
-        target.PackLookup = PacksActive ? services.FindInPacks : null;
+        target.PackLookup = PacksActive ? FindInEnabledPacks : null;
     }
 
     /// <summary>
     /// Paketler kapalıyken motorla çevrilen satır pakette yalnız oyunu tanımak için aranır (çeviri paketten gelmez): satır
     /// yalnız tek bir oyunun paketinde varsa o pakete bir oy (<see cref="GameSense.NoteLine"/>). #1443: paketler kapalı ve PS5
     /// çalışan oyunu bildirmeyince oyun hiç tanınmıyor, GTA 6 telefonu hiç aranmıyordu (Mac, iPhone ve Android ile aynı).
-    /// Paketler açıkken motordan gelen satır pakette yoktur: oy yok.
+    /// Paketler açıkken motordan gelen satır pakette yoktur: oy yok (kapatılan paketin satırı oyunu yine tanıtır).
     /// </summary>
     private GamePackLibrary.Info? IdentifyFromPacks(string source)
     {
-        if (PacksActive || demoMode || services.GamePacks is not { } packs) return null;
+        if (PacksActive && disabledPacks.Count == 0 || demoMode || services.GamePacks is not { } packs) return null;
         packs.TakeDistinctiveHit();
         return services.FindInPacks(source) is null ? null : packs.TakeDistinctiveHit();
     }
@@ -4302,11 +4576,11 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         target.CleanWait = Math.Clamp(settings.PartialWaitMs, 0, 2000);
     }
 
-    /// <summary>Pakette olmayan İngilizce satır havuza önerilir (paketler kapalıysa da yalnız hiçbir pakette olmayanlar).</summary>
+    /// <summary>Pakette olmayan İngilizce satır havuza önerilir (paketler ya da o paket kapalıysa da yalnız hiçbir pakette olmayanlar).</summary>
     private void OfferToPool(string text)
     {
         if (demoMode || settings.SourceLanguage != "en" || services.Pool is not { } pool) return;
-        if (!PacksActive && services.FindInPacks(text) is not null) return;
+        if ((!PacksActive || disabledPacks.Count > 0) && services.FindInPacks(text) is not null) return;
         pool.Offer(text);
     }
 
@@ -4339,7 +4613,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         // menü sayılır (RegionWatcher.MapRecentlyRead, #1735): yer adları altyazıya karışmaz.
         var sender = new MenuPausedSender(server, () => Volatile.Read(ref screenText)?.InMenu == true
             || Volatile.Read(ref regionWatcher)?.MapRecentlyRead == true, SubtitleLog.Write);
-        var built = new SubtitlePipeline(reader, MakeTranslator(), sender, scheduler)
+        var built = new SubtitlePipeline(reader, MakeTranslator(), sender, scheduler, sourceLanguage: settings.SourceLanguage)
         {
             // "Yalnızca Oyun Paketi" (#1431): deneme modunda kapalı (Mac ile aynı).
             PackOnly = !demoMode && settings.UsesPackOnlySubtitles(),
@@ -4392,6 +4666,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 LastSource = source;
                 LastTranslation = translation;
                 sawLineThisRun = true;
+                CountTranslated();
                 UpdateSubtitleOffTip();
                 if (box is not null) lastSubtitleBox = box;
                 AddToHistory(source, translation, origin);
@@ -4399,7 +4674,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             });
         };
         // Model bu arada inmiş olabilir; her çeviri sonucu durumu günceller.
-        built.TranslationResult += error => post(() => TranslatorStatus = error ?? TranslatorStatus.Ready);
+        built.TranslationResult += error => post(() =>
+        {
+            if (error is not null) translatorGap.LineFailed();
+            var before = TranslatorStatus;
+            TranslatorStatus = TranslatorGap.After(error, OnlineTranslationActive);
+            // Durum aynı kaldıysa da art arda çevrilemeyen satır uyarıyı açabilir.
+            if (error is not null && TranslatorStatus == before) Changed(nameof(TranslatorNeedsWarning));
+        });
         built.SpeechReady += lines => post(() => Speak(lines));
         built.PackMissed += OfferToPool;
         built.Log = SubtitleLog.Write;
@@ -4638,13 +4920,13 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                     watcherRequested = phoneArea is not null || autoAreas.Count > 0 || missionArea is not null || noticeAreas.Count > 0;
                     return;
                 }
-                regionWatcher = new RegionWatcher(reader, MakeTranslator(), server) { Log = SubtitleLog.Write, TimingLog = SubtitleLog.Write, SubtitleEcho = SubtitleEcho };
+                regionWatcher = new RegionWatcher(reader, MakeTranslator(), server, sourceLanguage: settings.SourceLanguage) { Log = SubtitleLog.Write, TimingLog = SubtitleLog.Write, SubtitleEcho = SubtitleEcho };
             }
             // Okunup yazısız ya da gürültülü çıkan otomatik alan dedektöre bildirilir (o görüntüde yeniden önerilmez).
             var detector = screenText;
             regionWatcher.Rejected = detector is null ? null : detector.Reject;
             regionWatcher.Hud = detector is null ? null : detector.MarkHud;
-            regionWatcher.PackLookup = PacksActive && !demoMode ? services.FindInPacks : null;
+            regionWatcher.PackLookup = PacksActive && !demoMode ? FindInEnabledPacks : null;
             regionWatcher.SkipsTurkish = settings.TargetLanguage == "tr";
             regionWatcher.TranslatesUiCommands = settings.SourceLanguage == "en" && settings.TargetLanguage == "tr";
             regionWatcher.EnglishPhoneMessages = settings.SourceLanguage == "en";
@@ -4701,6 +4983,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
             if (discard) regionWatcher = null;
         }
     }
+
+    /// <summary>
+    /// Okunan pencerede oyunun görüntüsünün yeri (CS-BZR3ZC): yakalama kartı programının kendi paneli ekran yazısı sayılmaz.
+    /// Yerler pencere boyuna göre saklandığı için oturumlar arasında yaşar; konsoldan okunurken kullanılmaz (Mac aynı).
+    /// </summary>
+    private readonly WindowPicture windowPicture = new() { Log = SubtitleLog.Write };
 
     private void OfferWatchedAreas(Frame frame, long arrived)
     {
@@ -4763,7 +5051,12 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                     requestWatcher = watcherRequested = true;
             }
             // "Menülerde Türkçeyi yanına yaz" kapalıyken (varsayılan) arayüz yazısı yerinde örtülür (Mac/iPhone ve Android aynı).
-            if (regionWatcher is { } watching) watching.WritesBeside = settings.ScreenTextBeside;
+            var picture = sessionReadsWindow ? windowPicture.Observe(frame, arrived) : null;
+            if (regionWatcher is { } watching)
+            {
+                watching.WritesBeside = settings.ScreenTextBeside;
+                watching.Picture = picture;
+            }
             regionWatcher?.Offer(frame, watchedAreas);
             // Çözücü kareleri reddederken bulucu seyrekleşir (#1803): kare işi çözücüyle aynı işlemciyi yoruyor.
             if (screenText is { } paced)
@@ -4786,7 +5079,8 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 IReadOnlyList<CropRegion> excluded = [.. savedWatchedAreas.Select(item => item.Region),
                                                       .. Volatile.Read(ref noticeAreas).Select(item => item.Region),
                                                       .. phoneArea is null or { Parked: true } ? [] : new[] { phoneArea.Region },
-                                                      .. phoneSeen && phoneBounds is { } bounds ? new[] { ScreenTextDetector.PaddedPhone(bounds) } : []];
+                                                      .. phoneSeen && phoneBounds is { } bounds ? new[] { ScreenTextDetector.PaddedPhone(bounds) } : [],
+                                                      .. WindowPicture.Outside(picture)];
                 var subtitle = settings.Region;
                 _ = Task.Run(() => SampleScreenText(detector, frame, arrived, excluded, subtitle));
             }
@@ -5033,6 +5327,14 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
         Changed(nameof(UsesFreeGemini));
         RefreshTranslatorStatus();
         return true;
+    }
+
+    /// <summary>Yeni oturum ya da çevrilen satır (paketten ya da motordan): "çeviri yok" uyarısı kalkar.</summary>
+    private void CountTranslated()
+    {
+        if (translatorGap.Missed == 0) return;
+        translatorGap.Reset();
+        Changed(nameof(TranslatorNeedsWarning));
     }
 
     private void RefreshTranslatorStatus()
@@ -5592,6 +5894,7 @@ public sealed class AppController : INotifyPropertyChanged, IDisposable
                 () =>
                 {
                     services.Xbox?.CloseSessionsForUpdate();
+                    WaitForSessionClose();
                     if (target is not null) updater.Attempts?.Record(target);
                 });
         }

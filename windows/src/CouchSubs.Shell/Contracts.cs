@@ -23,6 +23,8 @@ public static class StoreKeys
     public const string Tv = "tv";
     /// <summary>PS5'in adına göre son seçilen oyun ("Hangi oyunu oynuyorsunuz?" kartının ilk önerisi).</summary>
     public const string LastGames = "lastGames";
+    /// <summary>Kapatılan oyun paketlerinin kimlikleri (Mac ve telefonlarda da "disabledPacks").</summary>
+    public const string DisabledPacks = "disabledPacks";
     public const string TvKey = "tvKey";
     public const string TvDevKey = "tvDevKey";
     /// <summary>Samsung ve Android TV'ye CouchSubs'ın kurduğu sürüm (LG'de sürüm TV'den okunur).</summary>
@@ -114,7 +116,11 @@ public sealed record OverlayBounds(double Left, double Top, double Width)
 }
 
 /// <summary>Bağlı bir ekran: aygıt adı ve tüm ekranları kapsayan düzlemdeki alanı (WPF birimiyle).</summary>
-public readonly record struct DisplayArea(string Name, ScreenArea Area);
+public readonly record struct DisplayArea(string Name, ScreenArea Area)
+{
+    /// <summary>Görev çubuğu dışında kalan çalışma alanı; okunamadıysa boş (<see cref="ScreenArea.IsUsable"/> false).</summary>
+    public ScreenArea Work { get; init; }
+}
 
 /// <summary>
 /// Ayarlardaki çeviri motoru seçimi. Ücretsiz olan cihaz üstü modeldir; bulut motorları kullanıcının kendi anahtarıyla
@@ -367,6 +373,22 @@ public static class SessionSummary
     /// SessionLogSummary.of aynı.
     /// </summary>
     public static string Packs(UserSettings settings) => PackLogSummary.Line(settings.SourceLanguage, settings.GamePacks);
+
+    /// <summary>
+    /// Altyazının nerede gösterildiği ve yerinde çevirilerin oyun penceresinin üstünde çizilip çizilmediği ("oturum başladı"
+    /// satırı; CS-BZR3ZC: "çeviriler görünmüyor" günlüğünde ikisi de yoktu). Mac SubtitleLog.outputSummary aynı; telefonlarda yok.
+    /// </summary>
+    public static string Output(UserSettings settings)
+    {
+        var place = settings.Output switch
+        {
+            SubtitleOutput.Computer => "bu bilgisayar",
+            SubtitleOutput.Both => "TV ve bu bilgisayar",
+            SubtitleOutput.Obs => "OBS",
+            _ => "TV",
+        };
+        return $"altyazı: {place}, yerinde çeviriler oyun penceresinin üstünde: {(settings.InPlaceOverGameWindow ? "açık" : "kapalı")}";
+    }
 
     /// <summary>
     /// Hangi yazı tanımanın okuduğu (#1913, Metro 2033 Redux: günlükten Windows'un mu gelişmiş okuyucunun mu okuduğu
@@ -987,6 +1009,11 @@ public interface IAppServices
     /// <summary>Bu bilgisayarda açık olan Remote Play uygulamasının adı (PS Remote Play ya da chiaki-ng); yoksa null. Yalnız
     /// günlük için sorulur: CouchSubs o uygulamaya dokunmaz.</summary>
     string? RunningRemotePlayApp() => null;
+    /// <summary>Seçilen Remote Play uygulaması açık mı (Bağlantı Testi; hangisi açıksa seçildiyse ikisinden biri).</summary>
+    bool RemotePlayWindowOpen(RemotePlayApp app) => RunningRemotePlayApp() is not null;
+    /// <summary>Kayıtlı konsol ağda yanıt veriyor mu (Bağlantı Testi; dinlenme modunda da yanıt verir).</summary>
+    async Task<bool> ConsoleAnswersAsync(RegisteredConsole console) =>
+        (await DiscoverConsolesAsync()).Any(found => ConsoleIdentity.IsRegistered(found, console));
     /// <param name="appConnected">TV uygulaması bilgisayara bağlı mı (Samsung'da bağlıyken TV'ye dokunulmaz).</param>
     /// <param name="onMoved">TV ağda yeni bir adreste bulununca çağrılır.</param>
     /// <param name="onKey">TV bağlantıda yeni jeton verdi (Samsung); saklanır.</param>

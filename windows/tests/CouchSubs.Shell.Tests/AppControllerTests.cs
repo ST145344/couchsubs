@@ -51,7 +51,11 @@ internal sealed class FakeStream : IStreamSession
     /// <summary>Oturum yeniden denemeyi bıraktı (PS5'te Uzaktan Oynatma çöktü, Xbox denemeleri bitti).</summary>
     public bool GaveUp { get; set; }
     public bool HasGivenUp => GaveUp;
-    public void Dispose() { }
+    public bool Disposed { get; private set; }
+    public void Dispose() => Disposed = true;
+    /// <summary>Konsoldaki bağlantının kapanması (verilmezse hemen kapanmış sayılır).</summary>
+    public TaskCompletionSource? Closing { get; set; }
+    public Task Closed => Closing?.Task ?? Task.CompletedTask;
     public void Emit(SessionState state) => StateChanged?.Invoke(state);
     public void Emit(Frame frame) => FrameReceived?.Invoke(frame);
     /// <summary>Çeviri sürerken verilen ses ayarları (Xbox).</summary>
@@ -89,7 +93,11 @@ internal sealed class FakeTranslation : ITranslationModel
     }
     /// <summary>Verilirse Create bunu fırlatır (ör. CTranslate2 çalışma zamanı eksik).</summary>
     public Exception? CreateError { get; set; }
-    public ITextTranslator Create(string source, string target) => CreateError is { } error ? throw error : new EchoTranslator();
+    public ITextTranslator Create(string source, string target) => CreateError is { } error ? throw error : new EchoTranslator(this);
+    /// <summary>Verilirse her çeviri bunu fırlatır.</summary>
+    public Exception? TranslateError { get; set; }
+    /// <summary>Motora giden satırlar.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> Translated { get; } = [];
 
     public bool EngineFailed { get; private set; }
     public event Action? EngineFailure;
@@ -101,9 +109,13 @@ internal sealed class FakeTranslation : ITranslationModel
         EngineFailure?.Invoke();
     }
 
-    private sealed class EchoTranslator : ITextTranslator
+    private sealed class EchoTranslator(FakeTranslation model) : ITextTranslator
     {
-        public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default) => Task.FromResult("TR: " + text);
+        public Task<string> TranslateAsync(string text, CancellationToken cancellationToken = default)
+        {
+            model.Translated.Enqueue(text);
+            return model.TranslateError is { } error ? Task.FromException<string>(error) : Task.FromResult("TR: " + text);
+        }
     }
 }
 
@@ -257,6 +269,9 @@ internal sealed class FakeServices : IAppServices
         return RunningRemotePlay;
     }
     public List<WindowCaptureTarget> CaptureWindowStreams { get; } = [];
+    /// <summary>Ekranda görünen pencereler (Ayarlar'daki liste, Bağlantı Testi).</summary>
+    public List<WindowCaptureTarget> OpenWindows { get; } = [];
+    public IReadOnlyList<WindowCaptureTarget> CaptureWindows() => OpenWindows;
     public IStreamSession MakeCaptureWindowStream(WindowCaptureTarget target)
     {
         CaptureWindowStreams.Add(target);
@@ -1910,6 +1925,37 @@ public class AppControllerRunTests
         using var response = await http.PostAsync($"http://127.0.0.1:{controller.ServerPort}/pair", null);
         Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(asked);
+        Assert.True(controller.ResolveTvPairing(asked!.Id, true));
+        controller.Dispose();
+    }
+
+    /// Kurulumun TV adımı ekrandayken TV'nin eşleşme isteği alınır (eskiden 409); adımdan çıkınca yeni istek alınmaz ama
+    /// bekleyen istek yine onaylanabilir (Mac testTVStepKeepsPairingOpenUntilLeft).
+    [Fact]
+    public async Task TvStepKeepsPairingOpenUntilLeft()
+    {
+        var controller = AppControllerTests.Make(new FakeServices(), new MemoryStore());
+        SubtitlePairing.Ticket? asked = null;
+        controller.TvPairingRequested += ticket => asked = ticket;
+        var hold = controller.HoldTvPairingAsync();
+        using var http = new HttpClient();
+        for (var i = 0; i < 100 && asked is null; i++)
+        {
+            try { (await http.PostAsync($"http://127.0.0.1:{controller.ServerPort}/pair", null)).Dispose(); }
+            catch (HttpRequestException) { }
+            if (asked is null) await Task.Delay(20);
+        }
+        Assert.NotNull(asked);
+        // Adıma hızlıca geri dönüldü: eski ekran kalkınca eşleştirme kapanmaz.
+        var second = controller.HoldTvPairingAsync();
+        controller.ReleaseTvPairing();
+        Assert.False(hold.IsCompleted);
+        controller.ReleaseTvPairing();
+        await hold;
+        await second;
+        await Task.Delay(TimeSpan.FromMilliseconds(SubtitlePairing.SupersedeAfterMs + 100));
+        using (var closed = await http.PostAsync($"http://127.0.0.1:{controller.ServerPort}/pair", null))
+            Assert.Equal(System.Net.HttpStatusCode.Conflict, closed.StatusCode);
         Assert.True(controller.ResolveTvPairing(asked!.Id, true));
         controller.Dispose();
     }
@@ -3604,6 +3650,19 @@ public class TvAppInstallTests
         var controller = Make(new FakeServices { DevMode = true });
         await controller.PairAsync(Tv);
         Assert.Equal(TvAppKind.Unknown, controller.TvApp.Kind);
+    }
+
+    /// <summary>TV'de kumandayla seçilen giriş "TV girişi" ayarına yazılır; başka TV'nin seçimi yazılmaz.</summary>
+    [Fact]
+    public async Task InputChosenOnTheTvIsSaved()
+    {
+        var controller = Make(new FakeServices());
+        await controller.PairAsync(Tv);
+        controller.TryHdmiInput(1, confirmed: true);
+        controller.TvInputChosen(3, "203.0.113.7");
+        Assert.Equal(1, controller.Settings.Style.HdmiInput);
+        controller.TvInputChosen(3, Tv.Host);
+        Assert.Equal(3, controller.Settings.Style.HdmiInput);
     }
 
     /// <summary>#884, #891: anahtar bu bilgisayarda yokken TV'deki LG uygulaması eski kalıyor, hiç uyarı çıkmıyordu. TV
