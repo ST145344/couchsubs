@@ -6135,10 +6135,10 @@ index 570e9b1..9791852 100644
              val mark = run[0].phoneCard!!
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..3ad08ab
+index 0000000..9e9b8ec
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,736 @@
+@@ -0,0 +1,753 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -6446,36 +6446,28 @@ index 0000000..3ad08ab
 +    /** Arka plan köşeleri: true oval, false dikdörtgen (kalibrasyondan seçilir). */
 +    @Volatile var rounded = true
 +
-+    private class Drawn(val time: Long, val boxes: List<TextBox>)
-+    private val drawn = HashMap<String, Drawn>()
-+
-+    /** Aynı yazıyı iki alan okursa hangisinin çizeceği: listede önde olan. */
-+    private val SENIOR = listOf("gta-2", "gta-1", "gta-top", "gta-cards", "gta-full", "gta-menu", "gta-map")
-+    private const val DRAWN_MS = 15000L
-+    private const val TEXT_EM = 0.95
++    private val drawn = HashMap<String, List<TextBox>>()
 +
 +    /** Alan boşaldı: kutuları artık başka alanı engellemez. */
 +    @Synchronized
 +    fun forget(region: String) { drawn.remove(region) }
 +
 +    @Synchronized
-+    private fun forgetAll() = drawn.clear()
++    fun forgetAll() = drawn.clear()
 +
 +    /**
-+     * TV uygulaması farklı alanların çakışan kutularını kendisi aşağı yukarı kaydırıyor; başlıklar simgelerin üstüne
-+     * düşüyor, boş kutular kalıyordu. Çakışan yazı yalnız öncelikli alandan gönderilir.
++     * TV uygulaması farklı alanların çakışan kutularını kendisi kaydırıyor ya da yazısını gizliyor. Aynı yeri ilk çizen alan
++     * o yeri, yazısı kalkana dek tutar: kutular yer değiştirmez.
 +     */
 +    @Synchronized
 +    private fun unique(items: List<ScreenTranslation.Item>, region: String): List<ScreenTranslation.Item> {
-+        val rank = SENIOR.indexOf(region)
-+        if (rank < 0) return items
-+        val now = monotonicClock()
-+        val taken = drawn.filter { SENIOR.indexOf(it.key) < rank && now - it.value.time < DRAWN_MS }.flatMap { it.value.boxes }
++        if (region == "screen") return items
++        val taken = drawn.filter { it.key != region }.values.flatten()
 +        val kept = items.filter { item ->
 +            val box = item.paint?.cover ?: return@filter true
-+            taken.none { it.left < box.right && box.left < it.right && it.top < box.bottom + 0.004 && box.top < it.bottom + 0.004 }
++            taken.none { it.left < box.right && box.left < it.right && it.top < box.bottom && box.top < it.bottom }
 +        }
-+        drawn[region] = Drawn(now, kept.mapNotNull { it.paint?.cover })
++        drawn[region] = kept.mapNotNull { it.paint?.cover }
 +        return kept
 +    }
 +
@@ -6516,13 +6508,24 @@ index 0000000..3ad08ab
 +            cover = TextBox(left, top, right, bottom)
 +        }
 +        val look = if (centered && !inCard(item)) item.look?.copy(align = "center") else item.look
-+        val text = item.copy(lineHeight = line, look = look, icons = emptyList(), paint = paint.copy(cover = cover, grow = cover,
++        val radius = if (rounded) minOf(cover.bottom - cover.top, 0.05) * CORNER else 0.0
++        val side = radius * 9 / 16
++        // Oval zemin İngilizcenin başladığı yerden başlar (soldaki simgeye binmez), yazı zeminin içine kayar; sağa yaslı
++        // yazıda tersi. Ortalı yazıda iki yana eşit uzar.
++        val (from, to) = when (align) {
++            "right" -> (cover.left - 2 * side) to cover.right
++            "center" -> (cover.left - side) to (cover.right + side)
++            else -> cover.left to (cover.right + 2 * side)
++        }
++        val panel = TextBox(from.coerceAtLeast(0.0), cover.top, to.coerceAtMost(1.0), cover.bottom)
++        if (rounded && align != "center") {
++            val shift = if (align == "right") -side else side
++            cover = TextBox((cover.left + shift).coerceIn(0.0, 1.0), cover.top, (cover.right + shift).coerceIn(0.0, 1.0), cover.bottom)
++        }
++        val text = item.copy(translation = if (single) notSpeech(item.translation) else item.translation, lineHeight = line, look = look, icons = emptyList(), paint = paint.copy(cover = cover, grow = cover,
 +            pitch = if (single) line else paint.pitch, group = null, mode = TextPaint.MODE_COVER, spot = null, spotRoom = null,
 +            twin = null, radius = 0.0))
 +        if (!rounded) return listOf(text)
-+        val radius = minOf(cover.bottom - cover.top, 0.05) * CORNER
-+        val side = radius * 9 / 16
-+        val panel = TextBox((cover.left - side).coerceAtLeast(0.0), cover.top, (cover.right + side).coerceAtMost(1.0), cover.bottom)
 +        val back = text.copy(translation = " ", lineHeight = cover.bottom - cover.top, rows = 1,
 +            paint = text.paint!!.copy(mode = TextPaint.MODE_TWIN, spot = cover, spotRoom = panel, twin = panel,
 +                radius = radius, scale = 1.0))
@@ -6530,6 +6533,20 @@ index 0000000..3ad08ab
 +    }
 +
 +    private const val CORNER = 0.45
++    private const val TEXT_EM = 0.95
++
++    private val SPEECH_END = Regex("[.!?…][\"'”’»)\\]]*$")
++    private val SPEAKER = Regex("^[A-ZÇĞİÖŞÜ][^:：\n]{0,30}[:：]\\s+\\S.*")
++
++    /**
++     * TV noktayla biten kısa yazıyı ya da "Ad: …" satırını konuşma sayıp büyük puntoyla düz kutuda, yerinden taşarak çizer.
++     * Görünmeyen bir karakter yazıyı yerinde çizdirir.
++     */
++    private fun notSpeech(text: String): String {
++        val head = if (SPEAKER.matches(text)) "\u200B" else ""
++        val tail = if (SPEECH_END.containsMatchIn(text)) "\u200B" else ""
++        return head + text + tail
++    }
 +
 +    fun restyle(items: List<ScreenTranslation.Item>, region: String = "screen"): List<ScreenTranslation.Item> {
 +        if (!on) return items
@@ -6802,7 +6819,7 @@ index 0000000..3ad08ab
 +        "Objective Text" to "Amaç Metni",
 +        "Pawn Collectible Card" to "Koleksiyon Kartını Rehin Ver", "Pawn a Collectible Card" to "Koleksiyon Kartını Rehin Ver",
 +        "Jason's Vehicle" to "Jason'ın Aracı", "Lucia's Vehicle" to "Lucia'nın Aracı", "Marker" to "İşaret",
-+        "Cash Deposits" to "Para Yatırma Noktaları", "Stunt Spots" to "Akrobasi Noktaları", "Inspect" to "İncele", "Search Dive Spots" to "Dalış Noktalarını Ara", "Studio" to "Stüdyo", "Select" to "Seç", "Back" to "Geri",
++        "Cash Deposits" to "Para Yatırma Noktaları", "Stunt Spots" to "Akrobasi Noktaları", "Meditate Around Leonida" to "Leonida'da Meditasyon Yap", "Inspect" to "İncele", "Search Dive Spots" to "Dalış Noktalarını Ara", "Studio" to "Stüdyo", "Select" to "Seç", "Back" to "Geri",
 +    )
 +
 +    private val table: Map<String, String> =
@@ -7362,7 +7379,7 @@ index ef77c19..c1291e2 100644
          // Gerçek sözcüğe yapışmış çöp: baştaki en az 3 harf korunur ("waters2aljd" → "waters").
          val prefix = core.takeWhile { it.isLetter() || it == '\'' || it == '’' || it == '-' }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
-index a16deb8..d4d8908 100644
+index a16deb8..b660356 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 @@ -25,6 +25,8 @@ internal class PhoneRegionSession(
@@ -7391,17 +7408,34 @@ index a16deb8..d4d8908 100644
          // Okunan satırların türü ve ilk sözcükleri ([PhoneRowsLog]: özet değişince, en çok 5 sn'de bir; iPhone ve Windows ile aynı).
          rowsLog.line(groups, monotonicClock(), reading.lines)?.let { line -> (onLog ?: DropLog.sink)?.invoke(line) }
          val icons = if (groups.any { it.icons != null }) capture.image.gray(region) else null
-@@ -344,6 +347,9 @@ internal class PhoneRegionSession(
+@@ -344,6 +347,13 @@ internal class PhoneRegionSession(
              lastRead = next
              scrolling = before != null && scrolled(before, next)
              if (scrolling) note("PhoneSteady", "kaydırma algılandı, bekletme ve konum sabitleme atlandı", text(next))
 +            // ST STUDIO, GTA 6: el titrediğinde aynı ekran her okumada biraz farklı okunup çeviri oynuyordu. İlk gösterilen
 +            // çeviri, telefonda yeni yazı (yeni ekran ya da yeni mesaj) görülene kadar olduğu gibi kalır.
-+            if (GtaMode.on && !scrolling && keepsScreen(next)) return
++            // "Alt alta" listede sütun sabit: telefon sallanınca "kaydırma" sanılması da listeyi değiştirmez.
++            if (GtaMode.on && (!scrolling || panel().enabled) && keepsScreen(next)) {
++                if (panel().enabled) rehighlight(next)
++                return
++            }
              // Aynı sohbetin eksik okuması (düşen, kesilen ya da komşusuyla birleşen balon) gösterilen balonların yerine
              // geçmez; aynı eksik düzen [PhoneSteady.DEGRADED_TURNS] okuma sürerse geçer (X, 28 Kas, beta.107; Windows ile aynı).
              val previous = shownPage
-@@ -526,6 +532,8 @@ internal class PhoneRegionSession(
+@@ -374,7 +384,11 @@ internal class PhoneRegionSession(
+                 return
+             }
+             holds = 0
+-            page = next
++            // Çeviri henüz tamamlanmadıysa aynı ekranın yeni okuması sayfayı değiştirmez: eksik satırlar ilk okumadan
++            // çevrilir, gösterilen satırlar oynamaz.
++            val held = page
++            page = if (GtaMode.on && panel().enabled && needsWork && held != null && rendered.isNotEmpty() &&
++                next.bubbles.isNotEmpty() && GtaMode.newWords(text(next), text(held)).size < 2) held else next
+         } else if (!needsWork) {
+             // "GTA 6 Telefon Mesajları" ayarı değişti: aynı sayfa yeni düzende hemen gösterilir.
+             val shown = page
+@@ -526,6 +540,8 @@ internal class PhoneRegionSession(
          publish(items(current, available), pending(current, available))
          needsWork = current.bubbles.any { bubble -> bubble.group.paragraphs.any { available[it] == null } }
          if (!needsWork) shownPage = current
@@ -7410,7 +7444,7 @@ index a16deb8..d4d8908 100644
      }
  
      /** İki okuma arasında sohbet kaydı mı ([PhoneSteady.scrolled]; üstler ve satır yüksekliği telefon bölgesine oranlı). */
-@@ -541,6 +549,37 @@ internal class PhoneRegionSession(
+@@ -541,6 +557,36 @@ internal class PhoneRegionSession(
          return PhoneSteady.scrolled(placed(before), placed(after), lines[lines.size / 2] / height)
      }
  
@@ -7420,15 +7454,14 @@ index a16deb8..d4d8908 100644
 +    private fun keepsScreen(next: Page): Boolean {
 +        val previous = shownPage ?: return false
 +        if (needsWork || rendered.isEmpty() || next.bubbles.isEmpty() || frozenVersion != GtaMode.version) return false
-+        // Telefon belirgin biçimde yer değiştirdiyse kutular yeni yerine taşınır.
-+        if (!previous.region.isClose(next.region, 0.04)) return false
-+        // Alt alta listede seçili satırın mavi işareti yazı değişmeden de yer değiştirir: liste dondurulmaz.
-+        if (panel().enabled && next.bubbles.any { it.group.phone?.role == ScreenPhoneCard.Role.CONTACT ||
-+                it.group.phone?.role == ScreenPhoneCard.Role.PREVIEW }) return false
++        val column = panel().enabled
++        // Telefonun üstüne çizilen kutular telefon yer değiştirince taşınır; soldaki liste yerinde kalır.
++        if (!column && !previous.region.isClose(next.region, 0.04)) return false
 +        val now = text(next)
 +        val fresh = GtaMode.newWords(now, text(previous))
 +        val shrunk = GtaMode.wordCount(now) * 10 < GtaMode.wordCount(text(previous)) * 4
-+        if (!(shrunk || fresh.size >= 2 || fresh.size == 1 && fresh[0].length >= 4)) {
++        // Listede yeni sözcük yoksa eksik okunan satırlar listeden düşmez.
++        if (column && fresh.isEmpty() || !(shrunk || fresh.size >= 2 || fresh.size == 1 && fresh[0].length >= 4)) {
 +            newScreen = null
 +            return true
 +        }
@@ -7448,41 +7481,84 @@ index a16deb8..d4d8908 100644
      private fun kindName(kind: PhoneSteady.PageKind): String = when (kind) {
          PhoneSteady.PageKind.LIST -> "liste"
          PhoneSteady.PageKind.CARDS -> "kartlar"
-@@ -724,7 +763,22 @@ internal class PhoneRegionSession(
+@@ -724,7 +770,12 @@ internal class PhoneRegionSession(
          val line = if (fresh.isEmpty()) null else panelSteady.steadyLine(ScreenPhoneCard.measuredLine(items), now)
          if (!options.enabled) items = PhoneSteady.uniformLine(items, line)
          sent = items
 -        if (rendered == items && (sentOptions == options || items.isEmpty())) return
 +        // ST STUDIO: telefonda seçili (mavi çerçeveli) mesaj soldaki listede de mavi.
 +        val frame = latest
-+        val chosen = if (!GtaMode.on || !options.enabled || placed == null || frame?.pose == null) emptySet() else {
-+            val image = frame.image
-+            val handset = ScreenPhoneCard.Handset(frame.pose!!, aspect)
-+            items.filter { item ->
-+                val spot = item.phone?.spot ?: return@filter false
-+                GtaMode.framed(spot) { u, v ->
-+                    val (x, y) = handset.point(u, v)
-+                    image.rgb((x * (image.width - 1)).toInt().coerceIn(0, image.width - 1),
-+                        (y * (image.height - 1)).toInt().coerceIn(0, image.height - 1))
-+                }
-+            }.map { it.source }.toSet()
-+        }
++        val chosen = if (!GtaMode.on || !options.enabled || placed == null || frame?.pose == null) emptySet()
++            else framedSources(items.mapNotNull { item -> item.phone?.spot?.let { item.source to it } }, frame)
 +        if (rendered == items && (sentOptions == options || items.isEmpty()) && chosen == sentChosen) return
 +        sentChosen = chosen
          val sameOptions = sentOptions == options
          rendered = items
          sentOptions = options
-@@ -738,6 +792,10 @@ internal class PhoneRegionSession(
+@@ -738,6 +789,8 @@ internal class PhoneRegionSession(
          // [PhoneListLook]). Android'de yapışık çeviri yok: kutular her zaman karenin koordinatında.
          capture?.let { shown = memory.rows.apply(shown, it.image) }
          if (sameOptions) shown = PhoneSteady.steadyCard(shown, sentShown)
-+        if (chosen.isNotEmpty()) shown = shown.map { item ->
-+            if (chosen.any { it == item.source || item.source.startsWith(it + "\n") }) item.copy(surface = GtaMode.selectedSurface)
-+            else item
-+        }
++        sentPlain = shown
++        shown = highlighted(shown, chosen)
          if (sameOptions && PhoneSteady.samePicture(shown, sentShown)) {
              // Çeviriler aynı ama özgün mesajlar değişti: yeni mesaj TV'ye gitmedi (yalnız bu durum günlüğe; Mac ile aynı).
              val sources = shown.map { it.source }
+@@ -749,12 +802,54 @@ internal class PhoneRegionSession(
+         sentShown = shown
+         // TV'ye giden düzen: roller, liste kartları, avatar gönderildi/atlandı ([PhoneCardLog]; özet değişince, en çok 5 sn'de bir).
+         cardLog.layout(shown, options.enabled, monotonicClock(), pending)?.let { line -> (onLog ?: DropLog.sink)?.invoke(line) }
++        send(shown)
++    }
++
++    private fun send(shown: List<ScreenTranslation.Item>) {
+         val box = shown.map { it.box }.reduceOrNull { a, b -> a.union(b) }
+         val heights = shown.map { it.lineHeight }.sorted()
+         sender.sendRegion(ID, shown.filter { !ScreenPhoneCard.isBackdrop(it) }.joinToString("\n") { it.translation }, box,
+             if (heights.isEmpty()) null else heights[heights.size / 2], null, shown.takeIf { it.isNotEmpty() })
+     }
+ 
++    /** Liste gönderisinin seçim boyasız hali. */
++    private var sentPlain: List<ScreenTranslation.Item> = emptyList()
++
++    /** Telefonda mavi çerçeveli satırların özgün yazıları. */
++    private fun framedSources(rows: List<Pair<String, TextBox>>, frame: PhoneCapture): Set<String> {
++        val image = frame.image
++        val handset = ScreenPhoneCard.Handset(frame.pose, image.width.toDouble() / maxOf(1, image.height))
++        return rows.filter { (_, spot) ->
++            GtaMode.framed(spot) { u, v ->
++                val (x, y) = handset.point(u, v)
++                image.rgb((x * (image.width - 1)).toInt().coerceIn(0, image.width - 1),
++                    (y * (image.height - 1)).toInt().coerceIn(0, image.height - 1))
++            }
++        }.map { it.first }.toSet()
++    }
++
++    private fun highlighted(shown: List<ScreenTranslation.Item>, chosen: Set<String>) = if (chosen.isEmpty()) shown else shown.map { item ->
++        // Harf oynamasıyla okunan aynı satır da eşleşir.
++        if (chosen.any { GtaMode.wordCount(it) > 0 && GtaMode.newWords(it, item.source).isEmpty() })
++            item.copy(surface = GtaMode.selectedSurface)
++        else item
++    }
++
++    /** Dondurulan listede yalnız seçim rengi yer değiştirir; satırlar ve yazılar aynı kalır. */
++    private fun rehighlight(next: Page) {
++        val frame = latest ?: return
++        if (sentPlain.isEmpty()) return
++        val chosen = framedSources(next.bubbles.mapNotNull { bubble ->
++            bubble.group.phone?.spot?.let { bubble.group.paragraphs.joinToString("\n") to it }
++        }, frame)
++        if (chosen.isEmpty() || chosen == sentChosen) return
++        val shown = highlighted(sentPlain, chosen)
++        sentChosen = chosen
++        if (shown == sentShown) return
++        sentShown = shown
++        send(shown)
++    }
++
+     /** Mesaj listesi kaydıysa (önizlemeler başka yerde) sıradaki balon baştan seçilir. */
+     private fun followPage(page: Page) {
+         val w = page.region.right - page.region.left
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 index d6c81f6..a79d3f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
@@ -8591,7 +8667,7 @@ index d5e13a1..7ee44b6 100644
          sameSentence(tokens.drop(1).joinToString(" "), body) &&
          (before == null || similarNames(tokens[0], before.name))) return true
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5..246ab96 100644
+index 69d31b5..f642e59 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -233,6 +233,9 @@ class SubtitleServer(
@@ -8627,17 +8703,24 @@ index 69d31b5..246ab96 100644
          fun clearFrame() = frame("clear", emptyMap())
  
          /**
-@@ -369,7 +381,8 @@ class SubtitleServer(
-             val json = mutableMapOf<String, Any?>("id" to id, "text" to text)
+@@ -366,10 +378,14 @@ class SubtitleServer(
+             blocks: List<ScreenTranslation.Item>? = null,
+         ): Map<String, Any?> {
+             val (text, blocks) = guarded(text, box, blocks)
+-            val json = mutableMapOf<String, Any?>("id" to id, "text" to text)
++            val painted = if (blocks.isNullOrEmpty() || text.isEmpty()) null
++                else if (id == GAME_PHONE_ID) GtaMode.phonePaint(blocks) else GtaMode.restyle(blocks, id)
++            // ST STUDIO: bloklarının hepsi başka alanda çizili olan alan boş gider; bloksuz gitseydi TV düz siyah kutu çizerdi.
++            val json = mutableMapOf<String, Any?>("id" to id, "text" to if (painted?.isEmpty() == true) "" else text)
              if (!icons.isNullOrEmpty()) json["icons"] = iconsJson(icons)
              // Alanda ayrı duran yazı gruplarının çevirileri kendi yerleriyle; eski TV uygulamaları birleşik `text`'i gösterir.
 -            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = blocks.map { itemJson(it, phone = id == GAME_PHONE_ID) }
-+            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = (if (id == GAME_PHONE_ID) GtaMode.phonePaint(blocks) else GtaMode.restyle(blocks, id)).map { itemJson(it, phone = id == GAME_PHONE_ID) }
++            if (!painted.isNullOrEmpty()) json["blocks"] = painted.map { itemJson(it, phone = id == GAME_PHONE_ID) }
 +            if (text.isEmpty() || blocks.isNullOrEmpty()) GtaMode.forget(id)
              if (box != null) json["box"] = boxJson(box)
              if (lineHeight != null) json["line"] = Json.Decimal(Math.round(lineHeight.coerceIn(0.0, 1.0) * 10000) / 10000.0)
              return json
-@@ -387,7 +400,8 @@ class SubtitleServer(
+@@ -387,7 +403,8 @@ class SubtitleServer(
           */
          fun screenFrame(items: List<ScreenTranslation.Item>, durationMs: Int): String {
              val kept = items.filter { area(it.box) <= MAX_BOX_AREA }
@@ -8647,7 +8730,7 @@ index 69d31b5..246ab96 100644
          }
  
          /**
-@@ -654,11 +668,20 @@ class SubtitleServer(
+@@ -654,11 +671,20 @@ class SubtitleServer(
       * hiç "TV uygulamasını güncelle" çıkmıyordu (GitHub #884, #891). Windows ve Mac/iPhone ile aynı.
       */
      @Volatile var tvAppVersion: String? = null
@@ -8668,7 +8751,7 @@ index 69d31b5..246ab96 100644
      /**
       * Bu telefonun paketindeki TV uygulamasının sürümü: `link` olayının `latest` alanıyla TV'ye bildirilir. TV'deki
       * uygulama bundan eskiyse TV'nin paneli "TV uygulaması eski" der (GitHub #1199: LG'de 0.9.71 kalmıştı, düzeltme
-@@ -741,7 +764,17 @@ class SubtitleServer(
+@@ -741,7 +767,17 @@ class SubtitleServer(
              legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
          }
          val keep = synchronized(lock) { objective }
@@ -8687,7 +8770,7 @@ index 69d31b5..246ab96 100644
          onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
      }
  
-@@ -772,9 +805,19 @@ class SubtitleServer(
+@@ -772,9 +808,19 @@ class SubtitleServer(
       * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
       */
      override fun sendSubtitleBox(box: TextBox) =
@@ -8708,7 +8791,7 @@ index 69d31b5..246ab96 100644
          val frame = clearFrame()
          val (wait, generation) = synchronized(lock) { (legacyHoldUntil - System.currentTimeMillis()) to legacyHoldGeneration }
          if (wait <= 0 || !sendsToTv) {
-@@ -790,6 +833,51 @@ class SubtitleServer(
+@@ -790,6 +836,51 @@ class SubtitleServer(
              }
          }
          onEvent?.invoke(SubtitleEvent.Cleared)
@@ -8760,7 +8843,15 @@ index 69d31b5..246ab96 100644
      }
  
      private var legacyHoldUntil = 0L
-@@ -1105,11 +1193,14 @@ class SubtitleServer(
+@@ -852,6 +943,7 @@ class SubtitleServer(
+     }
+ 
+     override fun clearRegions() {
++        GtaMode.forgetAll()
+         synchronized(screenStyle) {
+             regionShown.clear()
+             regionVisible.clear()
+@@ -1105,11 +1197,14 @@ class SubtitleServer(
                      if (!obs) {
                          val version = tvAppVersion(request.parameter("v"))
                          tvAppVersion = version
@@ -12326,10 +12417,18 @@ index ae6cf01..6b842b9 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72..03b92ac 100644
+index 575ce72..7285a62 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-@@ -148,7 +148,10 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
+@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.FlowRow
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -148,7 +147,10 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
              val slot = maxWidth / count
              val target = slot * active.ordinal
              val x by animateDpAsState(target, if (gate.reduced) tween(0) else tween(Tokens.Motion.medium, easing = PerdeEasing.spring), label = "pill")
@@ -12341,7 +12440,7 @@ index 575ce72..03b92ac 100644
              val marker = LocalTabMarker.current
              Row(Modifier.fillMaxWidth()) {
                  PhoneTab.entries.forEach { tab ->
-@@ -390,30 +393,7 @@ object AdCatalog {
+@@ -390,30 +392,7 @@ object AdCatalog {
   */
  @Composable
  fun AdBand() {
@@ -12373,7 +12472,29 @@ index 575ce72..03b92ac 100644
  }
  
  @Composable
-@@ -566,14 +546,16 @@ val SettingsPageId.icon: ImageVector
+@@ -468,17 +447,12 @@ fun AccountTile(badge: String, icon: ImageVector, title: String, detail: String?
+             .padding(Tokens.Space.cards),
+         verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap),
+     ) {
+-        // Dar kartta (küçük ekran, büyük yazı) durum hapı rozetin yanına sığmazsa altına iner; kart hiçbir boyda taşmaz.
+-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+-            verticalArrangement = Arrangement.spacedBy(Tokens.Space.inline)) {
+-            Box(Modifier.align(Alignment.CenterVertically)) { AccountAvatar(badge, icon, on) }
+-            Box(Modifier.align(Alignment.CenterVertically)) {
+-                StatusChip(status, if (on) ChipTone.OK else ChipTone.MUTED, dot = !on, icon = if (on) Icons.Filled.Check else null)
+-            }
+-        }
++        // ST STUDIO: durum hapı iki kartta da rozetin altında; kartlar aynı boyda.
++        AccountAvatar(badge, icon, on)
++        StatusChip(status, if (on) ChipTone.OK else ChipTone.MUTED, dot = !on, icon = if (on) Icons.Filled.Check else null)
+         Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.micro)) {
+             Text(title, style = Tokens.Type.headline, color = Tokens.Color.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+-            detail?.let { Text(it, style = Tokens.Type.small, color = Tokens.Color.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
++            Text(detail ?: " ", style = Tokens.Type.small, color = Tokens.Color.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+             call?.let {
+                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
+                     Icon(Icons.Filled.Add, null, tint = Tokens.Color.accentText, modifier = Modifier.size(13.dp))
+@@ -566,14 +540,16 @@ val SettingsPageId.icon: ImageVector
          SettingsPageId.ADVANCED -> Icons.Filled.Settings
          SettingsPageId.DUBBING -> CouchIcons.Waveform
          SettingsPageId.EXTRA_AREAS -> CouchIcons.Viewfinder
