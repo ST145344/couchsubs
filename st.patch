@@ -6135,10 +6135,10 @@ index 570e9b1..9791852 100644
              val mark = run[0].phoneCard!!
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..83d83d4
+index 0000000..3ad08ab
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,667 @@
+@@ -0,0 +1,736 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -6324,6 +6324,38 @@ index 0000000..83d83d4
 +
 +    private val TEXT_COLOR: String get() = textOn(boxColor)
 +
++    /** Sağ alttaki gelen mesaj kartının rengi (menü renginden bağımsız). */
++    @Volatile var cardColor = "#252432"
++    /** Eldeki telefonun mesaj rengi; null: telefonun kendi rengi (geliştiricinin özgün hali). */
++    @Volatile var phoneColor: String? = null
++    /** Menü yazıları kutunun ortasına yazılır. */
++    @Volatile var centered = false
++
++    /** Eldeki telefonun mesajları seçilen renge boyanır; listenin koyu zemini ve küçük notlar olduğu gibi kalır. */
++    fun phonePaint(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
++        val color = phoneColor
++        if (!on || color == null) return items
++        return items.map { item ->
++            if (item.panel == ScreenPhoneCard.PanelPart.CARD || item.panel == ScreenPhoneCard.PanelPart.NOTE) item
++            else item.copy(surface = TextSurface(color, textOn(color), true),
++                paint = item.paint?.copy(background = color, background2 = null, direction = null, patterned = false))
++        }
++    }
++
++    private fun words(text: String) =
++        text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 }
++
++    fun wordCount(text: String) = words(text).size
++
++    /** [now] içinde olup [before] içinde olmayan sözcükler; bir harflik okuma oynaması yeni sayılmaz. */
++    fun newWords(now: String, before: String): List<String> {
++        val old = words(before)
++        return words(now).filter { word ->
++            old.none { it == word || word in it ||
++                it.length == word.length && it.indices.count { i -> it[i] != word[i] } <= 1 }
++        }
++    }
++
 +    /** Duraklatma menüsü: sekme adları okundu mu, alttaki tuşlar okundu mu, harita sayfası mı. */
 +    @Volatile var tabsSeen = false
 +    @Volatile var promptsSeen = false
@@ -6483,7 +6515,8 @@ index 0000000..83d83d4
 +            line = minOf(line, (right - left) * 16 / 9 / em)
 +            cover = TextBox(left, top, right, bottom)
 +        }
-+        val text = item.copy(lineHeight = line, icons = emptyList(), paint = paint.copy(cover = cover, grow = cover,
++        val look = if (centered && !inCard(item)) item.look?.copy(align = "center") else item.look
++        val text = item.copy(lineHeight = line, look = look, icons = emptyList(), paint = paint.copy(cover = cover, grow = cover,
 +            pitch = if (single) line else paint.pitch, group = null, mode = TextPaint.MODE_COVER, spot = null, spotRoom = null,
 +            twin = null, radius = 0.0))
 +        if (!rounded) return listOf(text)
@@ -6516,6 +6549,8 @@ index 0000000..83d83d4
 +        val promptLine = bottom.map { it.lineHeight }.sorted().getOrNull(bottom.size / 2)?.coerceIn(PROMPT_MIN, PROMPT_MAX)
 +        val rights = bottom.map { it.paint!!.cover.right }.filter { it > 0.82 }.sorted()
 +        val column = rights.getOrNull(rights.size / 2)
++        val talls = bottom.map { it.paint!!.cover.bottom - it.paint.cover.top }.sorted()
++        val promptTall = talls.getOrNull((talls.size - 1) / 2)
 +        // Liste satırları (başlık gibi belirgin büyük olanlar dışında) tek boyda: her okumada boy değişmesin.
 +        val others = lines.filter { !isPrompt(it) }.map { it.lineHeight }.sorted()
 +        val listLine = others.getOrNull(others.size / 2)
@@ -6563,7 +6598,12 @@ index 0000000..83d83d4
 +                // "SELECT"in baş harfi açıkta kalmasın: sözlükteki tuş adının boyu kadar sola uzanır.
 +                left = minOf(left, right - GtaWords.letters(item.source) * height * 9 / 16 * CHAR_WIDTH)
 +            }
-+            val cover = paint.cover.copy(left = left, right = maxOf(right, left + THIN))
++            var cover = paint.cover.copy(left = left, right = maxOf(right, left + THIN))
++            // Oyunda tuş yazıları aynı boydadır; bir satır yüksek okunduysa kutusu ötekiler kadar olur.
++            if (inColumn && promptTall != null && cover.bottom - cover.top > promptTall * 1.1) {
++                val middle = (cover.top + cover.bottom) / 2
++                cover = cover.copy(top = middle - promptTall / 2, bottom = middle + promptTall / 2)
++            }
 +            val grow = TextBox(
 +                if (align == "left") cover.left else (cover.left - REACH).coerceAtLeast(0.0), cover.top,
 +                if (align == "right") cover.right else (cover.right + REACH).coerceAtMost(1.0), cover.bottom,
@@ -6598,15 +6638,44 @@ index 0000000..83d83d4
 +        val rows = lines.sumOf { maxOf(1, it.rows) }
 +        val line = lines.map { it.lineHeight }.sorted()[lines.size / 2].coerceAtMost(0.032) *
 +            doubleArrayOf(0.85, 1.0, 1.12)[cardSize.coerceIn(0, 2)]
-+        return listOf(lines.first().copy(
++        return listOf(steadyCard(lines.first().copy(
 +            source = lines.joinToString(" ") { it.source }, translation = lines.joinToString(" ") { it.translation },
 +            box = cover, lineHeight = line, room = null, rows = maxOf(2, rows),
-+            surface = TextSurface(boxColor, TEXT_COLOR, true), look = TextLook(false, false, "left", false),
-+            paint = paint.copy(background = boxColor, background2 = null, direction = null, patterned = false,
++            surface = TextSurface(cardColor, textOn(cardColor), true), look = TextLook(false, false, "left", false),
++            paint = paint.copy(background = cardColor, background2 = null, direction = null, patterned = false,
 +                cover = cover, pitch = line * 1.3, grow = cover, group = null, iconSide = null, mode = TextPaint.MODE_COVER,
 +                spot = null, spotRoom = null, twin = null, radius = 0.0, scale = 1.0, tail = null, portrait = null,
 +                portraitTwin = null, portraitImage = null, edge = null),
-+        ))
++        )))
++    }
++
++    private var heldCard: ScreenTranslation.Item? = null
++    private var heldCardAt = 0L
++    private var heldCardVersion = -1
++    private const val CARD_HOLD_MS = 8000L
++
++    /** Aynı mesaj her okumada biraz farklı okunuyor: kart ilk çizildiği gibi kalır, ancak yeni mesajda değişir. */
++    @Synchronized
++    private fun steadyCard(item: ScreenTranslation.Item): ScreenTranslation.Item {
++        val now = monotonicClock()
++        val old = heldCard
++        val cover = item.paint!!.cover
++        if (old != null && heldCardVersion == version && now - heldCardAt < CARD_HOLD_MS) {
++            val fresh = newWords(item.source, old.source)
++            if (fresh.isEmpty() || fresh.size == 1 && wordCount(item.source) >= 5) {
++                heldCardAt = now
++                val before = old.paint!!.cover
++                // Kart kayarak geliyorsa yeri güncellenir, çevirisi aynı kalır.
++                if (kotlin.math.abs(before.top - cover.top) < 0.015 && kotlin.math.abs(before.left - cover.left) < 0.015) return old
++                val moved = old.copy(box = item.box, paint = old.paint.copy(cover = cover, grow = cover))
++                heldCard = moved
++                return moved
++            }
++        }
++        heldCard = item
++        heldCardAt = now
++        heldCardVersion = version
++        return item
 +    }
 +
 +    private fun isPrompt(item: ScreenTranslation.Item) =
@@ -7293,7 +7362,7 @@ index ef77c19..c1291e2 100644
          // Gerçek sözcüğe yapışmış çöp: baştaki en az 3 harf korunur ("waters2aljd" → "waters").
          val prefix = core.takeWhile { it.isLetter() || it == '\'' || it == '’' || it == '-' }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
-index a16deb8..0fb65cb 100644
+index a16deb8..d4d8908 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 @@ -25,6 +25,8 @@ internal class PhoneRegionSession(
@@ -7322,7 +7391,64 @@ index a16deb8..0fb65cb 100644
          // Okunan satırların türü ve ilk sözcükleri ([PhoneRowsLog]: özet değişince, en çok 5 sn'de bir; iPhone ve Windows ile aynı).
          rowsLog.line(groups, monotonicClock(), reading.lines)?.let { line -> (onLog ?: DropLog.sink)?.invoke(line) }
          val icons = if (groups.any { it.icons != null }) capture.image.gray(region) else null
-@@ -724,7 +727,22 @@ internal class PhoneRegionSession(
+@@ -344,6 +347,9 @@ internal class PhoneRegionSession(
+             lastRead = next
+             scrolling = before != null && scrolled(before, next)
+             if (scrolling) note("PhoneSteady", "kaydırma algılandı, bekletme ve konum sabitleme atlandı", text(next))
++            // ST STUDIO, GTA 6: el titrediğinde aynı ekran her okumada biraz farklı okunup çeviri oynuyordu. İlk gösterilen
++            // çeviri, telefonda yeni yazı (yeni ekran ya da yeni mesaj) görülene kadar olduğu gibi kalır.
++            if (GtaMode.on && !scrolling && keepsScreen(next)) return
+             // Aynı sohbetin eksik okuması (düşen, kesilen ya da komşusuyla birleşen balon) gösterilen balonların yerine
+             // geçmez; aynı eksik düzen [PhoneSteady.DEGRADED_TURNS] okuma sürerse geçer (X, 28 Kas, beta.107; Windows ile aynı).
+             val previous = shownPage
+@@ -526,6 +532,8 @@ internal class PhoneRegionSession(
+         publish(items(current, available), pending(current, available))
+         needsWork = current.bubbles.any { bubble -> bubble.group.paragraphs.any { available[it] == null } }
+         if (!needsWork) shownPage = current
++        // Ayar (renk) değişince aynı ekran yeniden gönderilsin diye: dondurma yalnız aynı ayar sürümünde geçerli.
++        frozenVersion = GtaMode.version
+     }
+ 
+     /** İki okuma arasında sohbet kaydı mı ([PhoneSteady.scrolled]; üstler ve satır yüksekliği telefon bölgesine oranlı). */
+@@ -541,6 +549,37 @@ internal class PhoneRegionSession(
+         return PhoneSteady.scrolled(placed(before), placed(after), lines[lines.size / 2] / height)
+     }
+ 
++    private var frozenVersion = -1
++    private var newScreen: String? = null
++
++    private fun keepsScreen(next: Page): Boolean {
++        val previous = shownPage ?: return false
++        if (needsWork || rendered.isEmpty() || next.bubbles.isEmpty() || frozenVersion != GtaMode.version) return false
++        // Telefon belirgin biçimde yer değiştirdiyse kutular yeni yerine taşınır.
++        if (!previous.region.isClose(next.region, 0.04)) return false
++        // Alt alta listede seçili satırın mavi işareti yazı değişmeden de yer değiştirir: liste dondurulmaz.
++        if (panel().enabled && next.bubbles.any { it.group.phone?.role == ScreenPhoneCard.Role.CONTACT ||
++                it.group.phone?.role == ScreenPhoneCard.Role.PREVIEW }) return false
++        val now = text(next)
++        val fresh = GtaMode.newWords(now, text(previous))
++        val shrunk = GtaMode.wordCount(now) * 10 < GtaMode.wordCount(text(previous)) * 4
++        if (!(shrunk || fresh.size >= 2 || fresh.size == 1 && fresh[0].length >= 4)) {
++            newScreen = null
++            return true
++        }
++        // Yazının yarıdan azı yeniyse bir okuma daha beklenir: tek seferlik bozuk okuma ekranı değiştirmesin.
++        if (fresh.size * 2 < GtaMode.wordCount(now)) {
++            val candidate = newScreen
++            if (candidate == null || GtaMode.newWords(now, candidate).isNotEmpty()) {
++                newScreen = now
++                recheck = true
++                return true
++            }
++        }
++        newScreen = null
++        return false
++    }
++
+     private fun kindName(kind: PhoneSteady.PageKind): String = when (kind) {
+         PhoneSteady.PageKind.LIST -> "liste"
+         PhoneSteady.PageKind.CARDS -> "kartlar"
+@@ -724,7 +763,22 @@ internal class PhoneRegionSession(
          val line = if (fresh.isEmpty()) null else panelSteady.steadyLine(ScreenPhoneCard.measuredLine(items), now)
          if (!options.enabled) items = PhoneSteady.uniformLine(items, line)
          sent = items
@@ -7346,7 +7472,7 @@ index a16deb8..0fb65cb 100644
          val sameOptions = sentOptions == options
          rendered = items
          sentOptions = options
-@@ -738,6 +756,10 @@ internal class PhoneRegionSession(
+@@ -738,6 +792,10 @@ internal class PhoneRegionSession(
          // [PhoneListLook]). Android'de yapışık çeviri yok: kutular her zaman karenin koordinatında.
          capture?.let { shown = memory.rows.apply(shown, it.image) }
          if (sameOptions) shown = PhoneSteady.steadyCard(shown, sentShown)
@@ -8465,7 +8591,7 @@ index d5e13a1..7ee44b6 100644
          sameSentence(tokens.drop(1).joinToString(" "), body) &&
          (before == null || similarNames(tokens[0], before.name))) return true
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5..a1b228b 100644
+index 69d31b5..246ab96 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -233,6 +233,9 @@ class SubtitleServer(
@@ -8506,7 +8632,7 @@ index 69d31b5..a1b228b 100644
              if (!icons.isNullOrEmpty()) json["icons"] = iconsJson(icons)
              // Alanda ayrı duran yazı gruplarının çevirileri kendi yerleriyle; eski TV uygulamaları birleşik `text`'i gösterir.
 -            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = blocks.map { itemJson(it, phone = id == GAME_PHONE_ID) }
-+            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = (if (id == GAME_PHONE_ID) blocks else GtaMode.restyle(blocks, id)).map { itemJson(it, phone = id == GAME_PHONE_ID) }
++            if (!blocks.isNullOrEmpty() && text.isNotEmpty()) json["blocks"] = (if (id == GAME_PHONE_ID) GtaMode.phonePaint(blocks) else GtaMode.restyle(blocks, id)).map { itemJson(it, phone = id == GAME_PHONE_ID) }
 +            if (text.isEmpty() || blocks.isNullOrEmpty()) GtaMode.forget(id)
              if (box != null) json["box"] = boxJson(box)
              if (lineHeight != null) json["line"] = Json.Decimal(Math.round(lineHeight.coerceIn(0.0, 1.0) * 10000) / 10000.0)
@@ -8516,7 +8642,7 @@ index 69d31b5..a1b228b 100644
          fun screenFrame(items: List<ScreenTranslation.Item>, durationMs: Int): String {
              val kept = items.filter { area(it.box) <= MAX_BOX_AREA }
 -            return frame("screen", mapOf("duration" to durationMs, "items" to kept.map { itemJson(it) }))
-+            val styled = if (kept.any { it.phone != null }) kept else GtaMode.restyle(kept)
++            val styled = if (kept.any { it.phone != null }) GtaMode.phonePaint(kept) else GtaMode.restyle(kept)
 +            return frame("screen", mapOf("duration" to durationMs, "items" to styled.map { itemJson(it) }))
          }
  
@@ -12512,10 +12638,10 @@ index 2f822ad..ba965fa 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..65093e5
+index 0000000..04cd554
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,502 @@
+@@ -0,0 +1,523 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -12685,6 +12811,9 @@ index 0000000..65093e5
 +        GtaMode.rounded = p.getInt("$id.shape", 0) == 0
 +        GtaMode.phoneSize = p.getInt("$id.phoneSize", 1)
 +        GtaMode.cardSize = p.getInt("$id.cardSize", 1)
++        GtaMode.cardColor = p.getString("$id.cardColor", null) ?: GtaMode.boxColor
++        GtaMode.phoneColor = p.getString("$id.phoneColor", null)?.takeIf { it.isNotEmpty() }
++        GtaMode.centered = p.getBoolean("$id.center", false)
 +        s.setGamePhoneChoice(when (p.getInt("$id.phoneStyle", 0)) {
 +            1 -> GamePhoneChoice.BUBBLES
 +            2 -> GamePhoneChoice.OFF
@@ -12802,9 +12931,15 @@ index 0000000..65093e5
 +    "Lavanta gri" to "#8C8596",
 +)
 +
++/** Gelen mesaj kartı ve eldeki telefon için renkler; kodları menü renkleriyle aynıdır, seçimleri ayrıdır. */
++private val messageColors = listOf(
++    "Beyaz" to "#F2F3EE", "Krem" to "#E8E6D8", "Gri lacivert" to "#252432",
++    "Mat siyah" to "#1C1C1C", "Siyah" to "#000000", "Gece" to "#22202E",
++)
++
 +@Composable
-+private fun BoxColors(picked: String, pick: (String) -> Unit) {
-+    boxColors.chunked(5).forEach { row ->
++private fun BoxColors(picked: String, colors: List<Pair<String, String>> = boxColors, pick: (String) -> Unit) {
++    colors.chunked(if (colors.size == 6) 6 else 5).forEach { row ->
 +        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
 +            row.forEach { (_, hex) ->
 +                androidx.compose.foundation.layout.Box(
@@ -12821,10 +12956,10 @@ index 0000000..65093e5
 +                    )
 +                }
 +            }
-+            repeat(5 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
++            repeat((if (colors.size == 6) 6 else 5) - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
 +        }
 +    }
-+    Text("Seçili renk: " + (boxColors.firstOrNull { it.second == picked }?.first ?: picked),
++    Text("Seçili renk: " + (colors.firstOrNull { it.second == picked }?.first ?: "Otomatik (telefonun kendi rengi)"),
 +        style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +}
 +
@@ -12970,6 +13105,9 @@ index 0000000..65093e5
 +            var shape by remember { mutableStateOf(p.getInt("$id.shape", 0)) }
 +            Text("Arka plan köşeleri", style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +            Segmented(listOf("Oval", "Dikdörtgen"), shape) { shape = it; p.edit().putInt("$id.shape", it).apply(); changed() }
++            var align by remember { mutableStateOf(if (p.getBoolean("$id.center", false)) 1 else 0) }
++            Text("Yazı hizası", style = Tokens.Type.caption, color = Tokens.Color.secondary)
++            Segmented(listOf("Oyundaki gibi", "Ortala"), align) { align = it; p.edit().putBoolean("$id.center", it == 1).apply(); changed() }
 +        }
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +            SectionTitle("Telefon menüsü")
@@ -12981,9 +13119,18 @@ index 0000000..65093e5
 +                Text("Mesaj boyutu", style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +                SizePick(p, "$id.phoneSize", ::changed)
 +            }
++            if (style != 2) {
++                var tint by remember { mutableStateOf(p.getString("$id.phoneColor", "")!!) }
++                fun save(hex: String) { tint = hex; p.edit().putString("$id.phoneColor", hex).apply(); changed() }
++                Text("Mesaj arka plan rengi", style = Tokens.Type.caption, color = Tokens.Color.secondary)
++                BoxColors(tint, messageColors) { save(it) }
++                SecondaryButton("Telefonun kendi rengi", Modifier.fillMaxWidth(), enabled = tint.isNotEmpty()) { save("") }
++            }
 +        }
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +            SectionTitle("Gelen mesaj kartı (sağ alt)")
++            var tint by remember { mutableStateOf(p.getString("$id.cardColor", null) ?: p.getString("$id.boxColor", "#252432")!!) }
++            BoxColors(tint, messageColors) { tint = it; p.edit().putString("$id.cardColor", it).apply(); changed() }
 +            SizePick(p, "$id.cardSize", ::changed)
 +        }
 +    }
