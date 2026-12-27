@@ -6279,6 +6279,155 @@ index 0000000..5648d0d
 +        if (p.size == 3 && knob != null) Change(knob, p[1], p[2]) else null
 +    }
 +}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt
+new file mode 100644
+index 0000000..d1a5236
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt
+@@ -0,0 +1,143 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: asistanın "oyunda şurayı çevir" anlayışı. Yalnız o oyunun kalibrasyon değerlerini değiştirir.
++package com.couchsubs.mobile.core
++
++object AssistantGame {
++    enum class Game(val title: String) { GTA6("GTA 6"), RDR2("Red Dead Redemption 2"), PHANTOM("Phantom Blade"), NONE("Genel") }
++    enum class Target { MAP, PHONE, LIST, PROMPTS, FULL, AREA }
++    enum class Symptom { MISSING, SHAKING, SMALL, BIG }
++
++    /** Ekranın 0-1 arası bölümü. */
++    data class Box(val top: Double, val bottom: Double, val left: Double, val right: Double)
++
++    data class Request(val game: Game, val target: Target, val symptom: Symptom, val box: Box, val label: String)
++
++    /** Kalibrasyondaki tek değer; [from] null ise daha önce kaydedilmemişti. */
++    data class Change(val key: String, val title: String, val from: String, val to: String)
++
++    /** [area]: kullanıcıdan çerçeveyle seçmesi istenen yer (null: gerekmiyor). */
++    data class Plan(val game: Game, val lines: List<String>, val changes: List<Change> = emptyList(), val area: Box? = null, val label: String = "")
++
++    private fun lower(text: String) = text.replace('I', 'ı').replace('İ', 'i').lowercase()
++
++    /** [current]: metinde oyun adı yoksa şu an açık olan. Anlaşılmazsa null. */
++    fun parse(text: String, current: Game): Request? {
++        val t = lower(text)
++        fun has(vararg parts: String) = parts.any { it in t }
++        val words = t.split(Regex("[^\\p{L}0-9]+")).filter { it.isNotEmpty() }
++        fun word(vararg forms: String) = words.any { it in forms }
++        if (has("ısın", "kopuyor", "koptu")) return null
++        val game = when {
++            has("gta") -> Game.GTA6
++            has("phantom", "fantom") -> Game.PHANTOM
++            has("red dead", "rdr") -> Game.RDR2
++            else -> current
++        }
++        val symptom = when {
++            has("titr", "sallan", "zıpl", "kıpırd") || word("oynuyor", "oynuyorlar") -> Symptom.SHAKING
++            has("küçük", "okunmuyor") -> Symptom.SMALL
++            has("büyük") -> Symptom.BIG
++            has("çevir", "çevril", "yazmıyor", "gelmiyor", "görünmüyor", "çıkmıyor", "türkçe") -> Symptom.MISSING
++            else -> return null
++        }
++        val left = words.any { it == "sol" || it.startsWith("solda") }
++        val right = words.any { it == "sağ" || it.startsWith("sağda") }
++        val top = word("üst", "üstte", "üstteki", "yukarıda", "yukarıdaki", "yukarı")
++        val bottom = word("alt", "altta", "alttaki", "aşağıda", "aşağıdaki", "aşağı")
++        val middle = word("orta", "ortada", "ortadaki")
++        val about = has("silah", "özellik", "açıklama", "envanter", "eşya", "yetenek", "menü", "menu", "kart")
++        val place = left || right || top || bottom || middle || has("şura", "bura", "kısm", "kısım", "bölge", "köşe", "alanı")
++        val target = when {
++            has("telefon", "mesaj") -> Target.PHONE
++            has("harita") -> Target.MAP
++            has("görev") && (left || has("liste")) -> Target.LIST
++            has("görev") -> Target.MAP
++            word("tuş", "tuşlar", "tuşları") -> Target.PROMPTS
++            has("tam ekran") && !about -> Target.FULL
++            about || place -> Target.AREA
++            else -> return null
++        }
++        val box = Box(
++            top = when { top -> 0.03; bottom -> 0.55; else -> 0.15 },
++            bottom = when { top -> 0.40; bottom -> 0.97; else -> 0.85 },
++            left = when { left -> 0.02; right -> 0.55; middle -> 0.20; about && !top && !bottom -> 0.52; else -> 0.02 },
++            right = when { left -> 0.45; right -> 0.98; middle -> 0.80; else -> 0.98 },
++        )
++        val label = when {
++            has("silah") -> "Silah açıklaması"
++            has("envanter", "eşya") -> "Envanter"
++            has("yetenek") -> "Yetenekler"
++            has("menü", "menu") -> "Menü"
++            target == Target.MAP -> "Görev kartı"
++            else -> "Seçtiğim alan"
++        }
++        return Request(game, target, symptom, box, label)
++    }
++
++    /** [value]: oyunun kayıtlı değeri (yoksa null; o zaman kalibrasyonun varsayılanı kabul edilir). */
++    fun plan(r: Request, value: (String) -> String?): Plan {
++        val changes = mutableListOf<Change>()
++        fun set(key: String, title: String, to: String, default: String) {
++            val now = value(key) ?: default
++            if (now != to) changes += Change(key, title, now, to)
++        }
++        val lines = mutableListOf<String>()
++        fun gtaBase() {
++            set("full", "Tam ekran çeviri", "false", "false")
++            set("solo", "Yalnız bu alanı çevir", "-1", "-1")
++        }
++        fun size(key: String, title: String) {
++            val now = (value(key) ?: "1").toIntOrNull() ?: 1
++            val to = (now + if (r.symptom == Symptom.SMALL) 1 else -1).coerceIn(0, 2)
++            set(key, title, to.toString(), "1")
++        }
++        val sizing = r.symptom == Symptom.SMALL || r.symptom == Symptom.BIG
++
++        if (r.game == Game.GTA6 && r.target != Target.AREA) {
++            when (r.target) {
++                Target.PHONE -> if (sizing) size("phoneSize", "Telefon yazı boyu") else {
++                    gtaBase()
++                    set("phoneStyle", "Telefon mesajları", "0", "0")
++                    lines += if (r.symptom == Symptom.SHAKING) "Mesajları sabit sütunda alt alta göstereceğim; telefon sallansa da yerinde kalır."
++                    else "Telefon çevirisini açık tutacağım."
++                }
++                Target.MAP -> if (sizing) size("menuSize", "Menü ve harita yazı boyu") else {
++                    gtaBase()
++                    set("mapCard", "Haritadaki görev kartı", "true", "true")
++                    set("areaOn1", "Sağ alt alanı (haritayı tanımak için)", "true", "true")
++                    lines += "Harita görev kartını okumayı açacağım."
++                }
++                Target.LIST -> { gtaBase(); set("areaOn2", "Sol görev listesi", "true", "true") }
++                Target.PROMPTS -> { gtaBase(); set("areaOn1", "Sağ alt tuş yazıları", "true", "true") }
++                Target.FULL -> {
++                    set("full", "Tam ekran çeviri", "true", "false")
++                    lines += "Tam ekran telefonu daha çok ısıtır."
++                }
++                Target.AREA -> Unit
++            }
++            if (changes.isNotEmpty()) return Plan(r.game, lines, changes)
++            if (r.symptom == Symptom.SHAKING) return Plan(r.game, listOf("Bu ayar zaten doğru. Yine titriyorsa ayarla çözülmez; aşağıdan raporu ve günlükleri gönder."))
++            if (sizing) return Plan(r.game, listOf("Yazı boyu zaten sınırda."))
++            if (r.target != Target.MAP) return Plan(r.game, listOf("Bu ayar zaten açık. Yine çevirmiyorsa yeri çerçeveyle göster; o bölümü ayrıca okuyayım."), area = r.box, label = r.label)
++            return Plan(r.game, listOf("Harita kartı zaten açık. Kartın çıktığı yeri çerçeveyle göster; o bölümü her zaman ayrıca okuyayım."),
++                area = Box(0.18, 0.86, 0.20, 0.82), label = r.label)
++        }
++        if (r.symptom == Symptom.SHAKING || sizing)
++            return Plan(r.game, listOf("Bunu ayarla düzeltemiyorum; Ayarlar'da yazı boyunu deneyebilir ya da raporu gönderebilirsin."))
++        if (r.game == Game.GTA6) gtaBase()
++        if (r.game == Game.RDR2 || r.game == Game.PHANTOM) set("enabled", "Oyun açılınca ayarları kullan", "true", "true")
++        lines += "Yazının olduğu yeri çerçeveyle göster (menü açıkken). Ekranın tamamı yerine yalnız orayı okuyacağım; telefon daha az ısınır."
++        return Plan(r.game, lines, changes, r.box, r.label)
++    }
++
++    /** Asistanın eklediği okuma alanları: "ad|üst,alt,sol,sağ;…". En çok üç tane; en eskisi düşer. */
++    fun areas(text: String?): List<Pair<String, Box>> = text.orEmpty().split(";").mapNotNull { part ->
++        val name = part.substringBefore('|')
++        val n = part.substringAfter('|', "").split(",").mapNotNull { it.toDoubleOrNull() }
++        if (name.isNotEmpty() && n.size == 4) name to Box(n[0], n[1], n[2], n[3]) else null
++    }
++
++    fun encode(list: List<Pair<String, Box>>) = list.takeLast(3).joinToString(";") { (name, b) ->
++        "${name.replace("|", "").replace(";", "")}|${b.top},${b.bottom},${b.left},${b.right}"
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt
 index 4f7a2a8..4d5172f 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt
@@ -6353,10 +6502,10 @@ index 570e9b1..9791852 100644
              val mark = run[0].phoneCard!!
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..9717f8d
+index 0000000..a6900ee
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,774 @@
+@@ -0,0 +1,779 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -7130,6 +7279,11 @@ index 0000000..9717f8d
 +        override fun noteSpeaker(name: String) = base.noteSpeaker(name)
 +        override fun cachedTranslation(text: String) = fixed(text) ?: base.cachedTranslation(text)
 +    }
++}
++
++/** ST STUDIO: asistanın açık oyun için eklediği okuma alanları (StProfiles yazar; kalibrasyon kapanınca boşalır). */
++object StAssist {
++    @Volatile var areas: List<ExtraArea> = emptyList()
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 new file mode 100644
@@ -9647,7 +9801,7 @@ index 0000000..8013021
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..69a2699 100644
+index c48df41..f604e58 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -48,6 +48,7 @@ import com.couchsubs.mobile.remoteplay.ConsoleKind
@@ -9873,10 +10027,10 @@ index c48df41..69a2699 100644
 +        if (com.couchsubs.mobile.core.GtaMode.on) {
 +            region = com.couchsubs.mobile.core.GtaMode.subtitleArea
 +            fullScreenArea = false
-+            extraAreas = com.couchsubs.mobile.core.GtaMode.areas
++            extraAreas = com.couchsubs.mobile.core.GtaMode.areas + com.couchsubs.mobile.core.StAssist.areas
 +        } else {
 +            region = settings.region
-+            extraAreas = settings.extraAreas.watched(settings.areaPreset)
++            extraAreas = settings.extraAreas.watched(settings.areaPreset) + com.couchsubs.mobile.core.StAssist.areas
 +            fullScreenArea = settings.areaPreset == com.couchsubs.mobile.core.AreaPreset.FULL
 +        }
 +    }
@@ -11803,10 +11957,10 @@ index a2e9b52..a098bc8 100644
                  val presets = ExtraAreaPreset.entries
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
 new file mode 100644
-index 0000000..ff43e7d
+index 0000000..aa8e688
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
-@@ -0,0 +1,367 @@
+@@ -0,0 +1,519 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Asistan sekmesi. Yalnız bu ekran açıkken ve dokununca çalışır; arka planda hiçbir işi yoktur.
 +package com.couchsubs.mobile.ui
@@ -11850,6 +12004,10 @@ index 0000000..ff43e7d
 +import com.couchsubs.mobile.Services
 +import com.couchsubs.mobile.account.SessionHealth
 +import com.couchsubs.mobile.core.Assistant
++import com.couchsubs.mobile.core.AssistantGame
++import com.couchsubs.mobile.core.CropRegion
++import com.couchsubs.mobile.core.ExtraArea
++import com.couchsubs.mobile.service.PlayedGame
 +import com.couchsubs.mobile.core.LogShare
 +import com.couchsubs.mobile.service.FramePreview
 +import com.couchsubs.mobile.service.LiveState
@@ -11871,6 +12029,41 @@ index 0000000..ff43e7d
 +import org.json.JSONObject
 +
 +private const val UNDO = "undo"
++private const val GAME_UNDO = "gameUndo"
++
++private fun calibration(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
++
++private val boolKeys = setOf("full", "mapCard", "areaOn1", "areaOn2", "enabled")
++
++private fun calValue(context: Context, game: AssistantGame.Game, key: String): String? =
++    calibration(context).all["${game.name}.$key"]?.toString()
++
++/** Kalibrasyon ekranındaki gibi: yalnız o oyunun değeri yazılır; oyun açıksa hemen uygulanır. */
++private fun calWrite(context: Context, game: AssistantGame.Game, values: List<Pair<String, String>>) {
++    val edit = calibration(context).edit()
++    for ((key, value) in values) {
++        val full = "${game.name}.$key"
++        when {
++            key in boolKeys -> edit.putBoolean(full, value == "true")
++            key == "assist" -> edit.putString(full, value)
++            else -> edit.putInt(full, value.toIntOrNull() ?: continue)
++        }
++    }
++    edit.commit()
++    StProfiles.sync(context, PlayedGame.sense.current?.name)
++}
++
++private fun currentGame(context: Context): AssistantGame.Game {
++    if (StProfiles.gtaRunning(context)) return AssistantGame.Game.GTA6
++    val name = PlayedGame.sense.current?.name
++    return when {
++        StProfiles.matches(name, StGame.PHANTOM) -> AssistantGame.Game.PHANTOM
++        StProfiles.matches(name, StGame.RDR2) -> AssistantGame.Game.RDR2
++        else -> AssistantGame.Game.NONE
++    }
++}
++
++private fun CropRegion.asArea() = AssistantGame.Box(top, bottom, left, right)
 +
 +private fun memory(context: Context) = context.getSharedPreferences("st_assistant", Context.MODE_PRIVATE)
 +
@@ -11950,7 +12143,7 @@ index 0000000..ff43e7d
 +}
 +
 +/** Gemini'ye bir soru (isteğe bağlı görüntüyle). Yanıt ya da izinli değişiklikler; hata olursa null. */
-+private fun askGemini(context: Context, question: String, image: Bitmap?, snap: Assistant.Snapshot): Assistant.Advice? {
++private fun askGemini(context: Context, question: String, image: Bitmap?, snap: Assistant.Snapshot): Pair<Assistant.Advice, AssistantGame.Request?>? {
 +    return runCatching {
 +    val s = Services.settings
 +    val key = s.apiKey(EngineChoice.GEMINI)?.takeIf { it.isNotBlank() } ?: return null
@@ -11962,7 +12155,10 @@ index 0000000..ff43e7d
 +        "TV'de ya da telefonda gösterir. Kısa, sade Türkçe yanıt ver (en çok 5 cümle). Emin olmadığın şeyi uydurma. " +
 +        "Kod hatası gibi ayarla çözülmeyecek sorunlarda bunu söyle ve rapor göndermesini öner. " +
 +        "Yalnız şu ayarları değiştirmeyi önerebilirsin; (kilitli) olanlara dokunma:\n$knobs\n" +
-+        "Yanıtın yalnız şu JSON olsun: {\"reply\":\"...\",\"changes\":[{\"key\":\"MISREAD\",\"value\":\"800\"}]}"
++        "Kullanıcı oyunda bir yerin çevrilmediğini, titrediğini ya da yazının küçük/büyük olduğunu söylüyorsa \"command\" alanına " +
++        "bunu kısa Türkçe komut olarak yaz (ör. \"gta harita görev çevirmiyor\", \"phantom sağ menü silah açıklaması çevir\", " +
++        "\"gta telefon mesajları titriyor\"); değilse boş bırak. " +
++        "Yanıtın yalnız şu JSON olsun: {\"reply\":\"...\",\"command\":\"\",\"changes\":[{\"key\":\"MISREAD\",\"value\":\"800\"}]}"
 +    var user = "Durum:\n" + Assistant.describe(snap)
 +    val log = runCatching { TranslationLog.file?.let { LogShare.tail(it) }?.lines()?.takeLast(25)?.joinToString("\n") }.getOrNull()
 +    if (!log.isNullOrBlank()) user += "\nSon günlük satırları:\n" + LogShare.redact(log)
@@ -11981,7 +12177,7 @@ index 0000000..ff43e7d
 +    val (status, response) = Http.Default.send("POST",
 +        "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model.id, "UTF-8")}:generateContent",
 +        mapOf("x-goog-api-key" to key.trim(), "Content-Type" to "application/json"), body.toString(), 30_000)
-+    if (status == 429) return Assistant.Advice(listOf("Gemini kullanım sınırı doldu. Biraz sonra tekrar dene."))
++    if (status == 429) return Assistant.Advice(listOf("Gemini kullanım sınırı doldu. Biraz sonra tekrar dene.")) to null
 +    if (status !in 200..299) return null
 +    val answer = JSONObject(response).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
 +    val text = (0 until answer.length()).map { answer.getJSONObject(it) }.filter { !it.optBoolean("thought", false) }
@@ -11993,11 +12189,20 @@ index 0000000..ff43e7d
 +        val knob = Assistant.Knob.entries.firstOrNull { it.name == item.optString("key") } ?: return@mapNotNull null
 +        knob to item.optString("value")
 +    }
-+    Assistant.Advice(listOf(json.optString("reply").ifBlank { "Yanıt boş geldi." }), Assistant.changes(wanted, snap))
++    val command = if (image == null) AssistantGame.parse(json.optString("command"), currentGame(context)) else null
++        Assistant.Advice(listOf(json.optString("reply").ifBlank { "Yanıt boş geldi." }), Assistant.changes(wanted, snap)) to command
 +    }.getOrNull()
 +}
 +
 +private fun shown(knob: Assistant.Knob, value: String) = if (!knob.bool) value else if (value == "true") "açık" else "kapalı"
++
++private fun calShown(key: String, value: String) = when {
++    value == "true" -> "açık"
++    value == "false" || value == "-1" -> "kapalı"
++    key == "phoneStyle" -> listOf("alt alta", "balon", "kapalı").getOrElse(value.toIntOrNull() ?: 0) { value }
++    key.endsWith("Size") -> listOf("küçük", "orta", "büyük").getOrElse(value.toIntOrNull() ?: 1) { value }
++    else -> value
++}
 +
 +@Composable
 +fun AssistantScreen() {
@@ -12011,13 +12216,80 @@ index 0000000..ff43e7d
 +    var note by remember { mutableStateOf<String?>(null) }
 +    val hasKey = remember { !Services.settings.apiKey(EngineChoice.GEMINI).isNullOrBlank() }
 +
++    var plan by remember { mutableStateOf<AssistantGame.Plan?>(null) }
++    var region by remember { mutableStateOf(CropRegion()) }
++    var gameUndo by remember { mutableStateOf(memory(context).getString(GAME_UNDO, null)) }
++    var added by remember { mutableStateOf(0) }
++
 +    fun show(result: Assistant.Advice) {
++        plan = null
 +        advice = result
 +        note = null
 +    }
 +
++    fun propose(request: AssistantGame.Request) {
++        val next = AssistantGame.plan(request) { calValue(context, request.game, it) }
++        advice = null
++        note = null
++        next.area?.let { region = CropRegion(it.top, it.bottom, it.left, it.right) }
++        plan = next
++    }
++
++    /** Son işlemin geri alma kaydı: "OYUN\nanahtar\teski" satırları; genel alanlar için "NONE". */
++    fun keepUndo(game: AssistantGame.Game, old: List<Pair<String, String>>) {
++        val text = game.name + "\n" + old.joinToString("\n") { it.first + "\t" + it.second }
++        gameUndo = text
++        undo = emptyList()
++        memory(context).edit().putString(GAME_UNDO, text).remove(UNDO).apply()
++    }
++
++    fun applyPlan(current: AssistantGame.Plan) {
++        val area = current.area?.let { current.label to region.asArea() }
++        if (current.game == AssistantGame.Game.NONE) {
++            if (area != null) {
++                val s = Services.settings
++                val before = s.extraAreas
++                val extra = ExtraArea(name = "Asistan: ${area.first}", region = region, menu = true)
++                s.extraAreas = before + extra
++                keepUndo(current.game, listOf("area" to extra.id))
++            }
++        } else {
++            val old = current.changes.map { it.key to it.from }.toMutableList()
++            val values = current.changes.map { it.key to it.to }.toMutableList()
++            if (area != null) {
++                val saved = calValue(context, current.game, "assist").orEmpty()
++                old += "assist" to saved
++                values += "assist" to AssistantGame.encode(AssistantGame.areas(saved) + area)
++            }
++            calWrite(context, current.game, values)
++            keepUndo(current.game, old)
++        }
++        added++
++        plan = null
++        val active = current.game == AssistantGame.Game.NONE || activeProfile(context) == current.game.name
++        note = if (active) "Uygulandı. Oyunda bir bak; olmazsa Geri al." else
++            if (current.game == AssistantGame.Game.GTA6) "Kaydettim. GTA 6 modunu başlatınca çalışacak."
++            else "Kaydettim. ${current.game.title} oynanırken çalışacak."
++    }
++
++    fun undoGame() {
++        val lines = gameUndo?.split("\n") ?: return
++        val game = AssistantGame.Game.entries.firstOrNull { it.name == lines.first() } ?: return
++        val old = lines.drop(1).mapNotNull { if ('\t' in it) it.substringBefore('\t') to it.substringAfter('\t') else null }
++        if (game == AssistantGame.Game.NONE) {
++            val id = old.firstOrNull()?.second
++            Services.settings.extraAreas = Services.settings.extraAreas.filter { it.id != id }
++        } else calWrite(context, game, old)
++        gameUndo = null
++        memory(context).edit().remove(GAME_UNDO).apply()
++        added++
++        note = "Son değişiklik geri alındı."
++    }
++
 +    fun ask(text: String, image: Bitmap?) {
 +        if (busy) return
++        // Önce "oyunda şurayı çevir" isteği: telefonda, anahtarsız ve hemen çözülür.
++        if (image == null) AssistantGame.parse(text, currentGame(context))?.let { propose(it); return }
 +        val snap = snapshot(context)
 +        val local = Assistant.recognize(text)?.let { Assistant.diagnose(it, snap) }
 +        val unknown = Assistant.Advice(listOf("Bunu kendim çözemedim. Aşağıdan raporu gönder, birlikte bakalım."))
@@ -12030,7 +12302,9 @@ index 0000000..ff43e7d
 +        scope.launch {
 +            try {
 +                val answer = withContext(Dispatchers.IO) { askGemini(context, text, image, snap) }
-+                if (answer != null) show(answer)
++                val request = answer?.second
++                if (request != null) propose(request)
++                else if (answer != null) show(answer.first)
 +                else {
 +                    show(local ?: unknown)
 +                    note = "Gemini'ye ulaşılamadı; telefondaki kurallarla yanıtladım."
@@ -12047,7 +12321,8 @@ index 0000000..ff43e7d
 +        fresh.forEach { write(context, Services.settings, it.knob, it.to) }
 +        if (fresh.isNotEmpty()) {
 +            undo = fresh
-+            memory(context).edit().putString(UNDO, Assistant.encode(fresh)).apply()
++            gameUndo = null
++            memory(context).edit().putString(UNDO, Assistant.encode(fresh)).remove(GAME_UNDO).apply()
 +        }
 +        advice = null
 +        note = if (fresh.isEmpty()) "Değiştirilecek bir şey kalmadı."
@@ -12098,16 +12373,32 @@ index 0000000..ff43e7d
 +            }
 +        }
 +        Tile(Modifier.fillMaxWidth()) {
-+            Text("Sorun ne?", style = Tokens.Type.headline, color = Tokens.Color.text)
++            Text("Ne istiyorsun?", style = Tokens.Type.headline, color = Tokens.Color.text)
 +            Assistant.Problem.entries.forEach { problem ->
 +                SecondaryButton(problem.label, Modifier.fillMaxWidth(), enabled = !busy) { show(Assistant.diagnose(problem, snapshot(context))) }
 +            }
-+            Field(question, { question = it.take(500) }, "Sorunu yaz", lines = 2)
++            Text("Örnek: \"GTA haritada görevi çevirmiyor\", \"GTA telefon mesajları titriyor\", \"Phantom silah açıklaması çevir\".",
++                style = Tokens.Type.caption, color = Tokens.Color.secondary)
++            Field(question, { question = it.take(500) }, "Yaz", lines = 2)
 +            PrimaryButton(if (busy) "Bakıyorum…" else "Sor", Modifier.fillMaxWidth(), enabled = !busy && question.isNotBlank()) {
 +                ask(question, null)
 +            }
 +        }
 +        note?.let { Text(it, style = Tokens.Type.body, color = Tokens.Color.text) }
++        plan?.let { current ->
++            Tile(Modifier.fillMaxWidth()) {
++                if (current.game != AssistantGame.Game.NONE) Text(current.game.title, style = Tokens.Type.headline, color = Tokens.Color.text)
++                current.lines.forEach { Text(it, style = Tokens.Type.body, color = Tokens.Color.text) }
++                current.changes.forEach {
++                    Text("• ${it.title}: ${calShown(it.key, it.from)} → ${calShown(it.key, it.to)}", style = Tokens.Type.body, color = Tokens.Color.text)
++                }
++                if (current.area != null) RegionPreview(region, onChange = { region = it })
++                if (current.area != null || current.changes.isNotEmpty()) {
++                    PrimaryButton("Onayla ve uygula", Modifier.fillMaxWidth()) { applyPlan(current) }
++                }
++                GhostButton("Kapat") { plan = null }
++            }
++        }
 +        advice?.let { current ->
 +            Tile(Modifier.fillMaxWidth()) {
 +                current.lines.forEach { Text(it, style = Tokens.Type.body, color = Tokens.Color.text) }
@@ -12126,6 +12417,21 @@ index 0000000..ff43e7d
 +            }
 +        }
 +        if (undo.isNotEmpty()) SecondaryButton("Geri al (${undo.size} ayar)", Modifier.fillMaxWidth()) { undoAll() }
++        if (gameUndo != null) SecondaryButton("Geri al", Modifier.fillMaxWidth()) { undoGame() }
++        androidx.compose.runtime.key(added) {
++            val saved = AssistantGame.Game.entries.filter { it != AssistantGame.Game.NONE }
++                .flatMap { game -> AssistantGame.areas(calValue(context, game, "assist")).mapIndexed { i, a -> Triple(game, i, a.first) } }
++            if (saved.isNotEmpty()) Tile(Modifier.fillMaxWidth()) {
++                Text("Eklediğim okuma alanları", style = Tokens.Type.headline, color = Tokens.Color.text)
++                saved.forEach { (game, index, name) ->
++                    GhostButton("${game.title}: $name  ·  Kaldır") {
++                        val list = AssistantGame.areas(calValue(context, game, "assist")).filterIndexed { i, _ -> i != index }
++                        calWrite(context, game, listOf("assist" to AssistantGame.encode(list)))
++                        added++
++                    }
++                }
++            }
++        }
 +        Tile(Modifier.fillMaxWidth()) {
 +            Text("Optimize et", style = Tokens.Type.headline, color = Tokens.Color.text)
 +            Assistant.Preset.entries.forEach { preset ->
@@ -13697,10 +14003,10 @@ index 2f822ad..8335b7a 100644
      Tile(Modifier.fillMaxWidth()) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..04cd554
+index 0000000..6ea20d0
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,523 @@
+@@ -0,0 +1,530 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -13725,6 +14031,7 @@ index 0000000..04cd554
 +import com.couchsubs.mobile.R
 +import com.couchsubs.mobile.Services
 +import com.couchsubs.mobile.core.AreaPreset
++import com.couchsubs.mobile.core.AssistantGame
 +import com.couchsubs.mobile.core.CropRegion
 +import com.couchsubs.mobile.core.ExtraArea
 +import com.couchsubs.mobile.core.GamePhoneChoice
@@ -13895,6 +14202,11 @@ index 0000000..04cd554
 +    GtaMode.smartSubtitle = false
 +    GtaMode.fullMenu = false
 +    GtaMode.on = gta
++    // Asistanın bu oyun için eklediği alanlar ("Yalnız bu alanı çevir" açıkken durur).
++    com.couchsubs.mobile.core.StAssist.areas = if (gta && GtaMode.solo >= 0) emptyList()
++        else AssistantGame.areas(p.getString("$id.assist", null)).mapIndexed { i, (name, b) ->
++            ExtraArea("st-assist-$id-$i", name, CropRegion(b.top, b.bottom, b.left, b.right), menu = true)
++        }
 +    p.edit().putString("active", id).apply()
 +}
 +
@@ -13904,6 +14216,7 @@ index 0000000..04cd554
 +    val p = store(context)
 +    GtaMode.on = false
 +    GtaMode.fullMenu = false
++    com.couchsubs.mobile.core.StAssist.areas = emptyList()
 +    if (p.getString("active", null) == null) return
 +    runCatching {
 +        val r = p.getString("region", "")!!.split(",").map { it.toDouble() }
