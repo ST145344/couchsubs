@@ -5434,7 +5434,7 @@ index 0000000..db7e267
 +    }
 +}
 diff --git a/couchsubs-android/app/build.gradle b/couchsubs-android/app/build.gradle
-index 013add4..3215245 100644
+index 013add4..09aa4cd 100644
 --- a/couchsubs-android/app/build.gradle
 +++ b/couchsubs-android/app/build.gradle
 @@ -53,6 +53,8 @@ android {
@@ -5446,7 +5446,18 @@ index 013add4..3215245 100644
          minSdk 26
          targetSdk 36
          // Masaüstü sürüm çizgisiyle aynı ad; kod beta numarasıdır ve her yayında artar. CI etiketten verebilir:
-@@ -161,7 +163,7 @@ tasks.register('copyCouchSubsAssets', Copy) {
+@@ -110,6 +112,10 @@ android {
+         }
+     }
+     buildTypes {
++        // ST STUDIO: dağıtılan APK assembleDebug ile derleniyor; hata ayıklama kipi Compose arayüzünü yavaşlatıyordu.
++        debug {
++            debuggable false
++        }
+         release {
+             minifyEnabled false
+             signingConfig releaseSigning ? signingConfigs.release : signingConfigs.debug
+@@ -161,7 +167,7 @@ tasks.register('copyCouchSubsAssets', Copy) {
      from("$repoRoot/core/Sources/CouchSubsCore/Resources") { include 'ai-models.json', 'glossary-en-tr.json', 'obs-overlay.html', 'second-screen.html' }
      // Açılır reklam promo.json indirilemezse uygulamayla gelen reklam (Mac, Windows ve iPhone ile aynı dosya ve görsel).
      // Alt reklam şeridinin simgeleri de (Cebbin, Gramla, Bakkal; iPhone ile aynı dosyalar).
@@ -6135,10 +6146,10 @@ index 570e9b1..9791852 100644
              val mark = run[0].phoneCard!!
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 0000000..9e9b8ec
+index 0000000..2a5db53
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
-@@ -0,0 +1,753 @@
+@@ -0,0 +1,772 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: yalnız GTA 6 kalibrasyonu açıkken çalışan özellikler.
 +package com.couchsubs.mobile.core
@@ -6389,7 +6400,17 @@ index 0000000..9e9b8ec
 +        val aspect = (area.right - area.left) * 16 / maxOf(1e-6, (area.bottom - area.top) * 9)
 +        return Reading(reading.lines.map { line ->
 +            val words = line.words
-+            if (words == null || words.size < 2 || GtaWords.exact(line.text)) return@map line
++            if (words == null || words.size < 2) return@map line
++            // Sağ alttaki tuş yazısının sonunda ○ simgesi harf sanıldıysa atılır: kutu simgenin üstüne binmesin.
++            val tail = words.last()
++            val box = line.box
++            if (box != null && tail.text in ROUND_GLYPHS && area.left + box.right * (area.right - area.left) > 0.8 &&
++                words.dropLast(1).all { word -> word.text.none { it.isLowerCase() } }) {
++                val kept = words.dropLast(1)
++                return@map TextLine(kept.joinToString(" ") { it.text }, kept.map { it.box }.reduce { a, b -> a.union(b) }, kept,
++                    confidence = line.confidence)
++            }
++            if (GtaWords.exact(line.text)) return@map line
 +            val head = words[0]
 +            val rest = words.drop(1)
 +            val text = rest.joinToString(" ") { it.text }
@@ -6403,6 +6424,7 @@ index 0000000..9e9b8ec
 +        })
 +    }
 +
++    private val ROUND_GLYPHS = setOf("O", "o", "0", "○", "◯", "〇", "Ο", "О", "©", "®", "@")
 +    private val KEPT_HEADS = setOf("EV", "Ev", "My", "No", "A", "I", "El", "En", "To", "Go", "Al", "Mr", "Ms", "Dr", "St", "3D", "2D")
 +
 +    private class Held(val cover: TextBox, val line: Double, val key: String, val translation: String)
@@ -6565,7 +6587,10 @@ index 0000000..9e9b8ec
 +        val bottom = lines.filter(::isPrompt)
 +        val promptLine = bottom.map { it.lineHeight }.sorted().getOrNull(bottom.size / 2)?.coerceIn(PROMPT_MIN, PROMPT_MAX)
 +        val rights = bottom.map { it.paint!!.cover.right }.filter { it > 0.82 }.sorted()
-+        val column = rights.getOrNull(rights.size / 2)
++        // En çok tuş yazısının bittiği sağ kenar; tek bir taşan yazı sütunu kaydırmasın.
++        val shared = rights.maxByOrNull { edge -> rights.count { kotlin.math.abs(it - edge) < 0.012 } }
++            ?.takeIf { edge -> rights.count { kotlin.math.abs(it - edge) < 0.012 } >= 2 }
++        val column = shared ?: rights.getOrNull(rights.size / 2)
 +        val talls = bottom.map { it.paint!!.cover.bottom - it.paint.cover.top }.sorted()
 +        val promptTall = talls.getOrNull((talls.size - 1) / 2)
 +        // Liste satırları (başlık gibi belirgin büyük olanlar dışında) tek boyda: her okumada boy değişmesin.
@@ -6586,7 +6611,12 @@ index 0000000..9e9b8ec
 +                listLine != null && item.lineHeight > listLine * 0.6 && item.lineHeight < listLine * 1.35 -> listLine
 +                else -> item.lineHeight
 +            }
-+            val inColumn = prompt && column != null && kotlin.math.abs(paint.cover.right - column) < 0.04
++            // Alt alta dizili tuş yazılarından biri sütunu aşıyorsa sağındaki simge (○) harf sanılmıştır: ötekiler gibi biter.
++            val overshoot = prompt && shared != null && paint.cover.right - shared in 0.012..0.09 &&
++                paint.cover.left < shared - 2 * THIN && bottom.none {
++                    it !== item && kotlin.math.abs((it.box.top + it.box.bottom) - (item.box.top + item.box.bottom)) / 2 < item.lineHeight
++                }
++            val inColumn = prompt && column != null && (kotlin.math.abs(paint.cover.right - column) < 0.04 || overshoot)
 +            // Sağa dayalı değer sütunu: sağ kenarı aynı en az üç satır.
 +            val rightColumn = !prompt && item.box.left > 0.2 && cells.count {
 +                kotlin.math.abs(it.right - paint.cover.right) < 0.012 && kotlin.math.abs(it.left - paint.cover.left) > 0.015
@@ -11714,10 +11744,38 @@ index 1f189b1..a2e7520 100644
              suggestions.forEachIndexed { index, name ->
                  if (index > 0) HorizontalDivider(color = Tokens.Color.border)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
-index 24114e0..3e487b3 100644
+index 24114e0..7a0a78c 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
-@@ -101,5 +101,5 @@ private fun HistoryRow(entry: SubtitleHistory.Entry) {
+@@ -37,6 +37,8 @@ import com.couchsubs.mobile.core.SubtitleHistory
+ import java.text.DateFormat
+ import java.util.Date
+ 
++private const val HISTORY_PAGE = 30
++
+ @Composable
+ fun HistoryScreen(onBack: (() -> Unit)?) {
+     val context = LocalContext.current
+@@ -44,6 +46,8 @@ fun HistoryScreen(onBack: (() -> Unit)?) {
+     val entries = remember(version) { Services.history.entries }
+     var copiedAll by remember(version) { mutableStateOf(false) }
+     var confirmClear by remember { mutableStateOf(false) }
++    // Sekme hızlı açılsın: satırlar parça parça çizilir.
++    var shown by remember { mutableStateOf(HISTORY_PAGE) }
+     ScreenScaffold(top = { TopBar(stringResource(R.string.history), onBack = onBack) }, bottom = {
+         if (entries.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+             SecondaryButton(stringResource(if (copiedAll) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
+@@ -55,7 +59,8 @@ fun HistoryScreen(onBack: (() -> Unit)?) {
+     }) {
+         Text(stringResource(R.string.history_note, SubtitleHistory.DEFAULT_LIMIT), style = Tokens.Type.caption, color = Tokens.Color.secondary)
+         if (entries.isEmpty()) BodyText(stringResource(R.string.history_empty))
+-        else RowList(entries.map { entry -> { HistoryRow(entry) } })
++        else RowList(entries.take(shown).map { entry -> { HistoryRow(entry) } })
++        if (entries.size > shown) SecondaryButton("Daha fazla göster", Modifier.fillMaxWidth()) { shown += HISTORY_PAGE }
+     }
+     if (confirmClear) AlertDialog(
+         onDismissRequest = { confirmClear = false },
+@@ -101,5 +106,5 @@ private fun HistoryRow(entry: SubtitleHistory.Entry) {
  }
  
  private fun copy(context: Context, text: String) {
@@ -11935,7 +11993,7 @@ index 4e68a49..1a8f12d 100644
          // Yalnız "Bu telefonda" seçiliyken kendiliğinden açılır; "İkisi de"de "Telefonda göster" düğmesiyle (iPhone ile aynı).
          if (Services.settings.target == SubtitleTarget.PHONE) startActivity(Intent(this, PhoneSubtitleActivity::class.java))
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
-index d92f4b1..0305534 100644
+index d92f4b1..a63927a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 @@ -102,7 +102,6 @@ import kotlinx.coroutines.withContext
@@ -11971,13 +12029,77 @@ index d92f4b1..0305534 100644
      val topBar: @Composable () -> Unit = {
          TopBar {
              if (status.running) {
-@@ -199,6 +200,46 @@ fun MainScreen(
+@@ -199,82 +200,45 @@ fun MainScreen(
                  if (running) CompositionLocalProvider(LocalAdBand provides false) {
                      RunningScreen(status, topBar, if (status.demo) onExitDemo else onStop, onPhoneView, onTvUpdate)
                  }
-+                else if (StSkin.id != 0) ScreenScaffold {
-+                    val tv = settings.installedTv
-+                    val targetReady = settings.target == SubtitleTarget.PHONE || settings.target == SubtitleTarget.OBS || tv != null || settings.tvName != null
+-                else ScreenScaffold(top = topBar, ambient = true, bottom = {
+-                    // PS5 eşlenmemişse (kurulum atlandı) başlatmak yerine eşleme açılır.
+-                    if (paired) PerdeButton(stringResource(R.string.start), ButtonKind.PRIMARY, modifier = mark(TourStep.START),
+-                        leading = { Icon(Icons.Filled.PlayArrow, null, tint = Tokens.Color.onAccent, modifier = Modifier.size(20.dp)) },
+-                        onClick = onStart)
+-                    else {
+-                        PrimaryButton(stringResource(ConsoleText.pairButton(xbox)), modifier = mark(TourStep.START), onClick = onPairing)
+-                        // Kurulum bitmeden de uygulama örnek görüntülerle denenebilir.
+-                        GhostButton(stringResource(R.string.demo_mode_try), Modifier.fillMaxWidth(), onClick = onDemo)
+-                    }
+-                }) {
+-                    if (paired) Heading(stringResource(R.string.main_ready), stringResource(ConsoleText.readyBody(xbox)))
+-                    else {
+-                        Heading(stringResource(ConsoleText.unpaired(xbox)), stringResource(R.string.main_unpaired_body))
+-                        NoteTile(stringResource(ConsoleText.unpairedNote(xbox)), Tokens.Color.secondary)
+-                    }
+-                    AnimatedNote(status.error)
+-                    TvAppUpdateCard(onTvUpdate)
+-                    // Perde: TV önizlemesi kahraman alan; altyazının nerede görüneceğini gösterir, dokununca hedef seçilir.
+-                    val targetLabel = targetName(settings)
+-                    val subtitlesLabel = stringResource(R.string.main_target)
+-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.Radius.preview))
+-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onTarget)
+-                        .semantics(mergeDescendants = true) { contentDescription = "$subtitlesLabel: $targetLabel" }) {
+-                        PerdePreview(line = stringResource(R.string.perde_preview_line)) {
+-                            StatusChip(targetLabel, ChipTone.GLASS, dot = false,
+-                                icon = if (settings.target.showsOnTv) CouchIcons.Tv else CouchIcons.Smartphone)
+-                        }
+-                    }
+-                    // Telefon ana ekranı: PS5 ve Altyazı durum karoları ilgili ayarı açar; altlarında durum hapı.
++                else ScreenScaffold(ambient = StSkin.id == 0) {
+                     val tv = settings.installedTv
+                     val targetReady = settings.target == SubtitleTarget.PHONE || settings.target == SubtitleTarget.OBS || tv != null || settings.tvName != null
+-                    // Altyazı karosunun rozeti "Hazır" değil, anlamlı kısa bilgi: TV'nin markası ya da yeri; TV yoksa "Kurulmadı".
+-                    val targetStatus = when {
+-                        settings.target == SubtitleTarget.PHONE -> stringResource(R.string.perde_on_this_screen)
+-                        settings.target == SubtitleTarget.OBS -> "OBS"
+-                        tv != null -> brandName(tv.brand)
+-                        targetReady -> stringResource(R.string.main_ready)
+-                        else -> stringResource(R.string.perde_not_set_up)
+-                    }
+-                    TwoColumns(
+-                        { if (xbox) StatusTile(CouchIcons.Gamepad, "Xbox · Beta", settings.xboxConsole?.name ?: stringResource(R.string.perde_choose_xbox), it,
+-                            status = stringResource(if (paired) R.string.main_ready else R.string.perde_not_set_up), statusOk = paired,
+-                            iconTone = if (paired) IconTone.TEAL else IconTone.GRAY, onClick = onPairing)
+-                          else StatusTile(CouchIcons.Gamepad, settings.console?.kind?.displayName ?: "PS5",
+-                            settings.console?.name ?: stringResource(R.string.perde_pair_ps5), it,
+-                            status = stringResource(if (settings.console != null) R.string.perde_paired else R.string.perde_not_set_up),
+-                            statusOk = settings.console != null, iconTone = if (settings.console != null) IconTone.TEAL else IconTone.GRAY,
+-                            onClick = onPairing) },
+-                        { StatusTile(if (settings.target.showsOnTv) CouchIcons.Tv else CouchIcons.Smartphone, subtitlesLabel, targetLabel,
+-                            it.then(mark(TourStep.TARGET)), status = targetStatus,
+-                            statusOk = targetReady, iconTone = IconTone.AMBER, onClick = onTarget) },
+-                    )
+-                    // Paket karosu: kapak yığını, başlık ve not tek satır, sağda `›`; paketler kapalıysa nötr "Kapalı" etiketi.
+-                    Box(mark(TourStep.PACKS)) {
+-                        Tile(Modifier.fillMaxWidth(), onClick = onPacks) {
+-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+-                                CoverStack(coverTitles)
+-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
+-                                    Text(stringResource(R.string.main_packs_title), style = Tokens.Type.headline, color = Tokens.Color.text,
+-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+-                                    Text(stringResource(R.string.main_packs_games), style = Tokens.Type.caption, color = Tokens.Color.secondary,
+-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+-                                }
+-                                if (!settings.packsEnabled) Pill(stringResource(R.string.main_packs_off))
+-                                Chevron()
 +                    val awaitsTv = settings.target.showsOnTv && status.connectedTvs == 0 && com.couchsubs.mobile.tv.TvChoice.awaitsTv(tv, settings.tvName)
 +                    val console = if (xbox) settings.xboxConsole?.name else settings.console?.name
 +                    StHomeContent(
@@ -12005,7 +12127,16 @@ index d92f4b1..0305534 100644
 +                            else {
 +                                PrimaryButton(stringResource(ConsoleText.pairButton(xbox)), modifier = mark(TourStep.START), onClick = onPairing)
 +                                GhostButton(stringResource(R.string.demo_mode_try), Modifier.fillMaxWidth(), onClick = onDemo)
-+                            }
+                             }
+-                        }
+-                    }
+-                    // Çeviri motoru ve son oturum durum değil ayar bilgisidir: tek bilgi karosunda iki satır.
+-                    InfoCard(listOf(
+-                        { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
+-                        { InfoRow(stringResource(R.string.main_last_session),
+-                            if (settings.lastSessionMs > 0) durationText(context, settings.lastSessionMs) else "—", onClick = onHistory) },
+-                    ))
+-                    DeveloperSignature()
 +                        },
 +                        notes = {
 +                            AnimatedNote(status.error)
@@ -12014,57 +12145,10 @@ index d92f4b1..0305534 100644
 +                        onConsole = onPairing, onTv = onTarget, onPage = onPage, onSettings = { onPage(SettingsPageId.APP) },
 +                        onHistory = onHistory, onPlay = onStart,
 +                    )
-+                }
-                 else ScreenScaffold(top = topBar, ambient = true, bottom = {
-                     // PS5 eşlenmemişse (kurulum atlandı) başlatmak yerine eşleme açılır.
-                     if (paired) PerdeButton(stringResource(R.string.start), ButtonKind.PRIMARY, modifier = mark(TourStep.START),
-@@ -231,11 +272,14 @@ fun MainScreen(
-                     // Telefon ana ekranı: PS5 ve Altyazı durum karoları ilgili ayarı açar; altlarında durum hapı.
-                     val tv = settings.installedTv
-                     val targetReady = settings.target == SubtitleTarget.PHONE || settings.target == SubtitleTarget.OBS || tv != null || settings.tvName != null
-+                    // TV seçildi (ör. Play Store'dan kurulan Google TV) ama TV uygulaması henüz bağlanıp eşleşmedi (iPhone ile aynı).
-+                    val awaitsTv = settings.target.showsOnTv && status.connectedTvs == 0 && com.couchsubs.mobile.tv.TvChoice.awaitsTv(tv, settings.tvName)
-                     // Altyazı karosunun rozeti "Hazır" değil, anlamlı kısa bilgi: TV'nin markası ya da yeri; TV yoksa "Kurulmadı".
-                     val targetStatus = when {
-                         settings.target == SubtitleTarget.PHONE -> stringResource(R.string.perde_on_this_screen)
-                         settings.target == SubtitleTarget.OBS -> "OBS"
-                         tv != null -> brandName(tv.brand)
-+                        awaitsTv -> stringResource(R.string.tv_waiting)
-                         targetReady -> stringResource(R.string.main_ready)
-                         else -> stringResource(R.string.perde_not_set_up)
-                     }
-@@ -250,27 +294,12 @@ fun MainScreen(
-                             onClick = onPairing) },
-                         { StatusTile(if (settings.target.showsOnTv) CouchIcons.Tv else CouchIcons.Smartphone, subtitlesLabel, targetLabel,
-                             it.then(mark(TourStep.TARGET)), status = targetStatus,
--                            statusOk = targetReady, iconTone = IconTone.AMBER, onClick = onTarget) },
-+                            statusOk = targetReady && !awaitsTv, iconTone = IconTone.AMBER, onClick = onTarget) },
-                     )
--                    // Paket karosu: kapak yığını, başlık ve not tek satır, sağda `›`; paketler kapalıysa nötr "Kapalı" etiketi.
--                    Box(mark(TourStep.PACKS)) {
--                        Tile(Modifier.fillMaxWidth(), onClick = onPacks) {
--                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
--                                CoverStack(coverTitles)
--                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
--                                    Text(stringResource(R.string.main_packs_title), style = Tokens.Type.headline, color = Tokens.Color.text,
--                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
--                                    Text(stringResource(R.string.main_packs_games), style = Tokens.Type.caption, color = Tokens.Color.secondary,
--                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
--                                }
--                                if (!settings.packsEnabled) Pill(stringResource(R.string.main_packs_off))
--                                Chevron()
--                            }
--                        }
--                    }
-                     // Çeviri motoru ve son oturum durum değil ayar bilgisidir: tek bilgi karosunda iki satır.
-                     InfoCard(listOf(
--                        { InfoRow(stringResource(R.string.main_engine), status.engineLabel.ifEmpty { engineName(context) }, onClick = onSettings) },
-+                        // Çeviri çalışmıyor: önceki oturumun motoru değil, seçili motor.
-+                        { InfoRow(stringResource(R.string.main_engine), engineName(context), onClick = onSettings) },
-                         { InfoRow(stringResource(R.string.main_last_session),
-                             if (settings.lastSessionMs > 0) durationText(context, settings.lastSessionMs) else "—", onClick = onHistory) },
-                     ))
-@@ -352,7 +381,7 @@ private fun DemoHeader(onExit: () -> Unit) {
+                 }
+             }
+             }
+@@ -352,7 +316,7 @@ private fun DemoHeader(onExit: () -> Unit) {
  /** Çeviri sürerken (tuval Telefon-Calisiyor): süre, paket, canlı satır ve önceki satırlar, sayılar. */
  @Composable
  private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, onStop: () -> Unit, onPhoneView: () -> Unit,
@@ -12073,7 +12157,7 @@ index d92f4b1..0305534 100644
      val context = LocalContext.current
      var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
      LaunchedEffect(Unit) {
-@@ -402,8 +431,16 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
+@@ -402,8 +366,16 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
          if (!status.demo && Services.settings.target.showsOnTv) TvAppUpdateCard(onTvInstall)
          // TV uygulaması bağlı değil: CouchSubs TV'de nerede bulunur (markaya göre), otomatik açma neden olmadı ve
          // "Otomatik açmayı dene" (Windows, Mac ve iPhone ile aynı).
@@ -12092,7 +12176,7 @@ index d92f4b1..0305534 100644
          // #1303: arka plandayken TV bağlantısı koptu; altyazı yalnız telefonda kalıyordu (iPhone ile aynı not).
          if (!status.demo && Services.settings.target.showsOnTv && status.tvLostWhileAway) {
              Tile(Modifier.fillMaxWidth()) {
-@@ -508,9 +545,9 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
+@@ -508,9 +480,9 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
   * ("ilk başta olmadı, TV'den de uygulamayı açmak lazımmış", 21 Kas). Düğme açma döngüsünü beklemeden yeniden denetir.
   */
  @Composable
@@ -12104,7 +12188,7 @@ index d92f4b1..0305534 100644
      Tile(Modifier.fillMaxWidth()) {
          // TV bağlantısı koptu ya da TV alındı göndermeyi bıraktı: "Bağlı" yerine "yeniden bağlanılıyor"; bekçi uygulamayı
          // kendisi yeniden açar, 60 sn içinde bağlanmazsa yalnız "TV'de açın" kalır (Mac/iPhone/Windows ile aynı).
-@@ -530,7 +567,8 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
+@@ -530,7 +502,8 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
          } else com.couchsubs.mobile.tv.TvOpenProblem.reason(problem)?.let {
              Text(stringResource(it), style = Tokens.Type.caption, color = Tokens.Color.warning)
          }
@@ -12401,18 +12485,57 @@ index cc3cee1..9449931 100644
          }
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
-index ae6cf01..6b842b9 100644
+index ae6cf01..b3fb3bb 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
-@@ -958,9 +958,9 @@ fun LogoMark(height: Dp = 24.dp) {
+@@ -10,6 +10,8 @@ package com.couchsubs.mobile.ui
+ import android.os.Build
+ import android.view.HapticFeedbackConstants
+ import android.view.View
++import com.couchsubs.mobile.R
++import androidx.compose.ui.res.painterResource
+ import androidx.compose.animation.core.Animatable
+ import androidx.compose.animation.core.LinearEasing
+ import androidx.compose.animation.core.RepeatMode
+@@ -931,36 +933,18 @@ fun LargeTitle(title: String, modifier: Modifier = Modifier) {
+         modifier = modifier.semantics { heading() })
+ }
+ 
+-/**
+- * CouchSubs logosu, arka plansız: yalnız kanepe ve iki amber altyazı çubuğu (design/logo.svg ile aynı geometri, 640 × 464;
+- * iPhone DSLogoMark).
+- */
++/** ST Subs logosu: uygulama simgesi, yuvarlatılmış köşeli. */
+ @Composable
+ fun LogoMark(height: Dp = 24.dp) {
+-    val back = Tokens.Color.logoBack
+-    val seat = Tokens.Color.logoSeat
+-    val amber = Tokens.Color.accent
+-    Canvas(Modifier.size(height * (640f / 464f), height).clearAndSetSemantics { }) {
+-        val s = size.height / 464f
+-        fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Color) = drawRoundRect(color,
+-            topLeft = Offset((x - 192) * s, (y - 280) * s), size = Size(w * s, h * s), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r * s))
+-        rect(282f, 290f, 460f, 320f, 52f, back)
+-        rect(367f, 362f, 290f, 50f, 25f, amber)
+-        rect(414f, 436f, 196f, 50f, 25f, amber)
+-        rect(262f, 690f, 40f, 44f, 12f, seat)
+-        rect(722f, 690f, 40f, 44f, 12f, seat)
+-        rect(202f, 446f, 112f, 254f, 56f, seat)
+-        rect(710f, 446f, 112f, 254f, 56f, seat)
+-        rect(202f, 574f, 620f, 126f, 56f, seat)
+-    }
++    Image(painterResource(R.mipmap.icon), null, modifier = Modifier.size(height).clip(RoundedCornerShape(height / 4)))
+ }
+ 
  /** Logo + "CouchSubs" (ana ekranın üst satırı). */
  @Composable
  fun Brand() {
 -    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "CouchSubs" }, verticalAlignment = Alignment.CenterVertically,
 +    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "ST Subs" }, verticalAlignment = Alignment.CenterVertically,
          horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
-         LogoMark(24.dp)
+-        LogoMark(24.dp)
 -        Text("CouchSubs", style = Tokens.Type.headline.copy(fontWeight = FontWeight.Bold), color = Tokens.Color.text)
++        LogoMark(30.dp)
 +        Text("ST Subs", style = Tokens.Type.headline.copy(fontWeight = FontWeight.Bold), color = Tokens.Color.text)
      }
  }
@@ -12527,10 +12650,10 @@ index 6acf20f..ed27616 100644
                          previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
                          current = currentText, showHint = status.current.isEmpty(),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-index ba21f10..bd1914e 100644
+index ba21f10..ace9478 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-@@ -104,7 +104,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
+@@ -104,20 +104,9 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
              }
          }
          AccountCards(onPsn = actions.onPsn, onConsole = actions.onPairing)
@@ -12538,17 +12661,21 @@ index ba21f10..bd1914e 100644
 +        RowList((SettingsPageId.MAIN + SettingsPageId.CALIBRATION).map { item ->
              { SectionRow(item.icon, item.tint(), stringResource(item.title), stringResource(item.hint)) { page = item.name } }
          })
-         // Künye (iPhone ile aynı): logo, uygulama adı, sürüm ve telif (Enmera adına), hesapsız ve ücretsiz.
-@@ -112,7 +112,7 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
-             modifier = Modifier.padding(top = Tokens.Space.inline)) {
-             LogoMark(28.dp)
-             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.micro)) {
+-        // Künye (iPhone ile aynı): logo, uygulama adı, sürüm ve telif (Enmera adına), hesapsız ve ücretsiz.
+-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap),
+-            modifier = Modifier.padding(top = Tokens.Space.inline)) {
+-            LogoMark(28.dp)
+-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.micro)) {
 -                Text("CouchSubs", style = Tokens.Type.headline, color = Tokens.Color.text)
-+                Text("ST Subs", style = Tokens.Type.headline, color = Tokens.Color.text)
-                 Text("${BuildConfig.VERSION_NAME} · " + stringResource(R.string.settings_copyright), style = Tokens.Type.small, color = Tokens.Color.secondary)
-                 Text(stringResource(R.string.perde_free_no_account), style = Tokens.Type.small, color = Tokens.Color.tertiary)
-             }
-@@ -219,10 +219,11 @@ internal fun AboutDialog(onDismiss: () -> Unit) {
+-                Text("${BuildConfig.VERSION_NAME} · " + stringResource(R.string.settings_copyright), style = Tokens.Type.small, color = Tokens.Color.secondary)
+-                Text(stringResource(R.string.perde_free_no_account), style = Tokens.Type.small, color = Tokens.Color.tertiary)
+-            }
+-        }
+-        Text(stringResource(R.string.profile_no_account), style = Tokens.Type.muted, color = Tokens.Color.secondary)
+         DeveloperSignature()
+     }
+ }
+@@ -219,10 +208,11 @@ internal fun AboutDialog(onDismiss: () -> Unit) {
      if (sendingLog) LogSendDialog { sendingLog = false }
      androidx.compose.material3.AlertDialog(
          onDismissRequest = onDismiss,
@@ -12562,7 +12689,7 @@ index ba21f10..bd1914e 100644
                  Text(stringResource(R.string.about_body), style = Tokens.Type.body, color = Tokens.Color.secondary)
                  // Uygulamanın günlükleri tek dosyada, kişisel veri maskelenmiş (iPhone'da da aynı; masaüstünde "Günlük
                  // dosyasını göster").
-@@ -266,7 +267,7 @@ internal fun LogSendDialog(onDismiss: () -> Unit) {
+@@ -266,7 +256,7 @@ internal fun LogSendDialog(onDismiss: () -> Unit) {
                          Text(stringResource(R.string.log_sent, done.code), style = Tokens.Type.headline, color = Tokens.Color.text)
                          androidx.compose.material3.OutlinedButton({
                              context.getSystemService(android.content.ClipboardManager::class.java)
@@ -12571,7 +12698,7 @@ index ba21f10..bd1914e 100644
                              copied = true
                          }) { Text(stringResource(if (copied) R.string.history_copied else R.string.history_copy)) }
                          Text(stringResource(R.string.log_sent_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
-@@ -300,18 +301,35 @@ internal fun LogSendDialog(onDismiss: () -> Unit) {
+@@ -300,18 +290,35 @@ internal fun LogSendDialog(onDismiss: () -> Unit) {
      )
  }
  
@@ -12668,7 +12795,7 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..9f21155 100644
+index 2f822ad..8755db8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
@@ -12838,6 +12965,18 @@ index 2f822ad..9f21155 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+@@ -1129,6 +1164,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+             open(context, context.getString(R.string.url_help))
+         }
+         SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
++        // AGPL-3.0 yasal bildirimi: telif, lisans, garanti yok ve kaynak kodu.
++        SettingsLinkRow("Lisans ve kaynak kodu",
++            "© 2026 Sinan Yorulmaz · AGPL-3.0 · ST Studio tarafından değiştirildi · Garanti verilmez") {
++            open(context, "https://github.com/ST145344/couchsubs")
++        }
+     }
+     // Günlükler tek dosyada, kişisel veri maskelenmiş (iPhone'da da aynı); GitHub hesabı olmayan için "Günlüğü gönder" kodu.
+     Tile(Modifier.fillMaxWidth()) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
 index 0000000..04cd554
@@ -13369,10 +13508,10 @@ index 0000000..04cd554
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 new file mode 100644
-index 0000000..41a1a6c
+index 0000000..d1c7f60
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,298 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: temalı ana ekran. Yalnız görünüm; her dokunuş uygulamanın var olan işlevini çağırır.
 +package com.couchsubs.mobile.ui
@@ -13388,6 +13527,7 @@ index 0000000..41a1a6c
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
@@ -13467,6 +13607,7 @@ index 0000000..41a1a6c
 +/** Çip, palet ve çerçeve simgeleri (kısayol kartları). */
 +@Composable
 +private fun Glyph(kind: Int, color: Color) {
++    val holeColor = if (StSkin.id == 0) Tokens.Color.surface else Color(0xFF150D18)
 +    Canvas(Modifier.size(30.dp)) {
 +        val u = size.width / 30f
 +        val line = Stroke(2.6f * u)
@@ -13483,7 +13624,7 @@ index 0000000..41a1a6c
 +            }
 +            2 -> {
 +                drawCircle(color, 13f * u, Offset(15f * u, 15f * u))
-+                val hole = Color(0xFF150D18)
++                val hole = holeColor
 +                listOf(9f to 11f, 16f to 8f, 22f to 13f, 10f to 19f).forEach { (x, y) -> drawCircle(hole, 2.3f * u, Offset(x * u, y * u)) }
 +                drawCircle(hole, 4f * u, Offset(20f * u, 22f * u))
 +            }
@@ -13498,7 +13639,8 @@ index 0000000..41a1a6c
 +@Composable
 +private fun Header(onBell: () -> Unit, onGear: () -> Unit) {
 +    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-+        Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
++        if (StSkin.id == 0) LogoMark(52.dp)
++        else Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
 +            Icon(CouchIcons.Gamepad, null, tint = if (StSkin.id == 2) Tokens.Color.accent else StSkin.icon(1), modifier = Modifier.size(58.dp))
 +            Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 6.dp).size(16.dp)
 +                .background(if (StSkin.id == 2) Color(0xFFEFD3A4) else StSkin.icon(0), RoundedCornerShape(8.dp, 8.dp, 2.dp, 8.dp)))
@@ -13519,6 +13661,16 @@ index 0000000..41a1a6c
 +
 +@Composable
 +private fun Banner(onBell: () -> Unit, onGear: () -> Unit) {
++    if (StSkin.id == 0) {
++        // Mevcut tema: aynı yerleşim, uygulamanın kendi sahnesi ve renkleri.
++        Box(Modifier.bleed().fillMaxWidth().aspectRatio(841f / 320f)) {
++            PerdeScene()
++            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Tokens.Color.bg,
++                0.45f to Tokens.Color.bg.copy(alpha = 0.55f), 0.8f to Color.Transparent, 1f to Tokens.Color.bg)))
++            Header(onBell, onGear)
++        }
++        return
++    }
 +    val west = StSkin.id == 2
 +    val sky = if (west) Color(0xFF8E1F14) else Color(0xFF3B2357)
 +    Box(Modifier.bleed().fillMaxWidth().aspectRatio(841f / 320f)
@@ -13537,7 +13689,7 @@ index 0000000..41a1a6c
 +private fun Hero(title: String, body: String, button: @Composable () -> Unit) {
 +    val west = StSkin.id == 2
 +    Box(Modifier.fillMaxWidth().stPanel()) {
-+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.55f).aspectRatio(if (west) 406f / 210f else 286f / 240f)) {
++        if (StSkin.id != 0) Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.55f).aspectRatio(if (west) 406f / 210f else 286f / 240f)) {
 +            Image(painterResource(if (west) R.drawable.st_west_card else R.drawable.st_vice_card), null,
 +                modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
 +            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Tokens.Color.surface, 0.5f to Color.Transparent)))
@@ -13545,9 +13697,9 @@ index 0000000..41a1a6c
 +        }
 +        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 +            Row(verticalAlignment = Alignment.CenterVertically) {
-+                Box(Modifier.size(46.dp).background(if (west) Color(0xFFEFD3A4) else StSkin.icon(0), CircleShape),
++                Box(Modifier.size(46.dp).background(if (west) Color(0xFFEFD3A4) else if (StSkin.id == 0) Tokens.Color.accent else StSkin.icon(0), CircleShape),
 +                    contentAlignment = Alignment.Center) {
-+                    Icon(Icons.Filled.Check, null, tint = Color(0xFF150D10), modifier = Modifier.size(28.dp))
++                    Icon(Icons.Filled.Check, null, tint = StSkin.buttonText, modifier = Modifier.size(28.dp))
 +                }
 +                Spacer(Modifier.width(16.dp))
 +                Label(title, 29, bold = true, modifier = Modifier.weight(1f))
@@ -13585,7 +13737,7 @@ index 0000000..41a1a6c
 +}
 +
 +/**
-+ * Temalı boş ana ekranın içeriği. [button] başlatma ya da eşleme düğmesi; [notes] hata ve TV güncelleme uyarıları.
++ * Boş ana ekranın içeriği (bütün temalarda aynı yerleşim). [button] başlatma ya da eşleme düğmesi; [notes] hata ve TV güncelleme uyarıları.
 + */
 +@Composable
 +internal fun StHomeContent(
@@ -13635,7 +13787,8 @@ index 0000000..41a1a6c
 +            Label("Tümünü Gör  ›", 13, Tokens.Color.secondary, modifier = Modifier.clickable(onClick = onHistory), lines = 1)
 +        }
 +        Row(verticalAlignment = Alignment.CenterVertically) {
-+            Image(painterResource(if (StSkin.id == 2) R.drawable.st_west_banner else R.drawable.st_vice_card), null,
++            if (StSkin.id == 0) LogoMark(72.dp)
++            else Image(painterResource(if (StSkin.id == 2) R.drawable.st_west_banner else R.drawable.st_vice_card), null,
 +                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop,
 +                alignment = if (StSkin.id == 2) Alignment.CenterStart else Alignment.Center)
 +            Spacer(Modifier.width(12.dp))
@@ -13659,7 +13812,7 @@ index 0000000..41a1a6c
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
 new file mode 100644
-index 0000000..8cf8d6a
+index 0000000..92837c8
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
 @@ -0,0 +1,95 @@
@@ -13735,10 +13888,10 @@ index 0000000..8cf8d6a
 +    val button: Brush
 +        get() = if (id == 2) Brush.horizontalGradient(listOf(Color(0xFFEBCB9B), Color(0xFFF3D9AE)))
 +        else Brush.horizontalGradient(listOf(Color(0xFF5ADBE0), Color(0xFFE461D2)))
-+    val buttonText: Color get() = Color(0xFF150D10)
++    val buttonText: Color get() = if (id == 0) Tokens.Color.onAccent else Color(0xFF150D10)
 +
 +    /** Simge rengi: Vice sırayla turkuaz ve pembe, Vahşi Batı krem. */
-+    fun icon(index: Int): Color = if (id == 2) Color(0xFFEFD3A4) else if (index % 2 == 0) Color(0xFF53D6DD) else Color(0xFFF25FC9)
++    fun icon(index: Int): Color = if (id == 0) Tokens.Color.accentText else if (id == 2) Color(0xFFEFD3A4) else if (index % 2 == 0) Color(0xFF53D6DD) else Color(0xFFF25FC9)
 +}
 +
 +@Composable
