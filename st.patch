@@ -12549,20 +12549,10 @@ index ae6cf01..b3fb3bb 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72..20b4220 100644
+index 575ce72..2992f48 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-@@ -4,6 +4,9 @@
- // Ayarlar'ın en üstündeki hesap kartları.
- package com.couchsubs.mobile.ui
- 
-+import androidx.compose.ui.layout.ContentScale
-+import androidx.compose.ui.res.painterResource
-+import androidx.compose.ui.draw.paint
- import android.content.Context
- import android.content.Intent
- import android.graphics.BitmapFactory
-@@ -30,7 +33,6 @@ import androidx.compose.foundation.layout.Arrangement
+@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.BoxWithConstraints
  import androidx.compose.foundation.layout.Column
@@ -12570,17 +12560,17 @@ index 575ce72..20b4220 100644
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxSize
-@@ -141,6 +143,9 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
+@@ -141,6 +140,9 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
              Modifier.fillMaxWidth()
                  .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
                  .glass(shape, haze)
 +                // Temanın sekme çubuğu zemini (yalnız görünüm).
-+                .then(StSkin.art?.nav?.let { Modifier.clip(shape).paint(painterResource(it), sizeToIntrinsics = false,
-+                    contentScale = ContentScale.Crop) } ?: Modifier)
++                .clip(shape)
++                .stArt(StSkin.art?.nav)
                  .padding(6.dp)
                  .selectableGroup(),
          ) {
-@@ -148,7 +153,10 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
+@@ -148,7 +150,10 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
              val slot = maxWidth / count
              val target = slot * active.ordinal
              val x by animateDpAsState(target, if (gate.reduced) tween(0) else tween(Tokens.Motion.medium, easing = PerdeEasing.spring), label = "pill")
@@ -12592,7 +12582,7 @@ index 575ce72..20b4220 100644
              val marker = LocalTabMarker.current
              Row(Modifier.fillMaxWidth()) {
                  PhoneTab.entries.forEach { tab ->
-@@ -390,30 +398,7 @@ object AdCatalog {
+@@ -390,30 +395,7 @@ object AdCatalog {
   */
  @Composable
  fun AdBand() {
@@ -12624,7 +12614,7 @@ index 575ce72..20b4220 100644
  }
  
  @Composable
-@@ -468,17 +453,12 @@ fun AccountTile(badge: String, icon: ImageVector, title: String, detail: String?
+@@ -468,17 +450,12 @@ fun AccountTile(badge: String, icon: ImageVector, title: String, detail: String?
              .padding(Tokens.Space.cards),
          verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap),
      ) {
@@ -12646,7 +12636,7 @@ index 575ce72..20b4220 100644
              call?.let {
                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
                      Icon(Icons.Filled.Add, null, tint = Tokens.Color.accentText, modifier = Modifier.size(13.dp))
-@@ -566,14 +546,16 @@ val SettingsPageId.icon: ImageVector
+@@ -566,14 +543,16 @@ val SettingsPageId.icon: ImageVector
          SettingsPageId.ADVANCED -> Icons.Filled.Settings
          SettingsPageId.DUBBING -> CouchIcons.Waveform
          SettingsPageId.EXTRA_AREAS -> CouchIcons.Viewfinder
@@ -13538,10 +13528,10 @@ index 0000000..04cd554
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 new file mode 100644
-index 0000000..ea2a8ca
+index 0000000..288a668
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
-@@ -0,0 +1,320 @@
+@@ -0,0 +1,314 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: temalı ana ekran. Yalnız görünüm; her dokunuş uygulamanın var olan işlevini çağırır.
 +package com.couchsubs.mobile.ui
@@ -13580,7 +13570,6 @@ index 0000000..ea2a8ca
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
-+import androidx.compose.ui.draw.paint
 +import androidx.compose.ui.geometry.CornerRadius
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.geometry.Size
@@ -13615,11 +13604,6 @@ index 0000000..ea2a8ca
 +    val shape = RoundedCornerShape(22.dp)
 +    return this.clip(shape).background(Tokens.Color.surface).border(1.dp, Tokens.Color.border, shape)
 +}
-+
-+/** Resimli temalarda kartın zeminine serilen görsel. */
-+@Composable
-+private fun Modifier.art(picture: Int?): Modifier =
-+    if (picture == null) this else paint(painterResource(picture), sizeToIntrinsics = false, contentScale = ContentScale.Crop)
 +
 +@Composable
 +private fun Label(text: String, size: Int, color: Color = Tokens.Color.text, bold: Boolean = false,
@@ -13748,7 +13732,7 @@ index 0000000..ea2a8ca
 +
 +@Composable
 +private fun Device(icon: ImageVector, name: String, status: String, ok: Boolean, picture: Int?, modifier: Modifier, onClick: () -> Unit) {
-+    Row(modifier.stPanel().art(picture).clickable(onClick = onClick).padding(12.dp).height(62.dp), verticalAlignment = Alignment.CenterVertically) {
++    Row(modifier.stPanel().stArt(picture).clickable(onClick = onClick).padding(12.dp).height(62.dp), verticalAlignment = Alignment.CenterVertically) {
 +        Icon(icon, null, tint = StSkin.icon(0), modifier = Modifier.size(34.dp))
 +        Spacer(Modifier.width(10.dp))
 +        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -13766,7 +13750,7 @@ index 0000000..ea2a8ca
 +@Composable
 +private fun Shortcut(kind: Int, title: String, modifier: Modifier, onClick: () -> Unit) {
 +    val picture = StSkin.art?.shortcuts?.get(kind)
-+    Column(modifier.stPanel().art(picture).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 4.dp),
++    Column(modifier.stPanel().stArt(picture).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 4.dp),
 +        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
 +        Glyph(kind, StSkin.icon(kind))
 +        Label(title, 12, center = true, modifier = Modifier.fillMaxWidth())
@@ -13825,7 +13809,7 @@ index 0000000..ea2a8ca
 +        }
 +        val art = StSkin.art
 +        val row = RoundedCornerShape(16.dp)
-+        Row(if (art?.recent == null) Modifier else Modifier.fillMaxWidth().clip(row).art(art.recent)
++        Row(if (art?.recent == null) Modifier else Modifier.fillMaxWidth().clip(row).stArt(art.recent)
 +            .border(1.dp, Tokens.Color.border, row).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
 +            // Kapak, adı yazan oyunla uyuşsun.
 +            val cover = when {
@@ -13864,14 +13848,19 @@ index 0000000..ea2a8ca
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
 new file mode 100644
-index 0000000..b008f96
+index 0000000..05b139e
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,250 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: seçilebilir temalar. Yalnız görünüm: 0 Klasik, 1 GTA VI, 2 Red Dead Redemption 2, 3 Ata, 4 The Last of Us, 5 Wolverine.
 +package com.couchsubs.mobile.ui
 +
++import androidx.compose.ui.unit.IntSize
++import androidx.compose.ui.unit.IntOffset
++import androidx.compose.ui.res.imageResource
++import androidx.compose.ui.graphics.ImageBitmap
++import androidx.compose.ui.draw.drawBehind
 +import android.content.Context
 +import androidx.compose.foundation.Image
 +import androidx.compose.foundation.background
@@ -14023,6 +14012,23 @@ index 0000000..b008f96
 +}
 +
 +/** Bir temanın resimleri. Oranlar (genişlik / yükseklik) kaynak tasarımdaki kesimlerdir. */
++/**
++ * Resmi öğenin zeminine kırparak çizer. Yalnız çizer, ölçüye hiç karışmaz: `Modifier.paint` sınırlı alanda öğeyi
++ * alanın tamamına büyütüyor (sekme çubuğu ekranı kaplamıştı).
++ */
++@Composable
++internal fun Modifier.stArt(picture: Int?): Modifier {
++    if (picture == null) return this
++    val image = ImageBitmap.imageResource(picture)
++    return drawBehind {
++        val scale = maxOf(size.width / image.width, size.height / image.height)
++        val width = (size.width / scale).toInt().coerceIn(1, image.width)
++        val height = (size.height / scale).toInt().coerceIn(1, image.height)
++        drawImage(image, srcOffset = IntOffset((image.width - width) / 2, (image.height - height) / 2),
++            srcSize = IntSize(width, height), dstSize = IntSize(size.width.toInt(), size.height.toInt()))
++    }
++}
++
 +class StArt(
 +    val banner: Int, val bannerRatio: Float, val card: Int, val cardRatio: Float,
 +    val console: Int, val tv: Int, val shortcuts: List<Int>, val thumb: Int,
