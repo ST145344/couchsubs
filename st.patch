@@ -6072,6 +6072,213 @@ index e881de2..e1f6b88 100644
      }
  
      /** Çeviri durdu: süren tur bırakılır, TV'deki ek alan kutuları kalkar. */
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt
+new file mode 100644
+index 0000000..5648d0d
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt
+@@ -0,0 +1,201 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: asistanın kural motoru. Android'e bağlı değildir; yalnız aşağıdaki ayarlara dokunabilir.
++package com.couchsubs.mobile.core
++
++object Assistant {
++    /**
++     * Asistanın değiştirebildiği ayarlar (beyaz liste). Eşleşme, anahtar, hesap ve geçmiş burada yoktur.
++     * [profile]: oyun kalibrasyonu açıkken o kalibrasyonun yönettiği ayar; asistan o sırada dokunmaz.
++     */
++    enum class Knob(val title: String, val bool: Boolean, val min: Int = 0, val max: Int = 1, val profile: Boolean = false) {
++        MISREAD("Bozuk okunan satır beklemesi (ms)", false, 200, 1200, true),
++        PARTIAL("Yarım satır beklemesi (ms)", false, 0, 1000, true),
++        FONT("Yazı boyu", false, 16, 90, true),
++        BACKGROUND("Kutu koyuluğu (%)", false, 0, 100, true),
++        BOLD("Kalın yazı", true),
++        TIGHT("Sıkı kapatma", true, profile = true),
++        STACK("Önceki satırı üstte tut", true, profile = true),
++        AUTO_SCREEN("Otomatik ekran yazısı çevirisi", true, profile = true),
++        FAST_DETECT("Hızlı altyazı algılama", true),
++        DUBBING("Türkçe seslendirme", true),
++        PIP("Arka planda küçük pencere", true),
++        ANIMATIONS("Geçiş animasyonları", true),
++        DIM("Başlayınca ekranı karart", true),
++        KEEP_ON("Ekranı açık tut", true),
++        /** Yalnız ücretsiz motora geçiş önerilir; "Geri al" eski motoru getirir. */
++        ENGINE_FREE("Ücretsiz çeviri motorunu kullan", true),
++    }
++
++    data class Change(val knob: Knob, val from: String, val to: String)
++
++    data class Snapshot(
++        val values: Map<Knob, String> = emptyMap(),
++        /** "GTA6", "RDR2", "PHANTOM" ya da null. */
++        val profile: String? = null,
++        val running: Boolean = false,
++        val streaming: Boolean = false,
++        val targetsTv: Boolean = true,
++        val connectedTvs: Int = 0,
++        val tvReconnecting: Boolean = false,
++        val portBusy: Boolean = false,
++        val lgDevModeExpired: Boolean = false,
++        val subtitleOffTip: Boolean = false,
++        /** Çevrimiçi motorun hata adı; sorun yoksa null. */
++        val onlineIssue: String? = null,
++        val error: String? = null,
++        val frames: Long = 0,
++        val shownLines: Int = 0,
++        /** 0 normal … 3 kritik. */
++        val thermal: Int = 0,
++        /** Android pil kısıtlaması uygulamaya açık. */
++        val batteryRestricted: Boolean = false,
++    )
++
++    enum class Problem(val label: String) {
++        NO_TRANSLATION("Çeviri gelmiyor"),
++        SHIFTED("Yazı kaymış"),
++        HOT("Telefon ısınıyor"),
++        TV_DROPS("TV kopuyor"),
++    }
++
++    enum class Preset(val label: String, val note: String) {
++        SMOOTH("Akıcı", "Yazı daha çabuk gelir."),
++        QUALITY("Kaliteli", "Daha çok bekler, yarım cümle azalır."),
++        COOL("Serin telefon", "Telefonu daha az yorar."),
++    }
++
++    data class Advice(val lines: List<String>, val changes: List<Change> = emptyList(), val battery: Boolean = false)
++
++    private fun locked(knob: Knob, s: Snapshot) = s.profile != null && knob.profile
++
++    fun profileTitle(profile: String?) = when (profile) {
++        "GTA6" -> "GTA 6"
++        "RDR2" -> "RDR2"
++        "PHANTOM" -> "Phantom Blade"
++        else -> null
++    }
++
++    /** Değeri sınırlara çeker; geçersizse null. */
++    fun clean(knob: Knob, value: String): String? {
++        val v = value.trim().lowercase()
++        if (knob.bool) return when (v) {
++            "true", "1", "açık" -> "true"
++            "false", "0", "kapalı" -> "false".takeIf { knob != Knob.ENGINE_FREE }
++            else -> null
++        }
++        return v.toDoubleOrNull()?.toInt()?.coerceIn(knob.min, knob.max)?.toString()
++    }
++
++    /** İstenen değerlerden yalnız izinli, kilitli olmayan ve gerçekten farklı olanlar değişiklik olur. */
++    fun changes(wanted: List<Pair<Knob, String>>, s: Snapshot): List<Change> = wanted.mapNotNull { (knob, raw) ->
++        val from = s.values[knob] ?: return@mapNotNull null
++        val to = clean(knob, raw) ?: return@mapNotNull null
++        if (to == from || locked(knob, s)) null else Change(knob, from, to)
++    }.distinctBy { it.knob }
++
++    private fun withLockNote(lines: List<String>, wanted: List<Pair<Knob, String>>, s: Snapshot): Advice {
++        val changes = changes(wanted, s)
++        val title = profileTitle(s.profile)
++        val blocked = title != null && wanted.any { (k, v) -> locked(k, s) && s.values[k] != v }
++        return Advice(if (blocked) lines + "$title kalibrasyonu açık: onun yönettiği ayarlara dokunmadım. Onları Oyun Kalibrasyonu › $title içinden değiştir." else lines, changes)
++    }
++
++    fun preset(p: Preset, s: Snapshot): Advice {
++        val wanted = when (p) {
++            Preset.SMOOTH -> listOf(Knob.MISREAD to "400", Knob.PARTIAL to "0", Knob.FAST_DETECT to "true", Knob.DUBBING to "false")
++            Preset.QUALITY -> listOf(Knob.MISREAD to "1000", Knob.PARTIAL to "800", Knob.FAST_DETECT to "false", Knob.STACK to "true")
++            Preset.COOL -> listOf(Knob.FAST_DETECT to "false", Knob.AUTO_SCREEN to "false", Knob.DUBBING to "false",
++                Knob.PIP to "false", Knob.ANIMATIONS to "false", Knob.DIM to "true", Knob.MISREAD to "800", Knob.PARTIAL to "300")
++        }
++        val advice = withLockNote(listOf("${p.label}: ${p.note}"), wanted, s)
++        return if (advice.changes.isEmpty()) advice.copy(lines = advice.lines + "Değiştirilecek bir şey yok; ayarlar zaten uygun.") else advice
++    }
++
++    fun diagnose(problem: Problem, s: Snapshot): Advice = when (problem) {
++        Problem.NO_TRANSLATION -> noTranslation(s)
++        Problem.SHIFTED -> shifted(s)
++        Problem.HOT -> hot(s)
++        Problem.TV_DROPS -> tvDrops(s)
++    }
++
++    private fun noTranslation(s: Snapshot): Advice {
++        val lines = mutableListOf<String>()
++        val wanted = mutableListOf<Pair<Knob, String>>()
++        s.error?.let { lines += "Uygulamanın bildirdiği hata: $it" }
++        if (!s.running) lines += "Çeviri şu an kapalı. Ana Ekran'da Başlat'a bas."
++        else if (!s.streaming) lines += "PS5 görüntüsü gelmiyor. PS5 açık ve aynı ağda olmalı, Remote Play açık olmalı."
++        else {
++            if (s.subtitleOffTip) lines += "Görüntü geliyor ama altyazı görünmüyor. Oyunun kendi İngilizce altyazısını aç."
++            if (s.onlineIssue != null) {
++                lines += "Çevrimiçi çeviri motoru şu an çevirmiyor (${s.onlineIssue}). Ücretsiz motora geçebiliriz."
++                wanted += Knob.ENGINE_FREE to "true"
++            }
++            if (s.targetsTv && s.connectedTvs == 0) lines += "TV bağlı değil. TV'de uygulamayı aç."
++            if (lines.isEmpty()) lines += if (s.shownLines > 0) "Bu oturumda ${s.shownLines} satır çevrildi; hat şu an çalışıyor görünüyor."
++            else "Bağlantı normal. Oyunda altyazı açık mı ve okuma alanının içinde mi, \"Ekrana bak\" ile kontrol et."
++        }
++        return withLockNote(lines, wanted, s)
++    }
++
++    private fun shifted(s: Snapshot): Advice {
++        val title = profileTitle(s.profile)
++        if (title != null) return Advice(listOf("$title kalibrasyonu açık. Kutu yerini ve okuma alanını Oyun Kalibrasyonu › $title içinden ayarla.",
++            "\"Ekrana bak\" ile yazının alanın içinde olup olmadığını görebilirsin."))
++        return withLockNote(listOf("Önce \"Ekrana bak\" ile altyazının okuma alanının içinde olduğunu kontrol et.",
++            "Kutu İngilizce yazıyı tam kapatmıyorsa sıkı kapatmayı kapatıp koyuluğu artırmak yardımcı olur."),
++            listOf(Knob.TIGHT to "false", Knob.BACKGROUND to "100"), s)
++    }
++
++    private fun hot(s: Snapshot): Advice {
++        val heat = when (s.thermal) {
++            0 -> "Telefon ısısı şu an normal."
++            1 -> "Telefon ılık."
++            2 -> "Telefon sıcak; okuma kendiliğinden yavaşlıyor."
++            else -> "Telefon çok sıcak. Bir süre çeviriyi durdur."
++        }
++        val advice = preset(Preset.COOL, s)
++        return advice.copy(lines = listOf(heat, "Şarjdayken kılıfı çıkarmak da ısıyı azaltır.") + advice.lines.drop(1))
++    }
++
++    private fun tvDrops(s: Snapshot): Advice {
++        val lines = mutableListOf<String>()
++        if (!s.targetsTv) lines += "Şu an hedef TV değil; altyazı hedefini kontrol et."
++        else if (s.connectedTvs > 0 && !s.tvReconnecting) lines += "TV şu an bağlı."
++        else lines += "TV şu an bağlı değil."
++        if (s.portBusy) lines += "Bağlantı kapısını başka bir uygulama kullanıyor; telefonu yeniden başlat."
++        if (s.lgDevModeExpired) lines += "LG geliştirici modu kapanmış görünüyor; TV'de Developer Mode süresini yenile."
++        lines += "Telefon ve TV aynı modemde olsun; mümkünse 5 GHz."
++        if (s.batteryRestricted) lines += "Android pil kısıtlaması açık; arka planda bağlantıyı kesebilir."
++        return withLockNote(lines, listOf(Knob.KEEP_ON to "true"), s).copy(battery = s.batteryRestricted)
++    }
++
++    /** Anahtarsız kullanımda yazılan sorunu tanır. */
++    fun recognize(text: String): Problem? {
++        val t = text.replace('I', 'ı').replace('İ', 'i').lowercase()
++        fun has(vararg words: String) = words.any { it in t }
++        return when {
++            has("ısın", "sıcak", "kasıyor", "şarj") -> Problem.HOT
++            has("kopuyor", "koptu", "bağlanmıyor", "bağlantı", "kesiliyor") -> Problem.TV_DROPS
++            has("kay", "hiza", "kapatmıyor", "üstüne", "yeri yanlış", "taşıyor") -> Problem.SHIFTED
++            has("gelmiyor", "çevirmiyor", "çıkmıyor", "görünmüyor", "yok", "çalışmıyor") -> Problem.NO_TRANSLATION
++            else -> null
++        }
++    }
++
++    /** Durumun kısa metni: rapor ve yapay zekâ için. Kimlik, adres ve anahtar içermez. */
++    fun describe(s: Snapshot): String = buildString {
++        appendLine("Çeviri açık: ${s.running}, görüntü: ${s.streaming}, kare: ${s.frames}, satır: ${s.shownLines}")
++        appendLine("Hedef TV: ${s.targetsTv}, bağlı TV: ${s.connectedTvs}, yeniden bağlanıyor: ${s.tvReconnecting}")
++        appendLine("Isı: ${s.thermal}/3, pil kısıtlaması: ${s.batteryRestricted}, oyun kalibrasyonu: ${profileTitle(s.profile) ?: "kapalı"}")
++        appendLine("Motor hatası: ${s.onlineIssue ?: "yok"}, altyazı görünmüyor uyarısı: ${s.subtitleOffTip}, hata: ${s.error ?: "yok"}")
++        for ((knob, value) in s.values) appendLine("${knob.name}=$value${if (locked(knob, s)) " (kilitli)" else ""}")
++    }
++
++    fun encode(changes: List<Change>) = changes.joinToString(";") { "${it.knob.name},${it.from},${it.to}" }
++
++    fun decode(text: String): List<Change> = text.split(";").mapNotNull { part ->
++        val p = part.split(",")
++        val knob = Knob.entries.firstOrNull { it.name == p.getOrNull(0) }
++        if (p.size == 3 && knob != null) Change(knob, p[1], p[2]) else null
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt
 index 4f7a2a8..4d5172f 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GamePacks.kt
@@ -11594,6 +11801,379 @@ index a2e9b52..a098bc8 100644
                      IconAction(Icons.Filled.Delete, stringResource(R.string.extra_remove)) { save(areas.filter { it.id != area.id }) }
                  }
                  val presets = ExtraAreaPreset.entries
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
+new file mode 100644
+index 0000000..ff43e7d
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
+@@ -0,0 +1,367 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: Asistan sekmesi. Yalnız bu ekran açıkken ve dokununca çalışır; arka planda hiçbir işi yoktur.
++package com.couchsubs.mobile.ui
++
++import android.content.Context
++import android.content.Intent
++import android.graphics.Bitmap
++import android.os.Build
++import android.os.PowerManager
++import android.provider.Settings
++import android.util.Base64
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.asImageBitmap
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.unit.dp
++import com.couchsubs.mobile.Services
++import com.couchsubs.mobile.account.SessionHealth
++import com.couchsubs.mobile.core.Assistant
++import com.couchsubs.mobile.core.LogShare
++import com.couchsubs.mobile.service.FramePreview
++import com.couchsubs.mobile.service.LiveState
++import com.couchsubs.mobile.settings.AppSettings
++import com.couchsubs.mobile.settings.EngineChoice
++import com.couchsubs.mobile.settings.SubtitleTarget
++import com.couchsubs.mobile.translation.AiModel
++import com.couchsubs.mobile.translation.AiProvider
++import com.couchsubs.mobile.translation.Http
++import com.couchsubs.mobile.translation.TranslationLog
++import java.io.ByteArrayOutputStream
++import java.net.URLEncoder
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
++import org.json.JSONArray
++import org.json.JSONObject
++
++private const val UNDO = "undo"
++
++private fun memory(context: Context) = context.getSharedPreferences("st_assistant", Context.MODE_PRIVATE)
++
++/** Açık oyun kalibrasyonu (StProfiles yazar); yalnız okunur. */
++private fun activeProfile(context: Context) =
++    context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE).getString("active", null)
++
++private fun read(s: AppSettings, knob: Assistant.Knob): String = when (knob) {
++    Assistant.Knob.MISREAD -> s.misreadWaitMs.toString()
++    Assistant.Knob.PARTIAL -> s.partialWaitMs.toString()
++    Assistant.Knob.FONT -> s.fontSize.toString()
++    Assistant.Knob.BACKGROUND -> s.tvBackground.toString()
++    Assistant.Knob.BOLD -> s.bold.toString()
++    Assistant.Knob.TIGHT -> s.tightCover.toString()
++    Assistant.Knob.STACK -> s.stackPrevious.toString()
++    Assistant.Knob.AUTO_SCREEN -> s.autoScreenText.toString()
++    Assistant.Knob.FAST_DETECT -> s.fastSubtitleDetection.toString()
++    Assistant.Knob.DUBBING -> s.dubbingEnabled.toString()
++    Assistant.Knob.PIP -> s.backgroundPip.toString()
++    Assistant.Knob.ANIMATIONS -> s.transitionAnimations.toString()
++    Assistant.Knob.DIM -> s.dimScreenOnStart.toString()
++    Assistant.Knob.KEEP_ON -> s.keepScreenOn.toString()
++    Assistant.Knob.ENGINE_FREE -> (s.engine == EngineChoice.FREE).toString()
++}
++
++private fun write(context: Context, s: AppSettings, knob: Assistant.Knob, value: String) {
++    val on = value == "true"
++    val number = value.toIntOrNull() ?: 0
++    when (knob) {
++        Assistant.Knob.MISREAD -> s.misreadWaitMs = number
++        Assistant.Knob.PARTIAL -> s.partialWaitMs = number
++        Assistant.Knob.FONT -> s.fontSize = number
++        Assistant.Knob.BACKGROUND -> s.tvBackground = number
++        Assistant.Knob.BOLD -> s.bold = on
++        Assistant.Knob.TIGHT -> s.tightCover = on
++        Assistant.Knob.STACK -> s.stackPrevious = on
++        Assistant.Knob.AUTO_SCREEN -> s.autoScreenText = on
++        Assistant.Knob.FAST_DETECT -> s.fastSubtitleDetection = on
++        Assistant.Knob.DUBBING -> s.dubbingEnabled = on
++        Assistant.Knob.PIP -> s.backgroundPip = on
++        Assistant.Knob.ANIMATIONS -> s.transitionAnimations = on
++        Assistant.Knob.DIM -> s.dimScreenOnStart = on
++        Assistant.Knob.KEEP_ON -> s.keepScreenOn = on
++        // Eski motorun adı saklanır; "Geri al" onu geri getirir. Anahtarlara dokunulmaz.
++        Assistant.Knob.ENGINE_FREE -> if (on) {
++            memory(context).edit().putString("engine", s.engine.name).apply()
++            s.engine = EngineChoice.FREE
++        } else {
++            val old = memory(context).getString("engine", null)
++            EngineChoice.entries.firstOrNull { it.name == old }?.let { s.engine = it }
++        }
++    }
++}
++
++private fun snapshot(context: Context): Assistant.Snapshot {
++    val s = Services.settings
++    val live = LiveState.status.value
++    val power = context.getSystemService(PowerManager::class.java)
++    return Assistant.Snapshot(
++        values = Assistant.Knob.entries.associateWith { read(s, it) },
++        profile = activeProfile(context),
++        running = live.running,
++        streaming = live.streaming,
++        targetsTv = s.target == SubtitleTarget.TV || s.target == SubtitleTarget.BOTH,
++        connectedTvs = live.connectedTvs,
++        tvReconnecting = live.tvReconnecting,
++        portBusy = live.serverPortBusy,
++        lgDevModeExpired = live.lgDevModeExpired,
++        subtitleOffTip = live.subtitleOffTip,
++        onlineIssue = live.onlineIssue?.name,
++        error = live.error?.let(LogShare::redact),
++        frames = live.framesReceived,
++        shownLines = live.shownLines,
++        thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) SessionHealth.thermalLevel(power.currentThermalStatus) else 0,
++        batteryRestricted = !power.isIgnoringBatteryOptimizations(context.packageName),
++    )
++}
++
++/** Gemini'ye bir soru (isteğe bağlı görüntüyle). Yanıt ya da izinli değişiklikler; hata olursa null. */
++private fun askGemini(context: Context, question: String, image: Bitmap?, snap: Assistant.Snapshot): Assistant.Advice? {
++    return runCatching {
++    val s = Services.settings
++    val key = s.apiKey(EngineChoice.GEMINI)?.takeIf { it.isNotBlank() } ?: return null
++    val model = AiModel.selected(AiModel.load(context)[AiProvider.GEMINI.id].orEmpty(), s.aiModel(AiProvider.GEMINI)) ?: return null
++    val knobs = Assistant.Knob.entries.joinToString("\n") {
++        "${it.name}: ${it.title}" + if (it.bool) " (true/false)" else " (${it.min}-${it.max})"
++    }
++    val system = "Sen ST Subs uygulamasının yardımcısısın. Uygulama PS5 görüntüsündeki İngilizce altyazıyı okuyup Türkçesini " +
++        "TV'de ya da telefonda gösterir. Kısa, sade Türkçe yanıt ver (en çok 5 cümle). Emin olmadığın şeyi uydurma. " +
++        "Kod hatası gibi ayarla çözülmeyecek sorunlarda bunu söyle ve rapor göndermesini öner. " +
++        "Yalnız şu ayarları değiştirmeyi önerebilirsin; (kilitli) olanlara dokunma:\n$knobs\n" +
++        "Yanıtın yalnız şu JSON olsun: {\"reply\":\"...\",\"changes\":[{\"key\":\"MISREAD\",\"value\":\"800\"}]}"
++    var user = "Durum:\n" + Assistant.describe(snap)
++    val log = runCatching { TranslationLog.file?.let { LogShare.tail(it) }?.lines()?.takeLast(25)?.joinToString("\n") }.getOrNull()
++    if (!log.isNullOrBlank()) user += "\nSon günlük satırları:\n" + LogShare.redact(log)
++    user += "\nKullanıcının sorusu: " + LogShare.redact(question)
++    val parts = JSONArray().put(JSONObject().put("text", user))
++    if (image != null) {
++        val bytes = ByteArrayOutputStream().also { image.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
++        parts.put(JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))))
++    }
++    val config = JSONObject().put("maxOutputTokens", 2048).put("responseMimeType", "application/json")
++    model.thinking?.let { config.put("thinkingConfig", JSONObject().put("thinkingLevel", it)) }
++    val body = JSONObject()
++        .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
++        .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
++        .put("generationConfig", config)
++    val (status, response) = Http.Default.send("POST",
++        "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model.id, "UTF-8")}:generateContent",
++        mapOf("x-goog-api-key" to key.trim(), "Content-Type" to "application/json"), body.toString(), 30_000)
++    if (status == 429) return Assistant.Advice(listOf("Gemini kullanım sınırı doldu. Biraz sonra tekrar dene."))
++    if (status !in 200..299) return null
++    val answer = JSONObject(response).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
++    val text = (0 until answer.length()).map { answer.getJSONObject(it) }.filter { !it.optBoolean("thought", false) }
++        .joinToString("") { it.optString("text") }
++    val json = JSONObject(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1))
++    val list = json.optJSONArray("changes")
++    val wanted = (0 until (list?.length() ?: 0)).mapNotNull { i ->
++        val item = list?.optJSONObject(i) ?: return@mapNotNull null
++        val knob = Assistant.Knob.entries.firstOrNull { it.name == item.optString("key") } ?: return@mapNotNull null
++        knob to item.optString("value")
++    }
++    Assistant.Advice(listOf(json.optString("reply").ifBlank { "Yanıt boş geldi." }), Assistant.changes(wanted, snap))
++    }.getOrNull()
++}
++
++private fun shown(knob: Assistant.Knob, value: String) = if (!knob.bool) value else if (value == "true") "açık" else "kapalı"
++
++@Composable
++fun AssistantScreen() {
++    val context = LocalContext.current
++    val scope = rememberCoroutineScope()
++    var question by remember { mutableStateOf("") }
++    var advice by remember { mutableStateOf<Assistant.Advice?>(null) }
++    var busy by remember { mutableStateOf(false) }
++    var undo by remember { mutableStateOf(Assistant.decode(memory(context).getString(UNDO, "") ?: "")) }
++    var picture by remember { mutableStateOf<Bitmap?>(null) }
++    var note by remember { mutableStateOf<String?>(null) }
++    val hasKey = remember { !Services.settings.apiKey(EngineChoice.GEMINI).isNullOrBlank() }
++
++    fun show(result: Assistant.Advice) {
++        advice = result
++        note = null
++    }
++
++    fun ask(text: String, image: Bitmap?) {
++        if (busy) return
++        val snap = snapshot(context)
++        val local = Assistant.recognize(text)?.let { Assistant.diagnose(it, snap) }
++        val unknown = Assistant.Advice(listOf("Bunu kendim çözemedim. Aşağıdan raporu gönder, birlikte bakalım."))
++        if (!hasKey) {
++            show(local ?: unknown)
++            return
++        }
++        busy = true
++        note = null
++        scope.launch {
++            try {
++                val answer = withContext(Dispatchers.IO) { askGemini(context, text, image, snap) }
++                if (answer != null) show(answer)
++                else {
++                    show(local ?: unknown)
++                    note = "Gemini'ye ulaşılamadı; telefondaki kurallarla yanıtladım."
++                }
++            } finally {
++                busy = false
++            }
++        }
++    }
++
++    fun apply(changes: List<Assistant.Change>) {
++        // Onay anındaki güncel duruma göre yeniden süzülür (bu arada oyun kalibrasyonu açılmış olabilir).
++        val fresh = Assistant.changes(changes.map { it.knob to it.to }, snapshot(context))
++        fresh.forEach { write(context, Services.settings, it.knob, it.to) }
++        if (fresh.isNotEmpty()) {
++            undo = fresh
++            memory(context).edit().putString(UNDO, Assistant.encode(fresh)).apply()
++        }
++        advice = null
++        note = if (fresh.isEmpty()) "Değiştirilecek bir şey kalmadı."
++        else "${fresh.size} ayar uygulandı." +
++            if (LiveState.status.value.running) " Tam etki için çeviriyi durdurup yeniden başlat." else ""
++    }
++
++    fun undoAll() {
++        val snap = snapshot(context)
++        // Kalibrasyonun yönettiği ayar, kalibrasyon açıkken geri alınmaz; sonraya saklanır.
++        val (later, now) = undo.partition { it.knob.profile && snap.profile != null }
++        now.forEach { write(context, Services.settings, it.knob, it.from) }
++        undo = later
++        memory(context).edit().putString(UNDO, Assistant.encode(later)).apply()
++        advice = null
++        note = if (later.isEmpty()) "Son değişiklik geri alındı."
++        else "Bazı ayarlar oyun kalibrasyonu açık olduğu için bekliyor; kalibrasyon kapanınca tekrar Geri al'a bas."
++    }
++
++    fun look() {
++        if (busy) return
++        busy = true
++        scope.launch {
++            val before = FramePreview.frame.value
++            FramePreview.watch(true)
++            try {
++                val frame = withTimeoutOrNull(3_000) { FramePreview.frame.first { it != null && it !== before } }
++                picture = frame
++                note = if (frame == null) "Görüntü alınamadı. Çeviri açık ve PS5 bağlı olmalı." else null
++            } finally {
++                FramePreview.watch(false)
++                busy = false
++            }
++        }
++    }
++
++    ScreenScaffold(top = { TopBar("Asistan") }) {
++        Tile(Modifier.fillMaxWidth()) {
++            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
++                Box(Modifier.size(56.dp).background(Tokens.Color.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
++                    Icon(CouchIcons.Assistant, null, tint = Tokens.Color.accentText, modifier = Modifier.size(36.dp))
++                }
++                Column {
++                    Text("ST Asistan", style = Tokens.Type.headline, color = Tokens.Color.text)
++                    Text(if (hasKey) "Yapay zekâ (Gemini) hazır" else "Hazır · serbest sohbet için Gemini anahtarı ekle",
++                        style = Tokens.Type.caption, color = Tokens.Color.secondary)
++                }
++            }
++        }
++        Tile(Modifier.fillMaxWidth()) {
++            Text("Sorun ne?", style = Tokens.Type.headline, color = Tokens.Color.text)
++            Assistant.Problem.entries.forEach { problem ->
++                SecondaryButton(problem.label, Modifier.fillMaxWidth(), enabled = !busy) { show(Assistant.diagnose(problem, snapshot(context))) }
++            }
++            Field(question, { question = it.take(500) }, "Sorunu yaz", lines = 2)
++            PrimaryButton(if (busy) "Bakıyorum…" else "Sor", Modifier.fillMaxWidth(), enabled = !busy && question.isNotBlank()) {
++                ask(question, null)
++            }
++        }
++        note?.let { Text(it, style = Tokens.Type.body, color = Tokens.Color.text) }
++        advice?.let { current ->
++            Tile(Modifier.fillMaxWidth()) {
++                current.lines.forEach { Text(it, style = Tokens.Type.body, color = Tokens.Color.text) }
++                if (current.battery) SecondaryButton("Pil ayarlarını aç", Modifier.fillMaxWidth()) {
++                    runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
++                }
++                if (current.changes.isNotEmpty()) {
++                    Text("Şunları değiştireceğim:", style = Tokens.Type.headline, color = Tokens.Color.text)
++                    current.changes.forEach {
++                        Text("• ${it.knob.title}: ${shown(it.knob, it.from)} → ${shown(it.knob, it.to)}",
++                            style = Tokens.Type.body, color = Tokens.Color.text)
++                    }
++                    PrimaryButton("Onayla ve uygula", Modifier.fillMaxWidth()) { apply(current.changes) }
++                    GhostButton("Vazgeç") { advice = null }
++                }
++            }
++        }
++        if (undo.isNotEmpty()) SecondaryButton("Geri al (${undo.size} ayar)", Modifier.fillMaxWidth()) { undoAll() }
++        Tile(Modifier.fillMaxWidth()) {
++            Text("Optimize et", style = Tokens.Type.headline, color = Tokens.Color.text)
++            Assistant.Preset.entries.forEach { preset ->
++                SecondaryButton(preset.label, Modifier.fillMaxWidth()) { show(Assistant.preset(preset, snapshot(context))) }
++                Text(preset.note, style = Tokens.Type.caption, color = Tokens.Color.secondary)
++            }
++        }
++        Tile(Modifier.fillMaxWidth()) {
++            Text("Ekrana bak", style = Tokens.Type.headline, color = Tokens.Color.text)
++            Text("Şu anki PS5 karesini ve okuma alanını gösterir. TV'deki Türkçe kutu bu görüntüde yoktur.",
++                style = Tokens.Type.caption, color = Tokens.Color.secondary)
++            picture?.let { bitmap ->
++                val region = Services.settings.region
++                val line = Tokens.Color.accent
++                Box(Modifier.fillMaxWidth().aspectRatio(bitmap.width.toFloat() / bitmap.height)) {
++                    Image(bitmap.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
++                    Canvas(Modifier.matchParentSize()) {
++                        drawRect(line, Offset((region.left * size.width).toFloat(), (region.top * size.height).toFloat()),
++                            Size(((region.right - region.left) * size.width).toFloat(), ((region.bottom - region.top) * size.height).toFloat()),
++                            style = Stroke(2.dp.toPx()))
++                    }
++                }
++                if (hasKey) {
++                    SecondaryButton("Bu kareyi Gemini'ye sor", Modifier.fillMaxWidth(), enabled = !busy) {
++                        ask("Bu oyun karesinde altyazı var mı, okuma alanının (üst ${region.top}, alt ${region.bottom}, sol ${region.left}, " +
++                            "sağ ${region.right}; 0-1 arası) içinde mi? " + question, bitmap)
++                    }
++                    Text("Dokunursan bu kare Google'a gönderilir.", style = Tokens.Type.caption, color = Tokens.Color.secondary)
++                }
++            }
++            SecondaryButton("Kareyi al", Modifier.fillMaxWidth(), enabled = !busy) { look() }
++        }
++        Tile(Modifier.fillMaxWidth()) {
++            Text("Çözülmediyse", style = Tokens.Type.headline, color = Tokens.Color.text)
++            Text("Raporu kopyalayıp Claude'a gönder; yanına günlükleri de ekle.", style = Tokens.Type.caption, color = Tokens.Color.secondary)
++            SecondaryButton("Raporu paylaş", Modifier.fillMaxWidth()) {
++                val report = "ST Subs sorun raporu\nSorun: ${LogShare.redact(question).ifBlank { "(yazılmadı)" }}\n" +
++                    "Cihaz: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
++                    Assistant.describe(snapshot(context))
++                runCatching {
++                    context.startActivity(Intent.createChooser(
++                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), null))
++                }
++            }
++            SecondaryButton("Günlükleri paylaş", Modifier.fillMaxWidth()) { shareLogs(context) }
++        }
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
 index 38eff14..b751565 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
@@ -11791,6 +12371,54 @@ index 24114e0..2e36195 100644
 -    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("CouchSubs", text))
 +    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ST Subs", text))
  }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
+index 6d44a88..fbc554e 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
+@@ -14,6 +14,43 @@ import androidx.compose.ui.graphics.vector.path
+ import androidx.compose.ui.unit.dp
+ 
+ object CouchIcons {
++    /** ST STUDIO: yapay zekâ asistanı (anten, robot başı, iki göz, parıltı). */
++    val Assistant: ImageVector by lazy {
++        icon("Assistant") {
++            stroke {
++                // Baş.
++                moveTo(7f, 8f)
++                horizontalLineTo(15f)
++                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 19f, y1 = 12f)
++                verticalLineTo(16f)
++                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 15f, y1 = 20f)
++                horizontalLineTo(7f)
++                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 3f, y1 = 16f)
++                verticalLineTo(12f)
++                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, x1 = 7f, y1 = 8f)
++                close()
++                // Anten.
++                moveTo(11f, 8f)
++                verticalLineTo(5f)
++                // Ağız.
++                moveTo(9f, 16.5f)
++                horizontalLineTo(13f)
++            }
++            fill {
++                dot(11f, 4f, 1.4f)
++                dot(8f, 13f, 1.4f)
++                dot(14f, 13f, 1.4f)
++                // Dört köşeli parıltı.
++                moveTo(19f, 1f)
++                quadTo(19.6f, 4.4f, 23f, 5f)
++                quadTo(19.6f, 5.6f, 19f, 9f)
++                quadTo(18.4f, 5.6f, 15f, 5f)
++                quadTo(18.4f, 4.4f, 19f, 1f)
++                close()
++            }
++        }
++    }
++
+     /** Oyun kolu (PS5, Xbox). */
+     val Gamepad: ImageVector by lazy {
+         icon("Gamepad") {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LgInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LgInstallScreen.kt
 index c67f3df..d2eb5af 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LgInstallScreen.kt
@@ -11904,7 +12532,7 @@ index 9d9bb28..7c888ce 100644
          send.clipData = ClipData.newRawUri(LogShare.FILE_NAME, uri)
          Handler(Looper.getMainLooper()).post {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
-index 4e68a49..1a8f12d 100644
+index 4e68a49..7a3b07e 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 @@ -4,15 +4,14 @@ package com.couchsubs.mobile.ui
@@ -11948,6 +12576,24 @@ index 4e68a49..1a8f12d 100644
          setContent {
              CouchSubsTheme(forceDark = inPip) {
                  // Görünüm değişince durum ve gezinme çubuğu simgeleri de zemine uyar (koyu zeminde açık, açık zeminde koyu).
+@@ -113,7 +106,7 @@ class MainActivity : ComponentActivity() {
+                 val status by LiveState.status.collectAsState()
+                 // Hareket kapısı: çeviri sürerken sürekli animasyonlar durur (yalnız canlı nabız kalır).
+                 LaunchedEffect(status.running) { Tokens.translating = status.running }
+-                // Perde: üç sekme (Ana Ekran · Geçmiş · Ayarlar); her sekmenin kökü ana ekran yolunda (Routes.MAIN).
++                // Perde: üç sekme (Ana Ekran · Asistan · Ayarlar); her sekmenin kökü ana ekran yolunda (Routes.MAIN).
+                 var tab by rememberSaveable { mutableStateOf(PhoneTab.HOME) }
+                 fun select(chosen: PhoneTab) {
+                     // Aynı sekmeye yeniden dokunmak o sekmenin köküne döner; üstte açık sayfa varsa kapanır.
+@@ -202,7 +195,7 @@ class MainActivity : ComponentActivity() {
+                     composable(Routes.MAIN) {
+                         AppPage(null) {
+                         when (tab) {
+-                        PhoneTab.HISTORY -> HistoryScreen(onBack = null)
++                        PhoneTab.ASSISTANT -> AssistantScreen()
+                         PhoneTab.SETTINGS -> SettingsScreen(onBack = null, actions = settingsActions(navigation))
+                         PhoneTab.HOME -> MainScreen(
+                             status = status,
 @@ -223,6 +216,7 @@ class MainActivity : ComponentActivity() {
                                  navigation.navigate(Routes.TV_INSTALL)
                              },
@@ -11956,6 +12602,15 @@ index 4e68a49..1a8f12d 100644
                          )
                          }
                          }
+@@ -244,7 +238,7 @@ class MainActivity : ComponentActivity() {
+                                 initialPage = entry.arguments?.getString("page"))
+                         }
+                     }
+-                    composable(Routes.HISTORY) { AppPage(PhoneTab.HISTORY) { HistoryScreen(onBack = { pop(navigation) }) } }
++                    composable(Routes.HISTORY) { AppPage(PhoneTab.SETTINGS) { HistoryScreen(onBack = { pop(navigation) }) } }
+                     composable(Routes.TV_INSTALL) {
+                         // Kurulum bitince "Ana ekrana geç": kurulumun 3. adımından gelindiyse kurulum biter (TvAppUpdate.installed).
+                         TvInstallScreen(onBack = { pop(navigation) }) {
 @@ -270,7 +264,10 @@ class MainActivity : ComponentActivity() {
      @Composable
      private fun TargetRoute(navigation: NavHostController, onboarding: Boolean) {
@@ -11968,6 +12623,15 @@ index 4e68a49..1a8f12d 100644
              if (onboarding) Telemetry.event(Telemetry.ONBOARDING_DONE, "target" to settings.target.name.lowercase())
              // Kurulumu yeni bitiren yeni Ayarlar düzenini zaten görür: "Ayarlar yenilendi" notu çıkmaz.
              if (onboarding) settings.settingsLayoutNoticeSeen = true
+@@ -288,7 +285,7 @@ class MainActivity : ComponentActivity() {
+         onPacks = { navigation.navigate(Routes.PACKS) }, onTarget = { navigation.navigate(Routes.TARGET) },
+         onPairing = { pairing(navigation) }, onTvInstall = { navigation.navigate(Routes.TV_INSTALL) },
+         onPlatform = { navigation.navigate(Routes.PLATFORM) }, onDemo = { startDemo(navigation) }, onPsn = { psn(navigation) },
+-        onSetupAgain = { setupAgain(navigation) },
++        onSetupAgain = { setupAgain(navigation) }, onHistory = { navigation.navigate(Routes.HISTORY) },
+     )
+ 
+     /**
 @@ -302,7 +299,7 @@ class MainActivity : ComponentActivity() {
          settings.console = null
          settings.loginPasscode = null
@@ -12549,7 +13213,7 @@ index ae6cf01..b3fb3bb 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 575ce72..2992f48 100644
+index 575ce72..321f6c5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 @@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
@@ -12560,6 +13224,21 @@ index 575ce72..2992f48 100644
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxSize
+@@ -110,12 +109,12 @@ import kotlin.math.roundToInt
+ 
+ /** Uygulamanın üç ana sekmesi (iPhone PhoneTab; Mac'teki üst sekmelerle aynı sıra ve ad). */
+ enum class PhoneTab(val title: Int) {
+-    HOME(R.string.tab_home), HISTORY(R.string.history), SETTINGS(R.string.settings);
++    HOME(R.string.tab_home), ASSISTANT(R.string.tab_assistant), SETTINGS(R.string.settings);
+ 
+     val icon: ImageVector
+         get() = when (this) {
+             HOME -> CouchIcons.Home
+-            HISTORY -> CouchIcons.Clock
++            ASSISTANT -> CouchIcons.Assistant
+             SETTINGS -> CouchIcons.Sliders
+         }
+ }
 @@ -141,6 +140,9 @@ fun PerdeTabBar(active: PhoneTab, select: (PhoneTab) -> Unit) {
              Modifier.fillMaxWidth()
                  .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
@@ -12814,7 +13493,7 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..2b39560 100644
+index 2f822ad..8335b7a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
@@ -12846,7 +13525,15 @@ index 2f822ad..2b39560 100644
              DEVICES -> SettingsGroup.DEVICES
              APP -> SettingsGroup.APP
              ADVANCED -> SettingsGroup.ADVANCED
-@@ -171,6 +176,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
+@@ -152,6 +157,7 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+ class SettingsActions(
+     val onPacks: () -> Unit = {}, val onTarget: () -> Unit = {}, val onPairing: () -> Unit = {}, val onTvInstall: () -> Unit = {},
+     val onPlatform: () -> Unit = {}, val onDemo: () -> Unit = {}, val onPsn: () -> Unit = {}, val onSetupAgain: () -> Unit = {},
++    val onHistory: () -> Unit = {},
+ )
+ 
+ /** Bir sayfanın içeriği: başlıkta sayfanın adı, geri üst sayfaya (bölüm listesine) döner. */
+@@ -171,6 +177,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
                  AreaProfileTile()
                  GameProfilesTile()
              }
@@ -12857,7 +13544,7 @@ index 2f822ad..2b39560 100644
          }
      }
  }
-@@ -243,7 +252,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -243,7 +253,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
              stringResource(if (engine != EngineChoice.FREE) R.string.set_language_note else R.string.ss_translated_into),
              extraNote = if (language != "en") stringResource(R.string.ss_packs_english_only) else null) {
              val languages = AppSettings.GAME_LANGUAGES
@@ -12866,7 +13553,18 @@ index 2f822ad..2b39560 100644
                  "ja" -> R.string.set_lang_ja
                  "de" -> R.string.set_lang_de
                  "fr" -> R.string.set_lang_fr
-@@ -396,7 +405,7 @@ private fun LookTiles() {
+@@ -275,6 +285,10 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+         SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
+         SettingsLinkRow(stringResource(R.string.set_dubbing), stringResource(R.string.ss_dubbing_note)) { onOpen(SettingsPageId.DUBBING) }
+     }
++    // ST STUDIO: Geçmiş sekmeden buraya taşındı (sayfanın en altı).
++    Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
++        SettingsLinkRow(stringResource(R.string.history), stringResource(R.string.history_link_note), onClick = actions.onHistory)
++    }
+ }
+ 
+ // MARK: Altyazı
+@@ -396,7 +410,7 @@ private fun LookTiles() {
              }
          }
          val textSelected = SubtitlePalette.textHex(style)
@@ -12875,7 +13573,7 @@ index 2f822ad..2b39560 100644
          SettingUnit(stringResource(R.string.set_text_color),
              textSwatch?.let { stringResource(R.string.set_selected, swatchName(it.name)) } ?: stringResource(R.string.ss_text_color_note)) {
              SwatchRow(SubtitlePalette.texts, textSelected) { swatch ->
-@@ -406,6 +415,14 @@ private fun LookTiles() {
+@@ -406,6 +420,14 @@ private fun LookTiles() {
                  }
                  test()
              }
@@ -12890,7 +13588,7 @@ index 2f822ad..2b39560 100644
          }
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
-@@ -484,6 +501,7 @@ private fun PlacementTile() {
+@@ -484,6 +506,7 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
@@ -12898,7 +13596,7 @@ index 2f822ad..2b39560 100644
  @Composable
  private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      val settings = Services.settings
-@@ -497,7 +515,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -497,7 +520,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
      var phone by remember { mutableStateOf(settings.gamePhoneChoice) }
@@ -12912,7 +13610,7 @@ index 2f822ad..2b39560 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
-@@ -611,7 +634,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -611,7 +639,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
  /** Renk yuvarlakları: seçiliyken sarı halka; "Zeminsiz" çizgili. Ekran okuyucu rengin adını okur. */
  @OptIn(ExperimentalLayoutApi::class)
  @Composable
@@ -12921,7 +13619,7 @@ index 2f822ad..2b39560 100644
      FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
          swatches.forEach { swatch ->
              val on = swatch.hex == selected
-@@ -633,7 +656,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -633,7 +661,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -12930,7 +13628,7 @@ index 2f822ad..2b39560 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -842,7 +865,7 @@ private fun ObsAddress() {
+@@ -842,7 +870,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -12939,7 +13637,7 @@ index 2f822ad..2b39560 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -1067,6 +1090,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1067,6 +1095,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var appearance by remember { mutableStateOf(settings.appearance) }
      var notifyDisconnect by remember { mutableStateOf(settings.notifyDisconnect) }
      var notifyPacks by remember { mutableStateOf(settings.notifyNewPacks) }
@@ -12947,7 +13645,7 @@ index 2f822ad..2b39560 100644
      var backgroundPip by remember { mutableStateOf(settings.backgroundPip) }
      var screenOn by remember { mutableStateOf(settings.keepScreenOn) }
      var pool by remember { mutableStateOf(settings.sharePool) }
-@@ -1074,6 +1098,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1074,6 +1103,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -12959,7 +13657,7 @@ index 2f822ad..2b39560 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1094,9 +1123,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1094,9 +1128,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      // Bildirimler, arka planda sürdürme ve ekranı açık tutma telefona özgü (masaüstü uygulaması arka planda zaten sürer).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
@@ -12977,7 +13675,7 @@ index 2f822ad..2b39560 100644
          }
          SwitchRow(stringResource(R.string.settings_background_pip), stringResource(R.string.settings_background_pip_short), backgroundPip) {
              backgroundPip = it; settings.backgroundPip = it
-@@ -1106,6 +1141,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1106,6 +1146,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              screenOn = it; settings.keepScreenOn = it
          }
      }
@@ -12985,7 +13683,7 @@ index 2f822ad..2b39560 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -1129,6 +1165,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1129,6 +1170,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -30088,7 +30786,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e5..0763df2 100644
+index 06343e5..9dc93c7 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -3,7 +3,7 @@
@@ -30579,7 +31277,7 @@ index 06343e5..0763df2 100644
      <string name="ss_other_engine">Other Engine</string>
      <string name="ss_other_engine_note">OpenAI, Claude or DeepSeek with your own key.</string>
      <string name="ss_placement_note">On the TV and in OBS: where the Turkish line sits next to the English subtitle.</string>
-@@ -1042,5 +1060,10 @@
+@@ -1042,5 +1060,12 @@
      <string name="dim_screen_hint">Tap to wake</string>
      <string name="ss_screen">Screen</string>
      <string name="set_dim_on_start">Dim the Screen When Translation Starts</string>
@@ -30590,9 +31288,11 @@ index 06343e5..0763df2 100644
 +    <string name="st_gta6" translatable="false">GTA 6</string>
 +    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
++    <string name="tab_assistant">Assistant</string>
++    <string name="history_link_note">Recently translated lines</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb..717a4fc 100644
+index 74a8fbb..9c22373 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -3,7 +3,7 @@
@@ -31100,7 +31800,7 @@ index 74a8fbb..717a4fc 100644
      <string name="ss_other_engine">Diğer Motor</string>
      <string name="ss_other_engine_note">Kendi anahtarınızla OpenAI, Claude ya da DeepSeek.</string>
      <string name="ss_placement_note">TV\'de ve OBS\'te Türkçe satırın İngilizce altyazıya göre yeri.</string>
-@@ -1052,5 +1070,10 @@
+@@ -1052,5 +1070,12 @@
      <string name="dim_screen_hint">Dokununca açılır</string>
      <string name="ss_screen">Ekran</string>
      <string name="set_dim_on_start">Çeviri Başlayınca Ekranı Karart</string>
@@ -31111,6 +31811,8 @@ index 74a8fbb..717a4fc 100644
 +    <string name="st_gta6" translatable="false">GTA 6</string>
 +    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
++    <string name="tab_assistant">Asistan</string>
++    <string name="history_link_note">Çevrilen son satırlar</string>
  </resources>
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/MeasurementAndPackStoreTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/MeasurementAndPackStoreTest.kt
 index df60830..c594ae7 100644
@@ -32337,9 +33039,18 @@ index 0000000..ad7d868
 +    }
 +}
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
-index 8ab8cc7..7c1ed13 100644
+index 8ab8cc7..8f02a95 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
+@@ -167,7 +167,7 @@ class PerdeScreenshots {
+     @Test fun gecmis() {
+         Services.addToHistory("Are you listening to me?", "Dinliyor musun beni?", "paket")
+         Services.addToHistory("We need to move. Now.", "Gitmemiz lazım. Hemen.", "motor")
+-        shoot("gecmis", PhoneTab.HISTORY) { HistoryScreen(onBack = null) }
++        shoot("gecmis", PhoneTab.SETTINGS) { HistoryScreen(onBack = null) }
+     }
+ 
+     @Test fun paketler() = shoot("paketler", PhoneTab.SETTINGS) { PacksScreen(onBack = {}, packInUse = null) }
 @@ -193,6 +193,12 @@ class PerdeScreenshots {
  
      @Test fun tvKurulum() = shoot("tv-kurulum", null, ad = false) { TvInstallScreen(onBack = {}) }
