@@ -9958,7 +9958,7 @@ index 0000000..8013021
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..308c0d1 100644
+index c48df41..88160ea 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -48,6 +48,7 @@ import com.couchsubs.mobile.remoteplay.ConsoleKind
@@ -9969,7 +9969,15 @@ index c48df41..308c0d1 100644
  import com.couchsubs.mobile.remoteplay.RegisteredConsole
  import com.couchsubs.mobile.remoteplay.FrameSources
  import com.couchsubs.mobile.remoteplay.NativeBridge
-@@ -95,6 +96,10 @@ class TranslationService : Service() {
+@@ -85,6 +86,7 @@ class TranslationService : Service() {
+         /** PS5'e ulaşılamıyor notunun TV'de kalma süresi (Mac, iPhone, Windows ile aynı). */
+         private const val UNREACHABLE_NOTE_MS = 8000
+         private val WHOLE_FRAME = CropRegion(0.0, 1.0, 0.0, 1.0)
++        private const val FULL_SCREEN_INTERVAL_MS = 400L
+         /** Değişmeyen bölgenin son okuması kaç kare yeniden kullanılır (Mac/iPhone/Windows ReadScheduler ile aynı). */
+         private const val DEFAULT_MAX_REUSE = 20
+         private const val FAST_MAX_REUSE = 2
+@@ -95,6 +97,10 @@ class TranslationService : Service() {
          private const val GAME_PROBE_MS = 2 * 60 * 1000L
          /** TV bağlantısı koptuktan sonra en çok bu kadar "yeniden bağlanılıyor" gösterilir (Mac/iPhone/Windows ile aynı). */
          const val TV_RECONNECT_MS = 60_000L
@@ -9980,7 +9988,7 @@ index c48df41..308c0d1 100644
  
          fun start(context: Context) {
              context.startForegroundService(Intent(context, TranslationService::class.java))
-@@ -116,6 +121,15 @@ class TranslationService : Service() {
+@@ -116,6 +122,15 @@ class TranslationService : Service() {
              context.startService(Intent(context, TranslationService::class.java).setAction(ACTION_STOP))
          }
  
@@ -9996,7 +10004,7 @@ index c48df41..308c0d1 100644
          /**
           * "Yeniden bağlan": konsol oturumu kapatılıp yenisi açılır, çeviri sürer. Eskiden oturum yeniden denemeyi
           * bırakınca (görüntü gelmiyor, PS5'te Uzaktan Oynatma çöktü) ya da uzun süre bağlanamayınca tek çare çeviriyi ya
-@@ -255,16 +269,39 @@ class TranslationService : Service() {
+@@ -255,16 +270,39 @@ class TranslationService : Service() {
          /** Çeviri sürerken açık altyazı sunucusu ("TV'de test et" için). */
          @Volatile private var liveServer: SubtitleServer? = null
  
@@ -10037,7 +10045,7 @@ index c48df41..308c0d1 100644
          /** Altyazı sunucusuna bağlı TV sayısı (telefonun kendi altyazı ekranı sayılmaz); çeviri çalışmıyorsa 0. */
          fun connectedTvs(): Int = liveServer?.connectedClients ?: 0
  
-@@ -278,6 +315,7 @@ class TranslationService : Service() {
+@@ -278,6 +316,7 @@ class TranslationService : Service() {
          private var standbyClose: java.util.concurrent.ScheduledFuture<*>? = null
          /** Bekleme sunucusuna TV bağlanınca gönderilecek deneme altyazısı. */
          @Volatile private var pendingTest: String? = null
@@ -10045,7 +10053,7 @@ index c48df41..308c0d1 100644
          const val STANDBY_MS = 120_000L
  
          /** "TV'yi eşle": çeviri sürüyorsa onun sunucusunda, değilse bekleme sunucusunda 2 dakikalık eşleşme açılır. */
-@@ -302,10 +340,11 @@ class TranslationService : Service() {
+@@ -302,10 +341,11 @@ class TranslationService : Service() {
          fun testSubtitle(context: Context, text: String): Boolean {
              val server = liveServer
              if (server != null && (standby == null || server.connectedClients > 0)) {
@@ -10058,7 +10066,7 @@ index c48df41..308c0d1 100644
              return openStandby(context)
          }
  
-@@ -324,12 +363,8 @@ class TranslationService : Service() {
+@@ -324,12 +364,8 @@ class TranslationService : Service() {
              server.onPairingRequest = { _ -> syncPairing(server.pairing) }
              server.sendsToTv = true
              server.onClientsChanged = { count ->
@@ -10073,7 +10081,7 @@ index c48df41..308c0d1 100644
              }
              try {
                  server.start()
-@@ -388,6 +423,29 @@ class TranslationService : Service() {
+@@ -388,6 +424,29 @@ class TranslationService : Service() {
          }.also { it.start(this) }
      }
  
@@ -10103,7 +10111,7 @@ index c48df41..308c0d1 100644
      private fun launchTv(key: String) {
          if (!settings.target.showsOnTv) return
          val generation = tvLaunchGeneration.incrementAndGet()
-@@ -482,6 +540,7 @@ class TranslationService : Service() {
+@@ -482,6 +541,7 @@ class TranslationService : Service() {
      }
      private lateinit var settings: AppSettings
      @Volatile private var tvReconnectTimer: java.util.concurrent.ScheduledFuture<*>? = null
@@ -10111,7 +10119,7 @@ index c48df41..308c0d1 100644
  
      /** "Yeniden bağlanılıyor": TV bağlanınca ya da [TV_RECONNECT_MS] dolunca kalkar (sonra "TV'de açın" kartı kalır). */
      private fun markTvReconnecting() {
-@@ -492,6 +551,23 @@ class TranslationService : Service() {
+@@ -492,6 +552,23 @@ class TranslationService : Service() {
              background.schedule({ LiveState.update { it.copy(tvReconnecting = false) } }, TV_RECONNECT_MS, TimeUnit.MILLISECONDS)
          } catch (_: java.util.concurrent.RejectedExecutionException) { null }
      }
@@ -10135,7 +10143,7 @@ index c48df41..308c0d1 100644
      @Volatile private var session: FrameSource? = null
      /** Konsol oturumunu yeniden kuran üretici ("Yeniden bağlan"); her yeni oturum [sourceGeneration]'ı artırır. */
      @Volatile private var sourceFactory: (() -> FrameSource)? = null
-@@ -504,6 +580,21 @@ class TranslationService : Service() {
+@@ -504,6 +581,21 @@ class TranslationService : Service() {
      @Volatile private var pool: LinePool? = null
      @Volatile private var freeTranslator: MlKitTranslator? = null
      @Volatile private var packs: GamePackLibrary? = null
@@ -10157,7 +10165,7 @@ index c48df41..308c0d1 100644
      private val ocr = Executors.newSingleThreadExecutor { Thread(it, "CouchSubs OCR").apply { isDaemon = true } }
      private val background = Executors.newSingleThreadScheduledExecutor { Thread(it, "CouchSubs background").apply { isDaemon = true } }
      private val reading = AtomicBoolean(false)
-@@ -587,6 +678,7 @@ class TranslationService : Service() {
+@@ -587,6 +679,7 @@ class TranslationService : Service() {
      private var subtitlePhoneCandidate: com.couchsubs.mobile.core.ScreenPhoneCard.Handset? = null
      private var subtitlePhoneCandidateSince = 0L
      @Volatile private var playsGta6 = false
@@ -10165,7 +10173,7 @@ index c48df41..308c0d1 100644
      /** "Telefon çevirisi kapalı, açmak ister misiniz?" ipucu (oturumda bir kez; [com.couchsubs.mobile.core.GamePhoneHint]). */
      private val gamePhoneHint = com.couchsubs.mobile.core.GamePhoneHint()
      @Volatile private var phoneTracking = false
-@@ -628,12 +720,97 @@ class TranslationService : Service() {
+@@ -628,12 +721,97 @@ class TranslationService : Service() {
      /** Bu oturum deneme modunda (örnek kareler; bkz. [startDemo]). */
      @Volatile private var demo = false
      private var begun = false
@@ -10263,7 +10271,7 @@ index c48df41..308c0d1 100644
      /** Hazır alanlar: ayar açık, oyunun tabloda satırı var, kullanıcının etkin ek alanı ve etkin alan profili yok. */
      private fun refreshPresetAreas() {
          presetAreas = com.couchsubs.mobile.core.GameAreaPresets.active(
-@@ -686,6 +863,7 @@ class TranslationService : Service() {
+@@ -686,6 +864,7 @@ class TranslationService : Service() {
          }
          phoneSeen = seen
          phoneBounds = seenBounds
@@ -10271,7 +10279,7 @@ index c48df41..308c0d1 100644
          // Telefon indirildi (yerindeki sahne değişti): TV'deki telefon kutusu beklemeden kalkar; başka kapanışta kutu kısa süre
          // tutulur, telefon aynı yerde yeniden açılınca yeniden gönderilmez ([com.couchsubs.mobile.core.PhoneRegionSession.CLOSE_HOLD_MS];
          // Mac/iPhone ve Windows aynı).
-@@ -703,6 +881,7 @@ class TranslationService : Service() {
+@@ -703,6 +882,7 @@ class TranslationService : Service() {
          regionWatcher?.closePhone()
          phoneSeen = false
          phoneBounds = null
@@ -10279,7 +10287,7 @@ index c48df41..308c0d1 100644
          setPhoneOpen(false)
      }
  
-@@ -721,7 +900,7 @@ class TranslationService : Service() {
+@@ -721,7 +901,7 @@ class TranslationService : Service() {
          // Oyun telefonu açıkken ekranı telefon oturumu okur; otomatik ekran yazısı aynı yazıyı ikinci kez çevirmesin. Telefon
          // çevirisi kapalıyken de görünen telefonun ekranına kutu çizilmez ([phoneSeen]): telefonun yeri dışlanır, dışındaki
          // tuş çubuğu ("SCROLL / SEND / EXIT") yine çevrilir ([com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone]).
@@ -10288,7 +10296,7 @@ index c48df41..308c0d1 100644
              if (autoAreas.isNotEmpty()) resetScreenText()
              return
          }
-@@ -772,6 +951,7 @@ class TranslationService : Service() {
+@@ -772,6 +952,7 @@ class TranslationService : Service() {
      override fun onCreate() {
          super.onCreate()
          settings = AppSettings(this)
@@ -10296,7 +10304,7 @@ index c48df41..308c0d1 100644
          current = this
          // Kendi günlüğü olmayan bileşenlerin (ScreenPresence, translateAll) düşen satır notları logcat'e (Mac/iPhone
          // ve Windows'ta altyazı günlüğü); "Günlükleri paylaş" bunları da toplar.
-@@ -838,6 +1018,7 @@ class TranslationService : Service() {
+@@ -838,6 +1019,7 @@ class TranslationService : Service() {
      private fun begin() {
          // Çeviri dışında açılan bekleme sunucusu aynı kapıyı tutar; oturumun sunucusundan önce kapanır.
          stopStandby()
@@ -10304,7 +10312,7 @@ index c48df41..308c0d1 100644
          demo = demoRequested
          demoRequested = false
          val xbox = settings.xbox && !demo
-@@ -913,19 +1094,12 @@ class TranslationService : Service() {
+@@ -913,19 +1095,12 @@ class TranslationService : Service() {
          val xboxConsole = if (settings.xbox && !demo) settings.xboxConsole else null
          // Paketler ücretsiz: uygulamayla gelenler ve sunucudan inmiş güncel sürümler. Ayardan kapatılırsa aranmaz.
          // Önceki oturumun kitaplığı yenisi açılmadan bırakılır; ikisi birden bellekte kalırsa GTA 6 paketi açılamıyordu (#1282).
@@ -10326,7 +10334,7 @@ index c48df41..308c0d1 100644
          val subtitleServer = SubtitleServer(instanceId = installationId(this), key = settings.subtitleAccessKey, obsOverlay = assets.open("obs-overlay.html").bufferedReader().use { it.readText() },
              secondScreenPage = assets.open("second-screen.html").bufferedReader().use { it.readText() }).also { server = it }
          subtitleServer.pairing.setSession(true)
-@@ -945,9 +1119,18 @@ class TranslationService : Service() {
+@@ -945,9 +1120,18 @@ class TranslationService : Service() {
          subtitleServer.onLegacyClient = { LiveState.update { it.copy(legacyTv = true) }; Log.i(TAG, "TV uygulamasını güncelleyin; geçiş bağlantısı.") }
          // TV uygulaması sürümünü akışla bildirir; eskiyse ana ekran "TV uygulamasını güncelle" der (#884, #891).
          subtitleServer.onTvAppVersion = { version, host ->
@@ -10346,7 +10354,7 @@ index c48df41..308c0d1 100644
          // Telefondaki TV paketinin sürümü `link` olayıyla TV'ye gider; TV daha eskiyse paneli "TV uygulaması eski" der
          // (GitHub #1199). TV seçilmemişse LG paketi (sürümler aynı). Windows, Mac ve iPhone ile aynı.
          subtitleServer.latestTvAppVersion = runCatching {
-@@ -974,9 +1157,11 @@ class TranslationService : Service() {
+@@ -974,9 +1158,11 @@ class TranslationService : Service() {
          }
          subtitleServer.onClientsChanged = { count ->
              val before = LiveState.status.value.connectedTvs
@@ -10361,7 +10369,7 @@ index c48df41..308c0d1 100644
              else if (before > 0 && LiveState.status.value.running && settings.target.showsOnTv) {
                  markTvReconnecting()
                  TvAwayAlert.lost(this, "bağlantı kapandı")
-@@ -997,222 +1182,57 @@ class TranslationService : Service() {
+@@ -997,222 +1183,57 @@ class TranslationService : Service() {
          // Çeviri sürerken Ayarlar'da yazı boyu ya da rengi değişirse TV hemen yeni görünüme geçer (iPhone ile aynı).
          styleListener = settings.onStyleChanged { server?.sendStyle(settings.style) }
          // Çeviri sürerken hedef TV'ye (ya da telefona) çevrilirse altyazı hemen oraya gider (iPhone ile aynı).
@@ -10611,7 +10619,7 @@ index c48df41..308c0d1 100644
  
          val onFrame: (com.couchsubs.mobile.remoteplay.VideoFrame) -> Unit = onFrame@{ frame ->
              val now = System.currentTimeMillis()
-@@ -1259,9 +1279,12 @@ class TranslationService : Service() {
+@@ -1259,9 +1280,13 @@ class TranslationService : Service() {
              if (menuSender?.poll() == true) pipeline?.skipForMenu()
              // Telefon izleyicisi altyazı okumasından önce bakar: telefon açık değilken onun bu aralıktaki araması altyazı
              // hattının da sonucudur, telefon kare iş parçacığında ikinci kez aranmaz ([GamePhoneTracker.unaided], CS-5KWE5M).
@@ -10621,11 +10629,12 @@ index c48df41..308c0d1 100644
 -            if (!reading.get() && com.couchsubs.mobile.core.ReadPace.waitMs(now, lastRead.takeIf { it > 0 }, thermal) == 0L) {
 +            val subtitleOff = com.couchsubs.mobile.core.GtaMode.on &&
 +                (com.couchsubs.mobile.core.GtaMode.solo > 0 || com.couchsubs.mobile.core.GtaMode.menuContent)
-+            if (!subtitleOff && !reading.get() && com.couchsubs.mobile.core.ReadPace.waitMs(now, lastRead.takeIf { it > 0 }, thermal) == 0L) {
++            if (!subtitleOff && !reading.get() && com.couchsubs.mobile.core.ReadPace.waitMs(now, lastRead.takeIf { it > 0 }, thermal) == 0L &&
++                (!fullScreenArea || lastRead <= 0 || now - lastRead >= FULL_SCREEN_INTERVAL_MS)) {
                  val area = region
                  // Karenin geldiği an: gecikme buradan TV'ye gidene kadar ölçülür (hattın saatiyle).
                  val capturedAt = com.couchsubs.mobile.core.monotonicClock()
-@@ -1352,8 +1375,12 @@ class TranslationService : Service() {
+@@ -1352,8 +1377,12 @@ class TranslationService : Service() {
              var screenTaken: RegionPixels? = null
              val screenText = com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone(autoAreas, if (phoneSeen) phoneBounds else null)
              // "Menülerde Türkçeyi yanına yaz" kapalıyken (varsayılan) arayüz yazısı yerinde örtülür (Mac/iPhone ve Windows aynı).
@@ -10640,7 +10649,7 @@ index c48df41..308c0d1 100644
                  SubtitleReader.copyRegion(frame, r)?.let {
                      com.couchsubs.mobile.core.RegionWatcher.Crop(it, com.couchsubs.mobile.core.RegionSignature.of(it.nv21, it.width, it.height), it.gray, it.color)
                  }
-@@ -1373,9 +1400,11 @@ class TranslationService : Service() {
+@@ -1373,9 +1402,11 @@ class TranslationService : Service() {
                  }
              })
              FramePreview.offer(frame, now)
@@ -10652,7 +10661,7 @@ index c48df41..308c0d1 100644
              val wasStreaming = streaming
              streaming = state == SessionState.Streaming
              // "PS5 bağlantısı koptuğunda bildir" (iPhone ile aynı): uygulama ekranda değilken akış koparsa bildirim.
-@@ -1408,31 +1437,35 @@ class TranslationService : Service() {
+@@ -1408,31 +1439,35 @@ class TranslationService : Service() {
                      .copy(phase = describe(state), notLiveSince = reconnectOffer.notLiveSince, gaveUp = gaveUp)
              }
          }
@@ -10697,7 +10706,7 @@ index c48df41..308c0d1 100644
              }
              // Xbox çalışan oyunu bildirmez: Xbox için son seçilen oyun kendiliğinden kullanılır; yoksa Oyun satırı vurgulanır
              // ve günlükte tek satır (Windows, Mac, iPhone ile aynı).
-@@ -1460,14 +1493,18 @@ class TranslationService : Service() {
+@@ -1460,14 +1495,19 @@ class TranslationService : Service() {
              library.limitToGame(null)
          }
          val makeSource: () -> FrameSource = {
@@ -10715,11 +10724,12 @@ index c48df41..308c0d1 100644
 +                    onConsoleMoved = { moved -> settings.console = moved }, loginPasscode = settings.loginPasscode,
 +                    // GTA 6 modu 720p ile başlar: çözücü yetişemeyip bağlantıyı yeniden kurmak zorunda kalmaz.
 +                    width = if (com.couchsubs.mobile.ui.StProfiles.gtaRunning(this)) 1280 else 1920,
-+                    height = if (com.couchsubs.mobile.ui.StProfiles.gtaRunning(this)) 720 else 1080)
++                    height = if (com.couchsubs.mobile.ui.StProfiles.gtaRunning(this) || thermal >= 2 ||
++                        settings.areaPreset == com.couchsubs.mobile.core.AreaPreset.FULL) 720 else 1080)
          }
          sourceFactory = makeSource
          val source = makeSource()
-@@ -1483,6 +1520,8 @@ class TranslationService : Service() {
+@@ -1483,6 +1523,8 @@ class TranslationService : Service() {
              source.start()
          }
          markReconnectStart()
@@ -10728,7 +10738,7 @@ index c48df41..308c0d1 100644
          background.scheduleWithFixedDelay({
              // Kare sayacıyla "oyunun kendi altyazısını açın" ipucu da güncellenir (SubtitleOffTip; GitHub #503, #566).
              session?.let { s -> LiveState.update { it.withFrames(s.framesReceived, System.currentTimeMillis()) } }
-@@ -1495,6 +1534,338 @@ class TranslationService : Service() {
+@@ -1495,6 +1537,338 @@ class TranslationService : Service() {
          watchThermal()
      }
  
@@ -11067,7 +11077,7 @@ index c48df41..308c0d1 100644
      /**
       * Telefon ısınınca okuma seyrekleşir ([ReadPace]); her ısı değişimi arka plan süresiyle günlüğe yazılır (X: "telefon
       * ısınıyor, kasıyor"; iPhone ile aynı satır). Android 10 öncesinde ısı bilinmez, okuma saniyede 5'te kalır.
-@@ -1663,6 +2034,26 @@ class TranslationService : Service() {
+@@ -1663,6 +2037,27 @@ class TranslationService : Service() {
  
      /** Düğmeye basıldı: sıradaki PS5 karesi tam okunsun. */
      private val screenRequested = AtomicBoolean(false)
@@ -11076,6 +11086,7 @@ index c48df41..308c0d1 100644
 +    /** ST STUDIO: oyun bilinmiyorsa ilk on dakikada 10 saniyede bir ekranın tamamında oyun adı aranır; sonra hiç çalışmaz. */
 +    private fun offerTitle(frame: com.couchsubs.mobile.remoteplay.VideoFrame, now: Long) {
 +        if (demo || !streaming || now - titleAt < 10_000 || PlayedGame.sense.current != null) return
++        if (com.couchsubs.mobile.core.GtaMode.on || fullScreenArea) return
 +        titleAt = now
 +        val started = LiveState.status.value.startedAt
 +        if (started > 0 && System.currentTimeMillis() - started > 600_000) return
@@ -11094,7 +11105,7 @@ index c48df41..308c0d1 100644
      private val screenWork = Executors.newSingleThreadExecutor { Thread(it, "CouchSubs screen").apply { isDaemon = true } }
      private val screenExpiry = Executors.newSingleThreadScheduledExecutor { Thread(it, "CouchSubs screen expiry").apply { isDaemon = true } }
      /** Her istek ve kaldırma bir üst numara alır; eski işin sonuçları yok sayılır. */
-@@ -1867,7 +2258,7 @@ class TranslationService : Service() {
+@@ -1867,7 +2262,7 @@ class TranslationService : Service() {
              }
              return
          }
@@ -11103,7 +11114,7 @@ index c48df41..308c0d1 100644
          if (memoryKey != screenMemoryKey) {
              screenMemoryKey = memoryKey
              screenMemory = PhoneChatMemory()
-@@ -1881,14 +2272,14 @@ class TranslationService : Service() {
+@@ -1881,14 +2276,14 @@ class TranslationService : Service() {
                  val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
                  val reading = echo.filter(read, geometry = echo.hasRecent)
                  // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
@@ -11120,7 +11131,7 @@ index c48df41..308c0d1 100644
                      if (screenGeneration.get() != generation) return@translate
                      // İzlemenin yenilemesinde aynı çeviriler yeniden gönderilmez (TV'de kart yeniden çizilmesin).
                      if (refresh && shown == screenShown) return@translate
-@@ -1939,6 +2330,8 @@ class TranslationService : Service() {
+@@ -1939,6 +2334,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -11129,7 +11140,7 @@ index c48df41..308c0d1 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -1974,15 +2367,18 @@ class TranslationService : Service() {
+@@ -1974,15 +2371,18 @@ class TranslationService : Service() {
          }
      }
  
@@ -11150,7 +11161,7 @@ index c48df41..308c0d1 100644
                  if (state != null) "çevrimiçi motor çeviremedi: ${settings.engine} $state; yedek: ücretsiz çeviri".let { line ->
                      Log.i(TAG, line)
                      com.couchsubs.mobile.translation.TranslationLog.write(line)
-@@ -2050,6 +2446,9 @@ class TranslationService : Service() {
+@@ -2050,6 +2450,9 @@ class TranslationService : Service() {
          XboxError.SERVER_CLOSED -> R.string.xbox_error_server_closed
      })
  
@@ -11160,7 +11171,7 @@ index c48df41..308c0d1 100644
      /** Oturumun PlayStation'ı (PS5 ya da PS4): durum metinleri ve TV notu onun adıyla yazılır (#1648). */
      @Volatile private var psKind = ConsoleKind.PS5
  
-@@ -2104,7 +2503,9 @@ class TranslationService : Service() {
+@@ -2104,7 +2507,9 @@ class TranslationService : Service() {
          SessionState.Connecting -> connectingText()
          SessionState.Streaming -> getString(R.string.phase_streaming)
          is SessionState.Disconnected -> when (state.kind) {
@@ -11171,7 +11182,7 @@ index c48df41..308c0d1 100644
              DisconnectKind.NOT_FOUND -> state.detail?.let { getString(R.string.phase_not_found_host, it) } ?: getString(R.string.phase_not_found)
              DisconnectKind.NETWORK -> getString(R.string.phase_network)
              DisconnectKind.REGISTRATION_INVALID -> getString(R.string.phase_registration_invalid)
-@@ -2163,9 +2564,9 @@ class TranslationService : Service() {
+@@ -2163,9 +2568,9 @@ class TranslationService : Service() {
          EngineChoice.LOCAL -> getString(R.string.engine_local)
      }
  
@@ -11182,7 +11193,7 @@ index c48df41..308c0d1 100644
          val now = System.currentTimeMillis()
          synchronized(reconnectOffer) { reconnectOffer.reset(now) }
          LiveState.update { it.copy(notLiveSince = now, gaveUp = false) }
-@@ -2189,8 +2590,19 @@ class TranslationService : Service() {
+@@ -2189,8 +2594,19 @@ class TranslationService : Service() {
          server?.clear()
      }
  
@@ -11203,7 +11214,7 @@ index c48df41..308c0d1 100644
          packs = null
          styleListener?.let(settings::removeListener)
          styleListener = null
-@@ -2200,6 +2612,10 @@ class TranslationService : Service() {
+@@ -2200,6 +2616,10 @@ class TranslationService : Service() {
          xboxAudioListener = null
          areasListener?.let(settings::removeListener)
          areasListener = null
@@ -11214,7 +11225,7 @@ index c48df41..308c0d1 100644
          resetGamePhone()
          regionWatcher?.reset()
          regionWatcher = null
-@@ -2213,14 +2629,17 @@ class TranslationService : Service() {
+@@ -2213,14 +2633,17 @@ class TranslationService : Service() {
          pipeline?.reset()
          pipeline?.shutdown()
          pipeline = null
@@ -11235,7 +11246,7 @@ index c48df41..308c0d1 100644
          pool?.let { linePool -> Thread { linePool.flush() }.start() }
          pool = null
      }
-@@ -2229,14 +2648,14 @@ class TranslationService : Service() {
+@@ -2229,14 +2652,14 @@ class TranslationService : Service() {
          synchronized(lifecycle) { destroyed = true }
          addressWatcher?.stop()
          addressWatcher = null
@@ -11252,7 +11263,7 @@ index c48df41..308c0d1 100644
          ocr.shutdownNow()
          regionWork.shutdownNow()
          detectorWork.shutdownNow()
-@@ -2256,12 +2675,18 @@ class TranslationService : Service() {
+@@ -2256,12 +2679,18 @@ class TranslationService : Service() {
          wifiLocks.forEach { lock -> runCatching { if (lock.isHeld) lock.release() } }
          wifiLocks = emptyList()
          tvReconnectTimer?.cancel(false)
@@ -13899,7 +13910,7 @@ index 6acf20f..ed27616 100644
                          previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
                          current = currentText, showHint = status.current.isEmpty(),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-index ba21f10..8d823c6 100644
+index ba21f10..9f1dd51 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 @@ -86,7 +86,9 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
@@ -13931,8 +13942,8 @@ index ba21f10..8d823c6 100644
 -            }
 +        // Birbiriyle ilişkili ayarlar aynı başlık altında.
 +        listOf(
-+            "Çeviri ve altyazı" to listOf(SettingsPageId.TRANSLATION, SettingsPageId.SUBTITLES, SettingsPageId.READING),
-+            "Oyun" to listOf(SettingsPageId.CALIBRATION, SettingsPageId.GAME_PROFILES, SettingsPageId.EXTRA_AREAS),
++            "Çeviri ve altyazı" to listOf(SettingsPageId.TRANSLATION, SettingsPageId.SUBTITLES, SettingsPageId.READING, SettingsPageId.DUBBING),
++            "Oyun" to listOf(SettingsPageId.CALIBRATION, SettingsPageId.GAME_PROFILES),
 +            "Yapay zekâ" to listOf(SettingsPageId.ASSISTANT),
 +            "Cihaz ve uygulama" to listOf(SettingsPageId.DEVICES, SettingsPageId.APP),
 +        ).forEach { (header, pages) ->
@@ -14065,7 +14076,7 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..dc5e3b2 100644
+index 2f822ad..e12ad62 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
@@ -14083,10 +14094,10 @@ index 2f822ad..dc5e3b2 100644
 +    ASSISTANT(R.string.tab_assistant, R.string.st_assistant_hint),
      APP(R.string.ss_app, R.string.ss_app_hint),
      ADVANCED(R.string.set_advanced, R.string.ss_technical, APP),
-     DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note, TRANSLATION),
--    EXTRA_AREAS(R.string.ss_extra_areas, R.string.ss_extra_areas_note, READING),
+-    DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note, TRANSLATION),
++    DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note),
+     EXTRA_AREAS(R.string.ss_extra_areas, R.string.ss_extra_areas_note, READING),
 -    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note, READING);
-+    EXTRA_AREAS(R.string.ss_extra_areas, R.string.ss_extra_areas_note),
 +    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note),
 +    CALIBRATION(R.string.st_calibration, R.string.st_calibration_hint),
 +    CAL_GTA6(R.string.st_gta6, R.string.st_calibration_hint, CALIBRATION),
@@ -14140,18 +14151,19 @@ index 2f822ad..dc5e3b2 100644
                  "ja" -> R.string.set_lang_ja
                  "de" -> R.string.set_lang_de
                  "fr" -> R.string.set_lang_fr
-@@ -275,6 +288,10 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
-         SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
-         SettingsLinkRow(stringResource(R.string.set_dubbing), stringResource(R.string.ss_dubbing_note)) { onOpen(SettingsPageId.DUBBING) }
+@@ -273,7 +286,10 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
      }
+     Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
+         SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
+-        SettingsLinkRow(stringResource(R.string.set_dubbing), stringResource(R.string.ss_dubbing_note)) { onOpen(SettingsPageId.DUBBING) }
++    }
 +    // ST STUDIO: Geçmiş sekmeden buraya taşındı (sayfanın en altı).
 +    Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
 +        SettingsLinkRow(stringResource(R.string.history), stringResource(R.string.history_link_note), onClick = actions.onHistory)
-+    }
+     }
  }
  
- // MARK: Altyazı
-@@ -309,8 +326,10 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -309,8 +325,10 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
              onOpen(SettingsPageId.DEVICES)
          }
      }
@@ -14162,7 +14174,7 @@ index 2f822ad..dc5e3b2 100644
      Tile(Modifier.fillMaxWidth()) {
          var sent by remember { mutableStateOf(false) }
          var testNote by remember { mutableStateOf<String?>(null) }
-@@ -357,18 +376,39 @@ private fun LookTiles() {
+@@ -357,18 +375,39 @@ private fun LookTiles() {
              look.change { fontSize = SubtitlePalette.fontSize(value.toInt()) }
          }, valueRange = 16f..50f, steps = 33, ends = "16" to "50", note = stringResource(R.string.ss_text_size_note),
              onValueChangeFinished = { test() })
@@ -14211,7 +14223,7 @@ index 2f822ad..dc5e3b2 100644
                  }
                  test()
              }
-@@ -395,18 +435,6 @@ private fun LookTiles() {
+@@ -395,18 +434,6 @@ private fun LookTiles() {
                  test()
              }
          }
@@ -14230,7 +14242,7 @@ index 2f822ad..dc5e3b2 100644
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
      }
-@@ -484,6 +512,7 @@ private fun PlacementTile() {
+@@ -484,11 +511,12 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
@@ -14238,7 +14250,13 @@ index 2f822ad..dc5e3b2 100644
  @Composable
  private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      val settings = Services.settings
-@@ -496,8 +525,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+     var resets by remember { mutableStateOf(0) }
+-    androidx.compose.runtime.key(resets) { AreaTile() }
++    androidx.compose.runtime.key(resets) { StReadingAreas() }
+     // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
+     SecondaryButton(stringResource(R.string.set_reset_areas)) {
+         settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
+@@ -496,8 +524,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      }
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
@@ -14253,7 +14271,7 @@ index 2f822ad..dc5e3b2 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
-@@ -525,25 +558,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -525,25 +557,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
              // Okuma alanı Tam ekranken otomatik ekran yazısı çalışmaz (TranslationService.offerScreenText; #1385).
              if (screenText != ScreenTextChoice.OFF && fullScreen) Caption(stringResource(R.string.ss_st_full_note), Tokens.Color.accentText)
          }
@@ -14270,16 +14288,18 @@ index 2f822ad..dc5e3b2 100644
 -                phone = settings.gamePhoneChoice
 -            }
 -        }
--    }
--    Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
+     }
++    // Başka alanlar: ek alanlar burada, Okuma'nın içinde.
+     Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
 -        val extra = remember { settings.extraAreas.size }
--        SettingsLinkRow(stringResource(R.string.ss_extra_areas), stringResource(R.string.ss_extra_areas_note),
--            detail = extra.takeIf { it > 0 }?.toString()) { onOpen(SettingsPageId.EXTRA_AREAS) }
++        val extra = remember(resets) { settings.extraAreas.size }
+         SettingsLinkRow(stringResource(R.string.ss_extra_areas), stringResource(R.string.ss_extra_areas_note),
+             detail = extra.takeIf { it > 0 }?.toString()) { onOpen(SettingsPageId.EXTRA_AREAS) }
 -        SettingsLinkRow(stringResource(R.string.ss_game_profiles), stringResource(R.string.ss_game_profiles_note)) { onOpen(SettingsPageId.GAME_PROFILES) }
      }
  }
  
-@@ -611,7 +625,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -611,7 +630,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
  /** Renk yuvarlakları: seçiliyken sarı halka; "Zeminsiz" çizgili. Ekran okuyucu rengin adını okur. */
  @OptIn(ExperimentalLayoutApi::class)
  @Composable
@@ -14288,7 +14308,7 @@ index 2f822ad..dc5e3b2 100644
      FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
          swatches.forEach { swatch ->
              val on = swatch.hex == selected
-@@ -633,7 +647,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -633,7 +652,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -14297,7 +14317,7 @@ index 2f822ad..dc5e3b2 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -658,7 +672,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -658,7 +677,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -14308,7 +14328,7 @@ index 2f822ad..dc5e3b2 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -667,6 +683,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -667,6 +688,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -14318,7 +14338,7 @@ index 2f822ad..dc5e3b2 100644
      Text(stringResource(if (keys.isEmpty()) R.string.set_characters_empty else R.string.set_characters_more),
          style = Tokens.Type.caption, color = Tokens.Color.secondary)
  }
-@@ -842,7 +861,7 @@ private fun ObsAddress() {
+@@ -842,7 +866,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -14327,7 +14347,7 @@ index 2f822ad..dc5e3b2 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -1067,6 +1086,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1067,6 +1091,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var appearance by remember { mutableStateOf(settings.appearance) }
      var notifyDisconnect by remember { mutableStateOf(settings.notifyDisconnect) }
      var notifyPacks by remember { mutableStateOf(settings.notifyNewPacks) }
@@ -14335,7 +14355,7 @@ index 2f822ad..dc5e3b2 100644
      var backgroundPip by remember { mutableStateOf(settings.backgroundPip) }
      var screenOn by remember { mutableStateOf(settings.keepScreenOn) }
      var pool by remember { mutableStateOf(settings.sharePool) }
-@@ -1074,6 +1094,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1074,6 +1099,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -14347,7 +14367,7 @@ index 2f822ad..dc5e3b2 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1094,9 +1119,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1094,9 +1124,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      // Bildirimler, arka planda sürdürme ve ekranı açık tutma telefona özgü (masaüstü uygulaması arka planda zaten sürer).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
@@ -14365,7 +14385,7 @@ index 2f822ad..dc5e3b2 100644
          }
          SwitchRow(stringResource(R.string.settings_background_pip), stringResource(R.string.settings_background_pip_short), backgroundPip) {
              backgroundPip = it; settings.backgroundPip = it
-@@ -1106,6 +1137,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1106,6 +1142,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              screenOn = it; settings.keepScreenOn = it
          }
      }
@@ -14373,7 +14393,7 @@ index 2f822ad..dc5e3b2 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -1129,6 +1161,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1129,6 +1166,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -14387,10 +14407,10 @@ index 2f822ad..dc5e3b2 100644
      Tile(Modifier.fillMaxWidth()) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
 new file mode 100644
-index 0000000..5b01ab1
+index 0000000..805b560
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,346 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Altyazı sayfasının ek seçenekleri, Ayarlar › Asistan ve sıcaklık göstergesi.
 +package com.couchsubs.mobile.ui
@@ -14405,6 +14425,8 @@ index 0000000..5b01ab1
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.key
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
@@ -14414,6 +14436,11 @@ index 0000000..5b01ab1
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.platform.LocalContext
 +import com.couchsubs.mobile.Services
++import com.couchsubs.mobile.core.AreaPreset
++import com.couchsubs.mobile.core.CropRegion
++import com.couchsubs.mobile.core.ExtraArea
++import com.couchsubs.mobile.core.MINIMUM_REGION_SIZE
++import com.couchsubs.mobile.core.withVertical
 +import com.couchsubs.mobile.account.SessionHealth
 +import com.couchsubs.mobile.core.LogShare
 +import com.couchsubs.mobile.core.StLook
@@ -14634,12 +14661,108 @@ index 0000000..5b01ab1
 +    }
 +    return heat
 +}
++
++/**
++ * Ayarlar › Okuma › Okuma alanları (GTA 6 kalibrasyonundaki düzen): altyazı, sağ, sol ve tam ekran. Çerçeve sürüklenirken
++ * yalnız taslak değişir; Kaydet ile yazılır. Sağ ve sol alan, Ek Alanlar'da da görünen kayıtlardır.
++ */
++@Composable
++internal fun StReadingAreas() {
++    val context = LocalContext.current
++    val settings = Services.settings
++    val version = LiveState.status.collectAsState().value.areasVersion
++    var tab by remember { mutableStateOf(0) }
++    var edits by remember { mutableStateOf(0) }
++    val locked = StProfiles.gtaRunning(context)
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Okuma alanları")
++        Text("Yalnız burada seçili alanlar okunur. Alanı seç, çerçeveyi ayarla ve Kaydet'e bas.",
++            style = Tokens.Type.caption, color = Tokens.Color.secondary)
++        if (locked) Text("GTA 6 modu açık: bu alanlar şimdilik kullanılmıyor ve değiştirilemez.",
++            style = Tokens.Type.caption, color = Tokens.Color.warning)
++        Segmented(listOf("Altyazı", "Sağ", "Sol", "Tam ekran"), tab) { tab = it }
++        key(tab, version, edits) {
++            val full = settings.areaPreset == AreaPreset.FULL
++            when (tab) {
++                0 -> {
++                    if (full) Text("Tam ekran açık: ekranın tamamı okunuyor.", style = Tokens.Type.caption, color = Tokens.Color.warning)
++                    val presets = listOf(AreaPreset.BOTTOM, AreaPreset.TOP, AreaPreset.CUSTOM)
++                    Segmented(listOf("Alt", "Üst", "Özel"), presets.indexOf(settings.areaPreset)) {
++                        if (!locked) { settings.selectAreaPreset(presets[it]); edits++ }
++                    }
++                    var centered by remember { mutableStateOf(settings.keepAreaCentered) }
++                    AreaEditor(settings.region, centered, !locked, settings.areaPreset == AreaPreset.CUSTOM) { settings.setCustomRegion(it); edits++ }
++                    SwitchRow("Ortada tut", checked = centered) { centered = it; settings.keepAreaCentered = it }
++                }
++                1, 2 -> {
++                    val id = if (tab == 1) "st-right" else "st-left"
++                    val name = if (tab == 1) "Sağ ekran" else "Sol ekran"
++                    val standard = if (tab == 1) CropRegion(top = 0.20, bottom = 0.90, left = 0.68, right = 0.99)
++                        else CropRegion(top = 0.20, bottom = 0.90, left = 0.01, right = 0.32)
++                    val saved = settings.extraAreas.firstOrNull { it.id == id }
++                    fun write(enabled: Boolean, region: CropRegion) {
++                        val others = settings.extraAreas.filter { it.id != id }
++                        // Yer yoksa kayıtlı başka bir alan silinmez.
++                        if (saved == null && others.size >= ExtraArea.MAX_COUNT) return
++                        settings.extraAreas = others + ExtraArea(id = id, name = name, region = region, enabled = enabled,
++                            target = saved?.target ?: com.couchsubs.mobile.core.ResultTarget.TV)
++                        edits++
++                    }
++                    SwitchRow("Bu alanı oku", "Açıkken altyazıyla birlikte okunur; telefon biraz daha çalışır.", saved?.enabled == true) {
++                        if (!locked) write(it, saved?.region ?: standard)
++                    }
++                    if (full) Text("Tam ekran açıkken yan alanlar ayrıca okunmaz.", style = Tokens.Type.caption, color = Tokens.Color.warning)
++                    AreaEditor(saved?.region ?: standard, false, !locked) { write(saved?.enabled ?: true, it) }
++                }
++                else -> {
++                    SwitchRow("Tam ekran okuma",
++                        "Ekranın tamamı okunur. Telefon ısınmasın diye daha seyrek okunur; çeviri yeniden başlatılınca görüntü 720p olur.",
++                        full) {
++                        if (!locked) {
++                            // Tam ekrandan çıkınca önceki alan (özel çerçeve dahil) geri gelir.
++                            val store = context.getSharedPreferences("st_look", Context.MODE_PRIVATE)
++                            if (it) {
++                                val r = settings.region
++                                store.edit().putString("beforePreset", settings.areaPreset.name)
++                                    .putString("beforeRegion", "${r.top},${r.bottom},${r.left},${r.right}").apply()
++                                settings.selectAreaPreset(AreaPreset.FULL)
++                            } else {
++                                val preset = store.getString("beforePreset", null)
++                                val r = store.getString("beforeRegion", null)?.split(",")?.mapNotNull { v -> v.toDoubleOrNull() }
++                                if (preset == AreaPreset.CUSTOM.name && r?.size == 4) settings.setCustomRegion(CropRegion(r[0], r[1], r[2], r[3]))
++                                else settings.selectAreaPreset(if (preset == AreaPreset.TOP.name) AreaPreset.TOP else AreaPreset.BOTTOM)
++                            }
++                            edits++
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun AreaEditor(region: CropRegion, centered: Boolean, enabled: Boolean, sliders: Boolean = false, save: (CropRegion) -> Unit) {
++    var shown by remember(region) { mutableStateOf(region) }
++    RegionPreview(shown, centered = centered, onChange = { shown = it })
++    if (sliders) {
++        val position = shown.top * 100
++        val height = (shown.bottom - shown.top) * 100
++        SliderRow("Konum", "%${position.toInt()}", position.toFloat(), { shown = shown.withVertical(it.toDouble(), height) },
++            0f..maxOf(1.0, 100 - height).toFloat())
++        SliderRow("Yükseklik", "%${height.toInt()}", height.toFloat(), { shown = shown.withVertical(position, it.toDouble()) },
++            (MINIMUM_REGION_SIZE * 100).toFloat()..100f)
++    }
++    Text(if (shown == region) "Kayıtlı" else "Kaydedilmedi: Kaydet'e bas.", style = Tokens.Type.caption,
++        color = if (shown == region) Tokens.Color.secondary else Tokens.Color.warning)
++    SecondaryButton("Kaydet", Modifier.fillMaxWidth(), enabled = enabled && shown != region) { save(shown) }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..d6edd86
+index 0000000..86ff197
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,530 @@
+@@ -0,0 +1,538 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -15008,6 +15131,34 @@ index 0000000..d6edd86
 +        if (live) StProfiles.sync(context, playing)
 +    }
 +
++    val waits: @Composable () -> Unit = {
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Bekleme süreleri")
++            WaitSlider("Bozuk okunan satır", "Önerilen: 0,8 sn.", misread) { misread = it; p.edit().putInt("$id.misread", it).apply(); changed() }
++            WaitSlider("Yarım okunan satır", "Önerilen: 0,3 sn.", partial) { partial = it; p.edit().putInt("$id.partial", it).apply(); changed() }
++        }
++    }
++    val appearance: @Composable () -> Unit = {
++        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            SectionTitle("Görünüm ve test")
++            SwitchRow(stringResource(R.string.ss_tight_cover), stringResource(R.string.ss_tight_cover_note), tight) {
++                tight = it; p.edit().putBoolean("$id.tight", it).apply(); changed()
++            }
++            SwitchRow("Önceki konuşma üstte küçük kalsın", "Hızlı konuşmalarda bir önceki satır kaybolmaz.", stack) {
++                stack = it; p.edit().putBoolean("$id.stack", it).apply(); changed()
++            }
++            SecondaryButton("Test altyazısı gönder", Modifier.fillMaxWidth()) {
++                // Mod zaten uygulanmışsa yeniden yazılmaz: yeniden yazmak okuma hattını sıfırlayıp deneme yazısını siliyordu.
++                if (store(context).getString("active", null) != game.name) apply(context, game)
++                testFailed = !TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text))
++                // Deneme bitince, bu oyun oynanmıyorsa genel ayarlara dönülür.
++                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
++                    { StProfiles.sync(context.applicationContext, PlayedGame.sense.current?.name) }, 9000)
++            }
++            if (testFailed) Text("Test gönderilemedi. TV uygulaması açık mı, telefonla aynı ağda mı?",
++                style = Tokens.Type.caption, color = Tokens.Color.warning)
++        }
++    }
 +    if (game != StGame.GTA6) Tile(Modifier.fillMaxWidth()) {
 +        SwitchRow("Bu oyun açılınca ayarları kullan", "Başka oyunda ve çeviri dururken genel ayarlar geçerlidir.", enabled) {
 +            enabled = it; p.edit().putBoolean("$id.enabled", it).apply()
@@ -15076,6 +15227,7 @@ index 0000000..d6edd86
 +                changed()
 +            }
 +        }
++        appearance()
 +    } else {
 +        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +            SectionTitle("Altyazının okunacağı alan")
@@ -15088,11 +15240,7 @@ index 0000000..d6edd86
 +                style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +        }
 +    }
-+    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+        SectionTitle("Bekleme süreleri")
-+        WaitSlider("Bozuk okunan satır", "Önerilen: 0,8 sn.", misread) { misread = it; p.edit().putInt("$id.misread", it).apply(); changed() }
-+        WaitSlider("Yarım okunan satır", "Önerilen: 0,3 sn.", partial) { partial = it; p.edit().putInt("$id.partial", it).apply(); changed() }
-+    }
++    if (game != StGame.GTA6) waits()
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Altyazı rengi ve boyutu")
 +        SwatchRow(SubtitlePalette.texts + SubtitlePalette.matte, color) { swatch ->
@@ -15139,30 +15287,13 @@ index 0000000..d6edd86
 +            SizePick(p, "$id.cardSize", ::changed)
 +        }
 +    }
-+    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+        SectionTitle("Görünüm ve test")
-+        SwitchRow(stringResource(R.string.ss_tight_cover), stringResource(R.string.ss_tight_cover_note), tight) {
-+            tight = it; p.edit().putBoolean("$id.tight", it).apply(); changed()
-+        }
-+        SwitchRow("Önceki konuşma üstte küçük kalsın", "Hızlı konuşmalarda bir önceki satır kaybolmaz.", stack) {
-+            stack = it; p.edit().putBoolean("$id.stack", it).apply(); changed()
-+        }
-+        SecondaryButton("Test altyazısı gönder", Modifier.fillMaxWidth()) {
-+            // Mod zaten uygulanmışsa yeniden yazılmaz: yeniden yazmak okuma hattını sıfırlayıp deneme yazısını siliyordu.
-+            if (store(context).getString("active", null) != game.name) apply(context, game)
-+            testFailed = !TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text))
-+            // Deneme bitince, bu oyun oynanmıyorsa genel ayarlara dönülür.
-+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
-+                { StProfiles.sync(context.applicationContext, PlayedGame.sense.current?.name) }, 9000)
-+        }
-+        if (testFailed) Text("Test gönderilemedi. TV uygulaması açık mı, telefonla aynı ağda mı?",
-+            style = Tokens.Type.caption, color = Tokens.Color.warning)
-+    }
++    if (game != StGame.GTA6) appearance()
 +    if (game == StGame.GTA6) Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        ImportedPacksSection()
 +        Text("Oyun adına \"Grand Theft Auto VI\" yazın. Yüklediğiniz satırlar eşleşince motor yerine sizin çeviriniz gösterilir.",
 +            style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +    }
++    if (game == StGame.GTA6) waits()
 +    if (game == StGame.PHANTOM) Tile(Modifier.fillMaxWidth()) {
 +        SwitchRow("Üstteki sabit adı altyazıya ekle",
 +            "Ad cümlenin üstünde ayrı satırda duruyorsa “Ad: cümle” biçiminde birleştirir.", nameAbove) {
@@ -15172,7 +15303,7 @@ index 0000000..d6edd86
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 new file mode 100644
-index 0000000..809d726
+index 0000000..155f2fd
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 @@ -0,0 +1,332 @@
@@ -15305,7 +15436,7 @@ index 0000000..809d726
 +private fun Header(onBell: () -> Unit, onGear: () -> Unit) {
 +    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
 +        val logo = StSkin.art?.logo
-+        if (StSkin.id == 0) LogoMark(52.dp)
++        if (StSkin.id == 0) Image(painterResource(R.drawable.st_classic_logo), null, modifier = Modifier.size(52.dp).clip(RoundedCornerShape(13.dp)))
 +        else if (logo != null) Image(painterResource(logo), null, modifier = Modifier.size(64.dp), contentScale = ContentScale.Fit)
 +        else Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
 +            Icon(CouchIcons.Gamepad, null, tint = StSkin.icon(1), modifier = Modifier.size(58.dp))
@@ -15474,7 +15605,7 @@ index 0000000..809d726
 +                game != null && (game.contains("Grand Theft") || game.contains("GTA")) -> R.drawable.st_vice_thumb
 +                else -> art?.thumb
 +            }
-+            if (cover == null) LogoMark(72.dp)
++            if (cover == null) Image(painterResource(R.drawable.st_classic_logo), null, modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
 +            else Image(painterResource(cover), null,
 +                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
 +            Spacer(Modifier.width(12.dp))
@@ -23347,6 +23478,426 @@ zvMprxhwlY1Z3nv<*+KByqddTT-j1OKFZ$?HVW$=<b~riyHadkT*3hs>?b!Z6;x6|A
 z_^C6om<h{HkFxDW1Qf%*(5PP?>SRPg<&O>snC@i)gIj*;7lRD#?B1ku`gEoD?{1d{
 z&AuLF5;_q|&?|=JcX+<***F*NzVh|+ub!8_X4}2*gcaa-{_rTa1hv6swc7m7{Jzy(
 zjX5Rvk-qDG5!nk(2u$HortnRQ>Fdryn#8Mre*kWtY{LrFO*lC-Qh4-p9%las>O<fj
+
+literal 0
+HcmV?d00001
+
+diff --git a/couchsubs-android/app/src/main/res/drawable-nodpi/st_classic_logo.png b/couchsubs-android/app/src/main/res/drawable-nodpi/st_classic_logo.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b807caaf096e669ae9e5505f8c5b07c2d7ce5e68
+GIT binary patch
+literal 22129
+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
+MpEt*rpLLD=AG6K-ng9R*
 
 literal 0
 HcmV?d00001
