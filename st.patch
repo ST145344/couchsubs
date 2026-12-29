@@ -5434,7 +5434,7 @@ index 0000000..db7e267
 +    }
 +}
 diff --git a/couchsubs-android/app/build.gradle b/couchsubs-android/app/build.gradle
-index 013add4..09aa4cd 100644
+index 013add4..52fc46c 100644
 --- a/couchsubs-android/app/build.gradle
 +++ b/couchsubs-android/app/build.gradle
 @@ -53,6 +53,8 @@ android {
@@ -5466,6 +5466,17 @@ index 013add4..09aa4cd 100644
  }
  
  // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
+@@ -362,6 +368,10 @@ dependencies {
+     // Ayarlar › Konsol ve Kaynak › Oyunun dili: Japonca oyunlar (Mac/iPhone'daki gibi).
+     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+     implementation 'com.google.mlkit:translate:17.0.3'
++    // Çince ve Korece oyun dili; "Otomatik algıla" için cihaz üstü dil tanıma.
++    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
++    implementation 'com.google.mlkit:text-recognition-korean:16.0.1'
++    implementation 'com.google.mlkit:language-id:17.0.6'
+     implementation 'androidx.navigation:navigation-compose:2.8.5'
+     implementation 'androidx.compose.material:material-icons-core'
+     // Perde cam katmanları (sekme çubuğu, üst/alt kenar): Android 12+ arkadaki içeriği RenderEffect ile bulanıklaştırır,
 diff --git a/couchsubs-android/app/src/main/AndroidManifest.xml b/couchsubs-android/app/src/main/AndroidManifest.xml
 index 4551964..7353b39 100644
 --- a/couchsubs-android/app/src/main/AndroidManifest.xml
@@ -7793,6 +7804,20 @@ index ef77c19..c1291e2 100644
          if (!hasSymbol && isUsualMix(core)) return core
          // Gerçek sözcüğe yapışmış çöp: baştaki en az 3 harf korunur ("waters2aljd" → "waters").
          val prefix = core.takeWhile { it.isLetter() || it == '\'' || it == '’' || it == '-' }
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
+index 16f96b5..9cfca35 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
+@@ -16,7 +16,8 @@ object PackLogSummary {
+     /** Sürümü yazılan paket (en çok sorulan). */
+     const val VERSIONED_PACK = "gta-6"
+ 
+-    private val LANGUAGES = mapOf("en" to "İngilizce", "ja" to "Japonca", "de" to "Almanca", "fr" to "Fransızca", "es" to "İspanyolca")
++    private val LANGUAGES = mapOf("en" to "İngilizce", "ja" to "Japonca", "de" to "Almanca", "fr" to "Fransızca", "es" to "İspanyolca",
++        "it" to "İtalyanca", "ko" to "Korece", "zh" to "Çince", "tr" to "Türkçe")
+ 
+     fun state(packsEnabled: Boolean, sourceLanguage: String): State = when {
+         !packsEnabled -> State.OFF_SETTING
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 index a16deb8..b660356 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
@@ -9558,6 +9583,26 @@ index 0000000..c98075b
 +        }
 +    }
 +}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ocr/SubtitleReader.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ocr/SubtitleReader.kt
+index ea0852c..c2cb8a9 100644
+--- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ocr/SubtitleReader.kt
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ocr/SubtitleReader.kt
+@@ -56,9 +56,12 @@ private val readPixels = java.util.concurrent.atomic.AtomicLong()
+ class SubtitleReader(language: String = "en") : AutoCloseable {
+     // Oyunun dili Japoncaysa Japonca modeli (uygulamayla gelir); diğer diller (en, de, fr, es) Latin modeliyle okunur
+     // (Mac/iPhone VisionReader(language:) ile aynı seçim).
+-    private val recognizer = if (language == "ja")
+-        TextRecognition.getClient(com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build())
+-    else TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
++    private val recognizer = when (language) {
++        "ja" -> TextRecognition.getClient(com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build())
++        "zh" -> TextRecognition.getClient(com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build())
++        "ko" -> TextRecognition.getClient(com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions.Builder().build())
++        else -> TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
++    }
+ 
+     companion object {
+         /**
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/packs/PackStore.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/packs/PackStore.kt
 index 7aaa3ea..212e613 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/packs/PackStore.kt
@@ -9812,10 +9857,10 @@ index 0000000..bf44bb0
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt
 new file mode 100644
-index 0000000..5f5cb27
+index 0000000..23acc77
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,77 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +package com.couchsubs.mobile.service
 +
@@ -9836,6 +9881,8 @@ index 0000000..5f5cb27
 +    /** Gerçekte çeviren motor, modeli ya da sunucusuyla. */
 +    val engine: String,
 +    private val key: String,
++    /** "Otomatik algıla" açık. */
++    val auto: Boolean = false,
 +) {
 +    companion object {
 +        private const val FREE = "FREE"
@@ -9850,11 +9897,12 @@ index 0000000..5f5cb27
 +                EngineChoice.FREE, EngineChoice.DEEPL, EngineChoice.LOCAL -> null
 +            }
 +            return of(settings.sourceLanguage, settings.packsEnabled, engine, provider?.let(settings::aiModel),
-+                if (engine == EngineChoice.FREE) null else settings.apiKey(engine), settings.localAiServer?.engineId, settings.geminiPaidTier)
++                if (engine == EngineChoice.FREE) null else settings.apiKey(engine), settings.localAiServer?.engineId, settings.geminiPaidTier,
++                settings.autoLanguage)
 +        }
 +
 +        fun of(language: String, packsEnabled: Boolean, engine: EngineChoice, model: String?, key: String?, localServer: String?,
-+               geminiPaidTier: Boolean): PipelineInputs {
++               geminiPaidTier: Boolean, auto: Boolean = false): PipelineInputs {
 +            val english = language == "en"
 +            val secret = key.orEmpty()
 +            // Çevrimiçi motorlar yalnız İngilizce oyunları çevirir; anahtarı ya da sunucusu olmayan motor yerine ücretsiz çeviri.
@@ -9865,7 +9913,7 @@ index 0000000..5f5cb27
 +                engine == EngineChoice.GEMINI && geminiPaidTier -> "$engine ${model.orEmpty()} (ücretli)".trim()
 +                else -> "$engine ${model.orEmpty()}".trim()
 +            }
-+            return PipelineInputs(language, packsEnabled && english, used, if (used == FREE) "" else secret)
++            return PipelineInputs(language, packsEnabled && english, used, if (used == FREE) "" else secret, auto)
 +        }
 +
 +        /**
@@ -9877,13 +9925,14 @@ index 0000000..5f5cb27
 +    }
 +
 +    override fun equals(other: Any?): Boolean = other is PipelineInputs && language == other.language && packs == other.packs &&
-+        engine == other.engine && key == other.key
++        engine == other.engine && key == other.key && auto == other.auto
 +
-+    override fun hashCode(): Int = listOf(language, packs, engine, key).hashCode()
++    override fun hashCode(): Int = listOf(language, packs, engine, key, auto).hashCode()
 +
 +    /** Günlük satırı: neyin değiştiği. Anahtarın kendisi yazılmaz. */
 +    fun changeFrom(old: PipelineInputs): String = listOfNotNull(
 +        if (language != old.language) "oyun dili ${old.language} → $language" else null,
++        if (auto != old.auto) "otomatik dil ${if (auto) "açık" else "kapalı"}" else null,
 +        if (engine != old.engine) "motor ${old.engine} → $engine" else null,
 +        if (engine == old.engine && key != old.key) "anahtar" else null,
 +        if (packs != old.packs) "paketler ${if (packs) "açık" else "kapalı"}" else null,
@@ -9958,7 +10007,7 @@ index 0000000..8013021
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index c48df41..88160ea 100644
+index c48df41..0295fd1 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -48,6 +48,7 @@ import com.couchsubs.mobile.remoteplay.ConsoleKind
@@ -11140,14 +11189,20 @@ index c48df41..88160ea 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -1974,15 +2371,18 @@ class TranslationService : Service() {
+@@ -1974,15 +2371,23 @@ class TranslationService : Service() {
          }
      }
  
 -    /** Çevrimiçi motor seçilip anahtarı girildiyse o, hatada yerel motor; yoksa null. */
      /** Seçili motor; deneme modunda motor çeviremezse örnek satırların hazır çevirisi ([DemoTranslator]). */
      private fun engineTranslator(free: TextTranslator): TextTranslator =
-         (onlineTranslator(free) ?: free).let { if (demo) DemoTranslator(it) else it }
+-        (onlineTranslator(free) ?: free).let { if (demo) DemoTranslator(it) else it }
++        (onlineTranslator(free) ?: free).let { primary ->
++            if (!settings.autoLanguage || demo) primary
++            else com.couchsubs.mobile.translation.AutoLanguageTranslator(primary) { code ->
++                MlKitTranslator(TranslationCache.shared(File(filesDir, "Translations"), MlKitTranslator.ENGINE_ID, code), Glossary.Empty, code)
++            }
++        }.let { if (demo) DemoTranslator(it) else it }
  
 +    /** Çevrimiçi motor seçilip anahtarı girildiyse o, hatada yerel motor; yoksa null. */
      private fun onlineTranslator(free: TextTranslator): TextTranslator? =
@@ -11161,7 +11216,7 @@ index c48df41..88160ea 100644
                  if (state != null) "çevrimiçi motor çeviremedi: ${settings.engine} $state; yedek: ücretsiz çeviri".let { line ->
                      Log.i(TAG, line)
                      com.couchsubs.mobile.translation.TranslationLog.write(line)
-@@ -2050,6 +2450,9 @@ class TranslationService : Service() {
+@@ -2050,6 +2455,9 @@ class TranslationService : Service() {
          XboxError.SERVER_CLOSED -> R.string.xbox_error_server_closed
      })
  
@@ -11171,7 +11226,7 @@ index c48df41..88160ea 100644
      /** Oturumun PlayStation'ı (PS5 ya da PS4): durum metinleri ve TV notu onun adıyla yazılır (#1648). */
      @Volatile private var psKind = ConsoleKind.PS5
  
-@@ -2104,7 +2507,9 @@ class TranslationService : Service() {
+@@ -2104,7 +2512,9 @@ class TranslationService : Service() {
          SessionState.Connecting -> connectingText()
          SessionState.Streaming -> getString(R.string.phase_streaming)
          is SessionState.Disconnected -> when (state.kind) {
@@ -11182,7 +11237,7 @@ index c48df41..88160ea 100644
              DisconnectKind.NOT_FOUND -> state.detail?.let { getString(R.string.phase_not_found_host, it) } ?: getString(R.string.phase_not_found)
              DisconnectKind.NETWORK -> getString(R.string.phase_network)
              DisconnectKind.REGISTRATION_INVALID -> getString(R.string.phase_registration_invalid)
-@@ -2163,9 +2568,9 @@ class TranslationService : Service() {
+@@ -2163,9 +2573,9 @@ class TranslationService : Service() {
          EngineChoice.LOCAL -> getString(R.string.engine_local)
      }
  
@@ -11193,7 +11248,7 @@ index c48df41..88160ea 100644
          val now = System.currentTimeMillis()
          synchronized(reconnectOffer) { reconnectOffer.reset(now) }
          LiveState.update { it.copy(notLiveSince = now, gaveUp = false) }
-@@ -2189,8 +2594,19 @@ class TranslationService : Service() {
+@@ -2189,8 +2599,19 @@ class TranslationService : Service() {
          server?.clear()
      }
  
@@ -11214,7 +11269,7 @@ index c48df41..88160ea 100644
          packs = null
          styleListener?.let(settings::removeListener)
          styleListener = null
-@@ -2200,6 +2616,10 @@ class TranslationService : Service() {
+@@ -2200,6 +2621,10 @@ class TranslationService : Service() {
          xboxAudioListener = null
          areasListener?.let(settings::removeListener)
          areasListener = null
@@ -11225,7 +11280,7 @@ index c48df41..88160ea 100644
          resetGamePhone()
          regionWatcher?.reset()
          regionWatcher = null
-@@ -2213,14 +2633,17 @@ class TranslationService : Service() {
+@@ -2213,14 +2638,17 @@ class TranslationService : Service() {
          pipeline?.reset()
          pipeline?.shutdown()
          pipeline = null
@@ -11246,7 +11301,7 @@ index c48df41..88160ea 100644
          pool?.let { linePool -> Thread { linePool.flush() }.start() }
          pool = null
      }
-@@ -2229,14 +2652,14 @@ class TranslationService : Service() {
+@@ -2229,14 +2657,14 @@ class TranslationService : Service() {
          synchronized(lifecycle) { destroyed = true }
          addressWatcher?.stop()
          addressWatcher = null
@@ -11263,7 +11318,7 @@ index c48df41..88160ea 100644
          ocr.shutdownNow()
          regionWork.shutdownNow()
          detectorWork.shutdownNow()
-@@ -2256,12 +2679,18 @@ class TranslationService : Service() {
+@@ -2256,12 +2684,18 @@ class TranslationService : Service() {
          wifiLocks.forEach { lock -> runCatching { if (lock.isHeld) lock.release() } }
          wifiLocks = emptyList()
          tvReconnectTimer?.cancel(false)
@@ -11284,7 +11339,7 @@ index c48df41..88160ea 100644
  }
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 1d1a660..3d6ba24 100644
+index 1d1a660..d7e4ce5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -154,6 +154,13 @@ class SecretStore(context: Context) {
@@ -11352,7 +11407,31 @@ index 1d1a660..3d6ba24 100644
          set(value) = prefs.edit().putInt("fontSize", value.coerceIn(16, 90)).apply()
  
      /** Kalın yazı (Mac/iPhone style.bold); varsayılan kapalı. */
-@@ -827,6 +853,28 @@ class AppSettings(context: Context) : AreaStore {
+@@ -724,7 +750,7 @@ class AppSettings(context: Context) : AreaStore {
+ 
+     /** Oyunun dili (Mac/iPhone sourceLanguage): en, ja, de, fr, es. Çevrimiçi motorlar yalnız İngilizceyi çevirir. */
+     var sourceLanguage: String
+-        get() = prefs.getString("sourceLanguage", null)?.takeIf { it in GAME_LANGUAGES } ?: "en"
++        get() = if (autoLanguage) "en" else prefs.getString("sourceLanguage", null)?.takeIf { it in GAME_LANGUAGES } ?: "en"
+         set(value) {
+             // Kim değiştirirse değiştirsin kalıcı günlükte görünsün (CS-23K2TN: "o ayara dokunmadım" bildirimi).
+             com.couchsubs.mobile.core.PackLogSummary.languageChange(sourceLanguage, value)
+@@ -732,6 +758,14 @@ class AppSettings(context: Context) : AreaStore {
+             prefs.edit().putString("sourceLanguage", value).apply()
+         }
+ 
++    /**
++     * "Otomatik algıla": yazı İngilizce gibi okunur ve çevrilir (paketler ve çevrimiçi motor açık kalır); İtalyanca, Almanca,
++     * Fransızca ya da İspanyolca olduğu anlaşılan satır ücretsiz çeviriye gider (translation.AutoLanguageTranslator).
++     */
++    var autoLanguage: Boolean
++        get() = prefs.getBoolean("autoLanguage", false)
++        set(value) { prefs.edit().putBoolean("autoLanguage", value).apply() }
++
+     /** Çeviri dili (Mac/iPhone targetLanguage): bu sürümde yalnız Türkçe. */
+     val targetLanguage: String get() = "tr"
+ 
+@@ -827,6 +861,28 @@ class AppSettings(context: Context) : AreaStore {
          return listener
      }
  
@@ -11381,17 +11460,119 @@ index 1d1a660..3d6ba24 100644
      /** Görünüm ayarı değişince (ölçek, renk) çağrılır; çeviri sürerken TV'ye yeni görünüm gider. */
      fun onStyleChanged(action: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
          val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-@@ -840,6 +888,10 @@ class AppSettings(context: Context) : AreaStore {
+@@ -840,6 +896,10 @@ class AppSettings(context: Context) : AreaStore {
          prefs.unregisterOnSharedPreferenceChangeListener(listener)
  
      companion object {
 +        /** [onTranslationChanged]: okuma hattını yeniden kurduran ayarlar (service.PipelineInputs). */
 +        private val TRANSLATION_KEYS = setOf("engine", "geminiModel", "openAIModel", "claudeModel", "deepSeekModel", "localAIModel",
-+            "localAIBaseURL", "geminiPaidTier", "sourceLanguage", "packsEnabled")
++            "localAIBaseURL", "geminiPaidTier", "sourceLanguage", "packsEnabled", "autoLanguage")
 +
          /** Otomatik ekran yazısı bu süreçte göçle kapatıldı: ana ekranda bir kez bilgi görünür. */
          @Volatile
          var autoScreenTextNotice = false
+@@ -856,7 +916,7 @@ class AppSettings(context: Context) : AreaStore {
+             "characterColors", "nameOnly", "hdmiInput", "speakerColors", "tvOverlayZoom", "tightCover")
+ 
+         /** Oyunun dili seçenekleri (Mac/iPhone LanguageCard ile aynı sıra). */
+-        val GAME_LANGUAGES = listOf("en", "ja", "de", "fr", "es")
++        val GAME_LANGUAGES = listOf("en", "ja", "de", "fr", "es", "it", "ko", "zh", "tr")
+ 
+         /** Yüzde ölçekle yazı boyu (yuvarlanır). */
+         fun scaledFontSize(base: Int, percent: Int): Int =
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/AutoLanguageTranslator.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/AutoLanguageTranslator.kt
+new file mode 100644
+index 0000000..6323a7b
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/AutoLanguageTranslator.kt
+@@ -0,0 +1,87 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: "Otomatik algıla". Satırın dili cihazda tanınır; İngilizce satır seçili motora, diğerleri ücretsiz çeviriye gider.
++package com.couchsubs.mobile.translation
++
++import android.util.Log
++import com.couchsubs.mobile.core.TextTranslator
++import com.google.android.gms.tasks.Tasks
++import com.google.mlkit.nl.languageid.LanguageIdentification
++import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicBoolean
++import kotlin.concurrent.thread
++
++class AutoLanguageTranslator(
++    private val english: TextTranslator,
++    create: (String) -> MlKitTranslator,
++) : TextTranslator {
++    companion object {
++        private val OTHERS = listOf("it", "de", "fr", "es")
++        /** Bundan kısa satırlarda dil tanıma yanılır; İngilizce sayılır. */
++        private const val MIN_WORDS = 4
++        private val models = ConcurrentHashMap<String, MlKitTranslator>()
++        private val ready: MutableSet<String> = ConcurrentHashMap.newKeySet()
++        private val preparing = AtomicBoolean()
++        private val identifier by lazy {
++            LanguageIdentification.getClient(LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.7f).build())
++        }
++    }
++
++    /** Bu örneğe özel satır bağlamı (altyazı ile menü yazıları karışmasın). */
++    private val lines = ConcurrentHashMap<String, TextTranslator>()
++
++    init {
++        // Dil dosyaları arka planda iner; hazır olmayan dil o sırada İngilizce gibi işlenir, altyazı bekletilmez.
++        if (ready.size < OTHERS.size && preparing.compareAndSet(false, true)) thread(isDaemon = true) {
++            for (code in OTHERS) try {
++                models.getOrPut(code) { create(code) }.prepare()
++                ready.add(code)
++            } catch (error: Exception) {
++                Log.i("AutoLanguage", "dil dosyası inmedi: $code", error)
++            }
++            preparing.set(false)
++        }
++    }
++
++    private fun detect(text: String): String {
++        if (text.trim().split(Regex("\\s+")).size < MIN_WORDS) return "en"
++        return try {
++            val code = Tasks.await(identifier.identifyLanguage(text), 1, TimeUnit.SECONDS)
++            if (code == "tr" || code in ready) code else "en"
++        } catch (error: InterruptedException) {
++            throw error
++        } catch (error: Exception) {
++            "en"
++        }
++    }
++
++    private fun other(code: String, text: String): String {
++        if (code == "tr") return text
++        val model = models[code] ?: return english.translate(text)
++        return lines.getOrPut(code) { model.separate() }.translate(text)
++    }
++
++    override fun translate(text: String): String {
++        val code = detect(text)
++        return if (code == "en") english.translate(text) else other(code, text)
++    }
++
++    override fun translateAll(texts: List<String>): List<String> {
++        val codes = texts.map(::detect)
++        if (codes.all { it == "en" }) return english.translateAll(texts)
++        return texts.mapIndexed { index, text -> if (codes[index] == "en") english.translate(text) else other(codes[index], text) }
++    }
++
++    override fun translateParts(texts: List<String>, arrived: (Int, String) -> Unit): Exception? {
++        val codes = texts.map(::detect)
++        if (codes.all { it == "en" }) return english.translateParts(texts, arrived)
++        return com.couchsubs.mobile.core.TranslationParts.oneByOne(this, texts, arrived)
++    }
++
++    override val translatesTogether: Boolean get() = english.translatesTogether
++
++    override fun noteSpeaker(name: String) = english.noteSpeaker(name)
++
++    override fun cachedTranslation(text: String): String? = english.cachedTranslation(text)
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/FreeTranslation.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/FreeTranslation.kt
 index 65aa6f7..3fc08d5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/FreeTranslation.kt
@@ -11415,18 +11596,58 @@ index 65aa6f7..3fc08d5 100644
          // Kısa cümlenin bağlamı: aynı satırdaki önceki cümle, yoksa bu satırdan önce gösterilen satırın son cümlesi.
          val previousLine = recent.shown(text)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/MlKitTranslator.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/MlKitTranslator.kt
-index 4f8e0b0..039a4ca 100644
+index 4f8e0b0..9dbdb01 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/MlKitTranslator.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/MlKitTranslator.kt
-@@ -43,6 +43,8 @@ class MlKitTranslator(
+@@ -29,7 +29,9 @@ class MlKitTranslator(
+         val ENGINE_ID = "mlkit-p${FreeTranslation.PIPELINE_VERSION}"
+     }
  
-     override fun translate(text: String): String = line.translate(text)
+-    private val translator = Translation.getClient(
++    // Oyunun dili Türkçeyse çevrilecek bir şey yoktur: yazı olduğu gibi gösterilir (ve istenirse seslendirilir).
++    private val passthrough = source == "tr"
++    private val translator = if (passthrough) null else Translation.getClient(
+         TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.fromLanguageTag(source) ?: TranslateLanguage.ENGLISH)
+             .setTargetLanguage(TranslateLanguage.TURKISH).build()
+     )
+@@ -37,11 +39,18 @@ class MlKitTranslator(
  
-+    override fun translateParts(texts: List<String>, arrived: (Int, String) -> Unit): Exception? = line.translateParts(texts, arrived)
+     /** Model yoksa indirir (bloklar). [wifiOnly]: hücresel veride indirme. */
+     fun prepare(wifiOnly: Boolean = false, timeoutSeconds: Long = 300) {
++        val translator = translator ?: return
+         val conditions = DownloadConditions.Builder().apply { if (wifiOnly) requireWifi() }.build()
+         ModelDownloadRecovery.retryOnce { await(translator.downloadModelIfNeeded(conditions), timeoutSeconds) }
+     }
+ 
+-    override fun translate(text: String): String = line.translate(text)
++    override fun translate(text: String): String = if (passthrough) text else line.translate(text)
 +
++    override fun translateParts(texts: List<String>, arrived: (Int, String) -> Unit): Exception? {
++        if (!passthrough) return line.translateParts(texts, arrived)
++        texts.forEachIndexed(arrived)
++        return null
++    }
+ 
      override fun noteSpeaker(name: String) = line.noteSpeaker(name)
  
-     /**
+@@ -49,12 +58,14 @@ class MlKitTranslator(
+      * Aynı modeli ve önbelleği kullanan, kendi satır bağlamı olan çevirmen (ek alanlar için: görev yazısı altyazının
+      * kısa satırına bağlam olmasın).
+      */
+-    fun separate(): TextTranslator = FreeLineTranslator(cache, glossary, engine = ::machine)
++    fun separate(): TextTranslator = if (passthrough) TextTranslator { it } else FreeLineTranslator(cache, glossary, engine = ::machine)
+ 
+     /** Hazır metni ML Kit'e verir. */
+-    private fun machine(input: String): String = await(translator.translate(input), 10)
++    private fun machine(input: String): String = translator?.let { await(it.translate(input), 10) } ?: input
+ 
+-    override fun close() = translator.close()
++    override fun close() {
++        translator?.close()
++    }
+ 
+     private fun <T> await(task: com.google.android.gms.tasks.Task<T>, seconds: Long): T = try {
+         Tasks.await(task, seconds, TimeUnit.SECONDS)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt
 index d289655..2dd7c7d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt
@@ -13208,7 +13429,7 @@ index 4e68a49..45fd5d4 100644
          // Yalnız "Bu telefonda" seçiliyken kendiliğinden açılır; "İkisi de"de "Telefonda göster" düğmesiyle (iPhone ile aynı).
          if (Services.settings.target == SubtitleTarget.PHONE) startActivity(Intent(this, PhoneSubtitleActivity::class.java))
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
-index d92f4b1..e29c5a8 100644
+index d92f4b1..172363a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 @@ -102,7 +102,6 @@ import kotlinx.coroutines.withContext
@@ -13386,7 +13607,19 @@ index d92f4b1..e29c5a8 100644
      val context = LocalContext.current
      var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
      LaunchedEffect(Unit) {
-@@ -402,8 +372,16 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
+@@ -380,7 +350,10 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
+             SecondaryButton(stringResource(R.string.dim_screen), Modifier.fillMaxWidth()) { ScreenDim.dim(activity, status) }
+         // Perde: kırmızı yumuşak hap + nabız noktası; deneme modundan çıkış kare simgeli.
+         if (status.demo) StopButton(stringResource(R.string.demo_mode_exit), onClick = onStop)
+-        else LiveButton(stringResource(R.string.stop), onClick = onStop)
++        // Durdur düğmesi Başlat ile aynı tasarımda: seçili temanın rengi ve dokusu.
++        else PerdeButton(stringResource(R.string.stop), ButtonKind.PRIMARY,
++            leading = { Box(Modifier.size(12.dp).background(StSkin.buttonText, androidx.compose.foundation.shape.RoundedCornerShape(2.dp))) },
++            onClick = onStop)
+     }) {
+         if (status.demo) DemoHeader(onStop)
+         // Süre üst satırdaki canlı hapta (Perde); burada yalnız hazır çeviri etiketi.
+@@ -402,8 +375,16 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
          if (!status.demo && Services.settings.target.showsOnTv) TvAppUpdateCard(onTvInstall)
          // TV uygulaması bağlı değil: CouchSubs TV'de nerede bulunur (markaya göre), otomatik açma neden olmadı ve
          // "Otomatik açmayı dene" (Windows, Mac ve iPhone ile aynı).
@@ -13405,7 +13638,7 @@ index d92f4b1..e29c5a8 100644
          // #1303: arka plandayken TV bağlantısı koptu; altyazı yalnız telefonda kalıyordu (iPhone ile aynı not).
          if (!status.demo && Services.settings.target.showsOnTv && status.tvLostWhileAway) {
              Tile(Modifier.fillMaxWidth()) {
-@@ -508,9 +486,9 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
+@@ -508,9 +489,9 @@ private fun RunningScreen(status: LiveStatus, topBar: @Composable () -> Unit, on
   * ("ilk başta olmadı, TV'den de uygulamayı açmak lazımmış", 21 Kas). Düğme açma döngüsünü beklemeden yeniden denetir.
   */
  @Composable
@@ -13417,7 +13650,7 @@ index d92f4b1..e29c5a8 100644
      Tile(Modifier.fillMaxWidth()) {
          // TV bağlantısı koptu ya da TV alındı göndermeyi bıraktı: "Bağlı" yerine "yeniden bağlanılıyor"; bekçi uygulamayı
          // kendisi yeniden açar, 60 sn içinde bağlanmazsa yalnız "TV'de açın" kalır (Mac/iPhone/Windows ile aynı).
-@@ -530,7 +508,8 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
+@@ -530,7 +511,8 @@ private fun TvOpenCard(brand: com.couchsubs.mobile.tv.TvBrand, problem: com.couc
          } else com.couchsubs.mobile.tv.TvOpenProblem.reason(problem)?.let {
              Text(stringResource(it), style = Tokens.Type.caption, color = Tokens.Color.warning)
          }
@@ -14076,7 +14309,7 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..fb2b62c 100644
+index 2f822ad..6b181ab 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -8,14 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
@@ -14105,7 +14338,16 @@ index 2f822ad..fb2b62c 100644
  import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -103,18 +105,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+@@ -55,6 +57,8 @@ import androidx.compose.ui.text.withStyle
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+ import com.couchsubs.mobile.R
++import java.text.Collator
++import java.util.Locale
+ import com.couchsubs.mobile.BuildConfig
+ import com.couchsubs.mobile.core.GamePacksChoice
+ import com.couchsubs.mobile.core.GamePhoneChoice
+@@ -103,18 +107,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
      SUBTITLES(R.string.ss_subtitles, R.string.ss_subtitles_hint),
      READING(R.string.ss_reading, R.string.ss_reading_hint),
      DEVICES(R.string.ss_devices, R.string.ss_devices_hint),
@@ -14133,7 +14375,7 @@ index 2f822ad..fb2b62c 100644
              DEVICES -> SettingsGroup.DEVICES
              APP -> SettingsGroup.APP
              ADVANCED -> SettingsGroup.ADVANCED
-@@ -152,17 +160,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+@@ -152,17 +162,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
  class SettingsActions(
      val onPacks: () -> Unit = {}, val onTarget: () -> Unit = {}, val onPairing: () -> Unit = {}, val onTvInstall: () -> Unit = {},
      val onPlatform: () -> Unit = {}, val onDemo: () -> Unit = {}, val onPsn: () -> Unit = {}, val onSetupAgain: () -> Unit = {},
@@ -14159,7 +14401,7 @@ index 2f822ad..fb2b62c 100644
              SettingsPageId.APP -> AppPage(onOpen, actions)
              SettingsPageId.ADVANCED -> AdvancedPage()
              SettingsPageId.DUBBING -> DubbingTile()
-@@ -171,6 +186,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
+@@ -171,6 +188,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
                  AreaProfileTile()
                  GameProfilesTile()
              }
@@ -14170,16 +14412,53 @@ index 2f822ad..fb2b62c 100644
          }
      }
  }
-@@ -243,7 +262,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -222,6 +243,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+     EngineTile(settings) { engine = it }
+     var pace by remember { mutableStateOf(settings.translationPace) }
+     var language by remember { mutableStateOf(settings.sourceLanguage) }
++    var auto by remember { mutableStateOf(settings.autoLanguage) }
+     Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+         SettingUnit(stringResource(R.string.set_speed)) {
+             val paces = TranslationPace.entries
+@@ -242,16 +264,33 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+         SettingUnit(stringResource(R.string.ss_game_language),
              stringResource(if (engine != EngineChoice.FREE) R.string.set_language_note else R.string.ss_translated_into),
              extraNote = if (language != "en") stringResource(R.string.ss_packs_english_only) else null) {
-             val languages = AppSettings.GAME_LANGUAGES
+-            val languages = AppSettings.GAME_LANGUAGES
 -            Segmented(languages.map { code -> stringResource(when (code) {
-+            Select(languages.map { code -> stringResource(when (code) {
++            // Başta "Otomatik algıla", sonra Türkçe alfabe sırasıyla diller.
++            val names = AppSettings.GAME_LANGUAGES.map { code -> code to stringResource(when (code) {
                  "ja" -> R.string.set_lang_ja
                  "de" -> R.string.set_lang_de
                  "fr" -> R.string.set_lang_fr
-@@ -273,44 +292,69 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+                 "es" -> R.string.set_lang_es
++                "it" -> R.string.set_lang_it
++                "ko" -> R.string.set_lang_ko
++                "zh" -> R.string.set_lang_zh
++                "tr" -> R.string.set_lang_tr
+                 else -> R.string.set_lang_en
+-            }) }, languages.indexOf(language)) { index ->
+-                language = languages[index]; settings.sourceLanguage = language
++            }) }
++            val collator = Collator.getInstance(Locale("tr", "TR"))
++            val sorted = names.sortedWith { x, y -> collator.compare(x.second, y.second) }
++            Select(listOf(stringResource(R.string.set_lang_auto)) + sorted.map { it.second },
++                if (auto) 0 else sorted.indexOfFirst { it.first == language } + 1) { index ->
++                if (index == 0) {
++                    settings.sourceLanguage = "en"
++                    settings.autoLanguage = true
++                } else {
++                    settings.autoLanguage = false
++                    settings.sourceLanguage = sorted[index - 1].first
++                }
++                auto = settings.autoLanguage
++                language = settings.sourceLanguage
+             }
++            if (auto) Caption(stringResource(R.string.set_lang_auto_note))
+         }
+     }
+     var packs by remember { mutableStateOf(settings.gamePacksChoice) }
+@@ -273,44 +312,64 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
      }
      Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
          SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
@@ -14193,7 +14472,7 @@ index 2f822ad..fb2b62c 100644
  
  // MARK: Altyazı
  
-+/** Altyazı: Görünüm, Yerleşim ve Menü sekmeleri; ilk ikisinde önizleme üstte sabit. */
++/** Altyazı: tek sayfa (Görünüm, Yerleşim, Menü); önizleme üstte sabit. */
  @Composable
 -private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
 -    val context = LocalContext.current
@@ -14201,8 +14480,33 @@ index 2f822ad..fb2b62c 100644
      val settings = Services.settings
      var target by remember { mutableStateOf(settings.target) }
 -    // Altyazının nerede gösterileceği tek yerde (eski Çıkış Ekranları sekmesi, Profil › Altyazı hedefi; iPhone ile aynı).
--    Tile(Modifier.fillMaxWidth()) {
--        SectionTitle(stringResource(R.string.ss_show_on))
++    val look = remember { LookState(settings) }
++    // Kısa ekranda (yatay telefon) sabit önizleme ayarlara yer bırakmaz; o zaman sayfayla birlikte kayar.
++    val pinned = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
++    ScreenScaffold(top = {
++        TopBar(title, onBack = onBack)
++        if (pinned) Box(Modifier.padding(top = Tokens.Space.inline, bottom = Tokens.Space.hair)) {
++            SubtitlePreview(lines = 2, version = look.version, ratio = 2.1f)
++        }
++    }) {
++        StCalibrationNote()
++        if (!pinned) SubtitlePreview(lines = 3, version = look.version)
++        // Tek sayfa: Görünüm, Yerleşim, Menü sırasıyla.
++        LookTiles(look)
++        TargetTile(target, onOpen) { target = it; settings.target = it }
++        if (target.usesPlacement) PlacementTile { look.version++ }
++        StWaitTimes()
++        StMenuSubtitles { onOpen(SettingsPageId.READING) }
++        TestSubtitleTile(target)
++    }
++}
++
++/** Altyazının nerede gösterileceği: tek satırda dört seçim, altında seçilenin açıklaması. */
++@Composable
++private fun TargetTile(target: SubtitleTarget, onOpen: (SettingsPageId) -> Unit, pick: (SubtitleTarget) -> Unit) {
++    val options = listOf(SubtitleTarget.TV, SubtitleTarget.PHONE, SubtitleTarget.BOTH, SubtitleTarget.OBS)
+     Tile(Modifier.fillMaxWidth()) {
+         SectionTitle(stringResource(R.string.ss_show_on))
 -        listOf(SubtitleTarget.TV, SubtitleTarget.PHONE, SubtitleTarget.BOTH, SubtitleTarget.OBS).forEach { option ->
 -            Tile(Modifier.fillMaxWidth(), style = if (option == target) TileStyle.ACTIVE else TileStyle.NORMAL,
 -                onClick = { target = option; settings.target = option }) {
@@ -14218,38 +14522,8 @@ index 2f822ad..fb2b62c 100644
 -                    SubtitleTarget.BOTH -> R.string.set_out_both_note
 -                    SubtitleTarget.OBS -> R.string.set_out_obs_note
 -                }))
-+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-+    val look = remember { LookState(settings) }
-+    // Kısa ekranda (yatay telefon) sabit önizleme ayarlara yer bırakmaz; o zaman sayfayla birlikte kayar.
-+    val pinned = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
-+    ScreenScaffold(scrollKey = tab, top = {
-+        TopBar(title, onBack = onBack)
-+        Segmented(listOf("Görünüm", "Yerleşim", "Menü"), tab) { tab = it }
-+        if (pinned && tab != 2) Box(Modifier.padding(top = Tokens.Space.inline, bottom = Tokens.Space.hair)) {
-+            SubtitlePreview(lines = 2, version = look.version, ratio = 2.1f)
-+        }
-+    }) {
-+        StCalibrationNote()
-+        if (!pinned && tab != 2) SubtitlePreview(lines = 3, version = look.version)
-+        when (tab) {
-+            0 -> LookTiles(look)
-+            1 -> {
-+                TargetTile(target, onOpen) { target = it; settings.target = it }
-+                if (target.usesPlacement) PlacementTile { look.version++ }
-+                StWaitTimes()
-             }
-+            else -> StMenuSubtitles { onOpen(SettingsPageId.READING) }
-         }
-+        if (tab != 2) TestSubtitleTile(target)
-+    }
-+}
-+
-+/** Altyazının nerede gösterileceği: tek satırda dört seçim, altında seçilenin açıklaması. */
-+@Composable
-+private fun TargetTile(target: SubtitleTarget, onOpen: (SettingsPageId) -> Unit, pick: (SubtitleTarget) -> Unit) {
-+    val options = listOf(SubtitleTarget.TV, SubtitleTarget.PHONE, SubtitleTarget.BOTH, SubtitleTarget.OBS)
-+    Tile(Modifier.fillMaxWidth()) {
-+        SectionTitle(stringResource(R.string.ss_show_on))
+-            }
+-        }
 +        Segmented(listOf("TV", "Telefon", "İkisi", "OBS"), options.indexOf(target)) { pick(options[it]) }
 +        Caption(stringResource(when (target) {
 +            SubtitleTarget.TV -> R.string.set_out_tv_note
@@ -14272,7 +14546,7 @@ index 2f822ad..fb2b62c 100644
      Tile(Modifier.fillMaxWidth()) {
          var sent by remember { mutableStateOf(false) }
          var testNote by remember { mutableStateOf<String?>(null) }
-@@ -335,17 +379,15 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -335,17 +394,15 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
   * adı göster ve ad rengi. Her değişiklik kaydedilir ve TV'ye gider.
   */
  @Composable
@@ -14291,7 +14565,7 @@ index 2f822ad..fb2b62c 100644
              AnimatedVisibility(SubtitlePalette.lowContrast(style), enter = fadeIn(), exit = fadeOut()) {
                  Caption(stringResource(R.string.set_low_contrast), Tokens.Color.danger)
              }
-@@ -357,18 +399,39 @@ private fun LookTiles() {
+@@ -357,18 +414,39 @@ private fun LookTiles() {
              look.change { fontSize = SubtitlePalette.fontSize(value.toInt()) }
          }, valueRange = 16f..50f, steps = 33, ends = "16" to "50", note = stringResource(R.string.ss_text_size_note),
              onValueChangeFinished = { test() })
@@ -14340,7 +14614,7 @@ index 2f822ad..fb2b62c 100644
                  }
                  test()
              }
-@@ -395,18 +458,6 @@ private fun LookTiles() {
+@@ -395,20 +473,17 @@ private fun LookTiles() {
                  test()
              }
          }
@@ -14358,8 +14632,19 @@ index 2f822ad..fb2b62c 100644
 -        }
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
++        // "Sıkı örtü": yalnız TV/OBS'te Örtsün seçiliyken etkili (OverlayCover.tightCoverShown).
++        val placement = remember(version) { settings.tvPlacement }
++        if (OverlayCover.tightCoverShown(placement)) {
++            var tight by remember { mutableStateOf(settings.tightCover) }
++            SwitchRow(stringResource(R.string.ss_tight_cover), stringResource(R.string.ss_tight_cover_note), tight) {
++                tight = it
++                settings.tightCover = it
++            }
++        }
      }
-@@ -420,7 +471,7 @@ private fun LookTiles() {
+     Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+         SectionTitle(stringResource(R.string.set_character_name))
+@@ -420,7 +495,7 @@ private fun LookTiles() {
          val mode = remember(version) { settings.nameColorChoice }
          SettingUnit(stringResource(R.string.ss_name_color), if (mode == NameColorMode.TEXT) stringResource(R.string.set_name_same_note) else null) {
              val modes = listOf(NameColorMode.TEXT, NameColorMode.SINGLE, NameColorMode.SPEAKER, NameColorMode.LINE)
@@ -14368,7 +14653,7 @@ index 2f822ad..fb2b62c 100644
                  stringResource(R.string.set_name_line)), modes.indexOf(mode)) { index ->
                  val chosen = modes[index]
                  look.change { setNameColorChoice(chosen) }
-@@ -444,7 +495,7 @@ private fun LookTiles() {
+@@ -444,7 +519,7 @@ private fun LookTiles() {
  
  /** Türkçenin Yeri (yalnız TV ve OBS): Örtsün, Üstünde, Altında, Sabit; Sabit'te ekrandaki yükseklik (iPhone ile aynı). */
  @Composable
@@ -14377,7 +14662,7 @@ index 2f822ad..fb2b62c 100644
      val context = LocalContext.current
      val settings = Services.settings
      var placement by remember { mutableStateOf(settings.tvPlacement) }
-@@ -458,11 +509,12 @@ private fun PlacementTile() {
+@@ -458,19 +533,12 @@ private fun PlacementTile() {
              SubtitlePlacement.FIXED -> R.string.ss_placement_fixed_note
          })) {
              Caption(stringResource(R.string.ss_placement_note))
@@ -14387,11 +14672,19 @@ index 2f822ad..fb2b62c 100644
                  placements.indexOf(placement).coerceAtLeast(0)) {
                  placement = placements[it]
                  settings.tvPlacement = placement
+-            }
+-        }
+-        // "Sıkı örtü": yalnız Örtsün'de görünür (OverlayCover.tightCoverShown; Mac, iPhone ve Windows ile aynı).
+-        if (OverlayCover.tightCoverShown(placement)) {
+-            var tight by remember { mutableStateOf(settings.tightCover) }
+-            SwitchRow(stringResource(R.string.ss_tight_cover), stringResource(R.string.ss_tight_cover_note), tight) {
+-                tight = it
+-                settings.tightCover = it
 +                changed()
              }
          }
-         // "Sıkı örtü": yalnız Örtsün'de görünür (OverlayCover.tightCoverShown; Mac, iPhone ve Windows ile aynı).
-@@ -484,11 +536,12 @@ private fun PlacementTile() {
+         if (placement == SubtitlePlacement.FIXED) {
+@@ -484,11 +552,12 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
@@ -14405,7 +14698,7 @@ index 2f822ad..fb2b62c 100644
      // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
      SecondaryButton(stringResource(R.string.set_reset_areas)) {
          settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
-@@ -496,8 +549,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -496,8 +565,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      }
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
@@ -14420,7 +14713,7 @@ index 2f822ad..fb2b62c 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
-@@ -525,25 +582,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -525,25 +598,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
              // Okuma alanı Tam ekranken otomatik ekran yazısı çalışmaz (TranslationService.offerScreenText; #1385).
              if (screenText != ScreenTextChoice.OFF && fullScreen) Caption(stringResource(R.string.ss_st_full_note), Tokens.Color.accentText)
          }
@@ -14448,7 +14741,7 @@ index 2f822ad..fb2b62c 100644
      }
  }
  
-@@ -568,7 +612,7 @@ private class LookState(val settings: AppSettings) {
+@@ -568,7 +628,7 @@ private class LookState(val settings: AppSettings) {
  
  /** TV önizlemesi: oyun sahnesi üstünde altyazı kutuları, ayarların renk ve boyuyla (Mac SubtitlePreviewBox gibi). */
  @Composable
@@ -14457,7 +14750,7 @@ index 2f822ad..fb2b62c 100644
      val settings = Services.settings
      val style = remember(version) { settings.style }
      val showNames = remember(version) { settings.showSpeakerNames }
-@@ -578,7 +622,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -578,7 +638,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
      val plate = color(style.backgroundColor) ?: Color.Black
      // Perde önizlemesi: sıcak oyun sahnesi, 16:9, 20 köşe, ekran çerçevesi (tasarim.json screenFrame).
      val shape = RoundedCornerShape(Tokens.Radius.preview)
@@ -14466,7 +14759,7 @@ index 2f822ad..fb2b62c 100644
      PerdeScene()
      Column(
          Modifier.fillMaxSize().padding(Tokens.Space.gap),
-@@ -608,24 +652,55 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -608,24 +668,55 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
      }
  }
  
@@ -14538,7 +14831,7 @@ index 2f822ad..fb2b62c 100644
              }
          }
      }
-@@ -633,7 +708,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -633,7 +724,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -14547,7 +14840,7 @@ index 2f822ad..fb2b62c 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -658,7 +733,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -658,7 +749,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -14558,7 +14851,7 @@ index 2f822ad..fb2b62c 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -667,6 +744,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -667,6 +760,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -14568,7 +14861,7 @@ index 2f822ad..fb2b62c 100644
      Text(stringResource(if (keys.isEmpty()) R.string.set_characters_empty else R.string.set_characters_more),
          style = Tokens.Type.caption, color = Tokens.Color.secondary)
  }
-@@ -842,7 +922,7 @@ private fun ObsAddress() {
+@@ -842,7 +938,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -14577,7 +14870,7 @@ index 2f822ad..fb2b62c 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -1067,6 +1147,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1067,6 +1163,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var appearance by remember { mutableStateOf(settings.appearance) }
      var notifyDisconnect by remember { mutableStateOf(settings.notifyDisconnect) }
      var notifyPacks by remember { mutableStateOf(settings.notifyNewPacks) }
@@ -14585,7 +14878,7 @@ index 2f822ad..fb2b62c 100644
      var backgroundPip by remember { mutableStateOf(settings.backgroundPip) }
      var screenOn by remember { mutableStateOf(settings.keepScreenOn) }
      var pool by remember { mutableStateOf(settings.sharePool) }
-@@ -1074,6 +1155,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1074,6 +1171,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -14597,7 +14890,7 @@ index 2f822ad..fb2b62c 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1094,9 +1180,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1094,9 +1196,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      // Bildirimler, arka planda sürdürme ve ekranı açık tutma telefona özgü (masaüstü uygulaması arka planda zaten sürer).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
@@ -14615,7 +14908,7 @@ index 2f822ad..fb2b62c 100644
          }
          SwitchRow(stringResource(R.string.settings_background_pip), stringResource(R.string.settings_background_pip_short), backgroundPip) {
              backgroundPip = it; settings.backgroundPip = it
-@@ -1106,6 +1198,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1106,6 +1214,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              screenOn = it; settings.keepScreenOn = it
          }
      }
@@ -14623,7 +14916,7 @@ index 2f822ad..fb2b62c 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -1129,6 +1222,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1129,6 +1238,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -16188,7 +16481,7 @@ index 0000000..7a5cb02
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
-index 3ef7b2e..625d5bc 100644
+index 3ef7b2e..17bdf9b 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 @@ -107,7 +107,7 @@ object Tokens {
@@ -16299,23 +16592,6 @@ index 3ef7b2e..625d5bc 100644
          kind == ButtonKind.PRIMARY -> Modifier
              .shadow(if (active) 10.dp else 0.dp, shape, ambientColor = c.accentGlow, spotColor = c.accentGlow)
              .background(Brush.verticalGradient(listOf(if (pressed) c.accent else c.accentHi, c.accent)), shape)
-@@ -738,6 +746,7 @@ fun ScreenScaffold(
-     bottom: (@Composable ColumnScope.() -> Unit)? = null,
-     scroll: Boolean = true,
-     ambient: Boolean = LocalAmbient.current,
-+    scrollKey: Any? = null,
-     content: @Composable ColumnScope.() -> Unit,
- ) {
-     val density = LocalDensity.current
-@@ -754,6 +763,8 @@ fun ScreenScaffold(
-     CompositionLocalProvider(LocalHaze provides haze, LocalAmbient provides ambient) {
-         ScreenBackground(ambient) {
-             val state = rememberScrollState()
-+            // Sekme değişince sayfa baştan başlar.
-+            androidx.compose.runtime.LaunchedEffect(scrollKey) { if (scrollKey != null) state.scrollTo(0) }
-             // Çubuklar önce ölçülür, içerik onların yüksekliğini iç boşluk olarak alır (Scaffold gibi): ilk karede de içerik
-             // başlığın altında başlar, sonradan kaymaz. Çizim sırası içerik, sonra çubuklar (içerik altlarından kayar).
-             SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallFlow.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallFlow.kt
 new file mode 100644
 index 0000000..747e5ce
@@ -48541,7 +48817,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e5..09782bf 100644
+index 06343e5..a9454f5 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -3,7 +3,7 @@
@@ -48996,7 +49272,16 @@ index 06343e5..09782bf 100644
      <string name="set_opening_on_tv">Opening on the TV…</string>
      <string name="set_pairing_waiting">Pairing… Approve the request in the window that opens.</string>
      <string name="set_tv_open_failed">The TV app did not connect. Make sure the TV is on and on the same network, then try again.</string>
-@@ -873,7 +891,7 @@
+@@ -870,10 +888,16 @@
+     <string name="set_lang_de">German</string>
+     <string name="set_lang_fr">French</string>
+     <string name="set_lang_es">Spanish</string>
++    <string name="set_lang_it">Italian</string>
++    <string name="set_lang_ko">Korean</string>
++    <string name="set_lang_zh">Chinese</string>
++    <string name="set_lang_tr">Turkish</string>
++    <string name="set_lang_auto">Auto detect</string>
++    <string name="set_lang_auto_note">Recognizes English, Italian, German, French and Spanish line by line. Language files download on first use. Very short lines count as English.</string>
      <string name="set_language_note">Online engines only translate English games. Other game languages use the free translation.</string>
      <string name="hdmi_step">TV input</string>
      <string name="hdmi_title">Which TV Input Is the PS5 Plugged Into?</string>
@@ -49005,7 +49290,7 @@ index 06343e5..09782bf 100644
      <string name="hdmi_auto">I Don\'t Know, Try Them in Turn</string>
      <string name="hdmi_auto_note">We open the inputs one by one; you confirm when you see the picture.</string>
      <string name="hdmi_how">How Do I Tell?</string>
-@@ -1014,7 +1032,7 @@
+@@ -1014,7 +1038,7 @@
      <string name="ss_privacy">Privacy</string>
      <string name="ss_data_privacy">Data and Privacy</string>
      <string name="ss_setup_again">Set Up Again</string>
@@ -49014,7 +49299,7 @@ index 06343e5..09782bf 100644
      <string name="ss_restore_advanced">Restore Advanced Defaults</string>
      <string name="ss_restore_advanced_note">The wait times and reading settings go back to their defaults; everything else stays as it is.</string>
      <string name="ss_beside_note">Menu text stays where it is and the Turkish is written next to it.</string>
-@@ -1028,13 +1046,13 @@
+@@ -1028,13 +1052,13 @@
      <string name="ss_placement_above_note">The Turkish line sits just above the English subtitle.</string>
      <string name="ss_placement_below_note">The Turkish line sits just below the English subtitle.</string>
      <string name="ss_placement_fixed_note">The Turkish line always stays at the height you choose.</string>
@@ -49032,7 +49317,7 @@ index 06343e5..09782bf 100644
      <string name="ss_other_engine">Other Engine</string>
      <string name="ss_other_engine_note">OpenAI, Claude or DeepSeek with your own key.</string>
      <string name="ss_placement_note">On the TV and in OBS: where the Turkish line sits next to the English subtitle.</string>
-@@ -1042,5 +1060,13 @@
+@@ -1042,5 +1066,13 @@
      <string name="dim_screen_hint">Tap to wake</string>
      <string name="ss_screen">Screen</string>
      <string name="set_dim_on_start">Dim the Screen When Translation Starts</string>
@@ -49048,7 +49333,7 @@ index 06343e5..09782bf 100644
 +    <string name="st_assistant_hint">Gemini key and AI helper</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb..dcfc2a2 100644
+index 74a8fbb..c48bf28 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -3,7 +3,7 @@
@@ -49520,7 +49805,16 @@ index 74a8fbb..dcfc2a2 100644
      <string name="set_opening_on_tv">TV\'de açılıyor…</string>
      <string name="set_pairing_waiting">Eşleştiriliyor… Açılan pencerede isteği onaylayın.</string>
      <string name="set_tv_open_failed">TV uygulaması bağlanmadı. TV\'nin açık ve aynı ağda olduğundan emin olup yeniden deneyin.</string>
-@@ -882,7 +900,7 @@
+@@ -879,10 +897,16 @@
+     <string name="set_lang_de">Almanca</string>
+     <string name="set_lang_fr">Fransızca</string>
+     <string name="set_lang_es">İspanyolca</string>
++    <string name="set_lang_it">İtalyanca</string>
++    <string name="set_lang_ko">Korece</string>
++    <string name="set_lang_zh">Çince</string>
++    <string name="set_lang_tr">Türkçe</string>
++    <string name="set_lang_auto">Otomatik algıla</string>
++    <string name="set_lang_auto_note">İngilizce, İtalyanca, Almanca, Fransızca ve İspanyolcayı satır satır tanır. İlk açılışta dil dosyaları iner (internet gerekir). Çok kısa satırlar İngilizce sayılır.</string>
      <string name="set_language_note">Çevrimiçi motorlar yalnız İngilizce oyunları çevirir. Başka oyun dillerinde ücretsiz çeviri kullanılır.</string>
      <string name="hdmi_step">TV girişi</string>
      <string name="hdmi_title">PS5 TV\'nin Hangi Girişine Takılı?</string>
@@ -49529,7 +49823,7 @@ index 74a8fbb..dcfc2a2 100644
      <string name="hdmi_auto">Bilmiyorum, Sırayla Dene</string>
      <string name="hdmi_auto_note">Girişleri tek tek açarız, görüntüyü görünce onaylarsınız.</string>
      <string name="hdmi_how">Nereden Anlarım?</string>
-@@ -1024,7 +1042,7 @@
+@@ -1024,7 +1048,7 @@
      <string name="ss_privacy">Gizlilik</string>
      <string name="ss_data_privacy">Veri ve Gizlilik</string>
      <string name="ss_setup_again">Yeniden Kur</string>
@@ -49538,7 +49832,7 @@ index 74a8fbb..dcfc2a2 100644
      <string name="ss_restore_advanced">Gelişmiş Ayarları Varsayılana Döndür</string>
      <string name="ss_restore_advanced_note">Bekleme süreleri ve okuma ayarları varsayılana döner; öteki ayarlar olduğu gibi kalır.</string>
      <string name="ss_beside_note">Menü yazısı yerinde kalır, Türkçesi yanına yazılır.</string>
-@@ -1038,13 +1056,13 @@
+@@ -1038,13 +1062,13 @@
      <string name="ss_placement_above_note">Türkçe satır İngilizce altyazının hemen üstünde durur.</string>
      <string name="ss_placement_below_note">Türkçe satır İngilizce altyazının hemen altında durur.</string>
      <string name="ss_placement_fixed_note">Türkçe satır hep seçtiğiniz yükseklikte durur.</string>
@@ -49556,7 +49850,7 @@ index 74a8fbb..dcfc2a2 100644
      <string name="ss_other_engine">Diğer Motor</string>
      <string name="ss_other_engine_note">Kendi anahtarınızla OpenAI, Claude ya da DeepSeek.</string>
      <string name="ss_placement_note">TV\'de ve OBS\'te Türkçe satırın İngilizce altyazıya göre yeri.</string>
-@@ -1052,5 +1070,13 @@
+@@ -1052,5 +1076,13 @@
      <string name="dim_screen_hint">Dokununca açılır</string>
      <string name="ss_screen">Ekran</string>
      <string name="set_dim_on_start">Çeviri Başlayınca Ekranı Karart</string>
