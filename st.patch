@@ -14076,10 +14076,28 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..e12ad62 100644
+index 2f822ad..fb2b62c 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
+@@ -8,14 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+ import androidx.compose.foundation.background
++import androidx.compose.ui.layout.onSizeChanged
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.horizontalScroll
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.border
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+-import androidx.compose.foundation.layout.FlowRow
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.aspectRatio
+@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
  import androidx.compose.material3.Text
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.LaunchedEffect
@@ -14087,7 +14105,7 @@ index 2f822ad..e12ad62 100644
  import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -103,18 +104,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+@@ -103,18 +105,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
      SUBTITLES(R.string.ss_subtitles, R.string.ss_subtitles_hint),
      READING(R.string.ss_reading, R.string.ss_reading_hint),
      DEVICES(R.string.ss_devices, R.string.ss_devices_hint),
@@ -14115,7 +14133,7 @@ index 2f822ad..e12ad62 100644
              DEVICES -> SettingsGroup.DEVICES
              APP -> SettingsGroup.APP
              ADVANCED -> SettingsGroup.ADVANCED
-@@ -152,6 +159,7 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+@@ -152,17 +160,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
  class SettingsActions(
      val onPacks: () -> Unit = {}, val onTarget: () -> Unit = {}, val onPairing: () -> Unit = {}, val onTvInstall: () -> Unit = {},
      val onPlatform: () -> Unit = {}, val onDemo: () -> Unit = {}, val onPsn: () -> Unit = {}, val onSetupAgain: () -> Unit = {},
@@ -14123,15 +14141,25 @@ index 2f822ad..e12ad62 100644
  )
  
  /** Bir sayfanın içeriği: başlıkta sayfanın adı, geri üst sayfaya (bölüm listesine) döner. */
-@@ -163,6 +171,7 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
-             SettingsPageId.SUBTITLES -> SubtitlesPage(onOpen)
+ @Composable
+ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPageId) -> Unit, actions: SettingsActions) {
++    // Altyazı sayfasının sekmeleri ve önizlemesi üstte sabit durduğu için kendi iskeleti var.
++    if (page == SettingsPageId.SUBTITLES) {
++        SubtitlesPage(stringResource(page.title), onBack, onOpen)
++        return
++    }
+     ScreenScaffold(top = { TopBar(stringResource(page.title), onBack = onBack) }) {
+         when (page) {
+             SettingsPageId.TRANSLATION -> TranslationPage(onOpen, actions)
+-            SettingsPageId.SUBTITLES -> SubtitlesPage(onOpen)
++            SettingsPageId.SUBTITLES -> {}
              SettingsPageId.READING -> ReadingPage(onOpen)
              SettingsPageId.DEVICES -> DevicesPage(actions)
 +            SettingsPageId.ASSISTANT -> AssistantSettingsPage()
              SettingsPageId.APP -> AppPage(onOpen, actions)
              SettingsPageId.ADVANCED -> AdvancedPage()
              SettingsPageId.DUBBING -> DubbingTile()
-@@ -171,6 +180,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
+@@ -171,6 +186,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
                  AreaProfileTile()
                  GameProfilesTile()
              }
@@ -14142,7 +14170,7 @@ index 2f822ad..e12ad62 100644
          }
      }
  }
-@@ -243,7 +256,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -243,7 +262,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
              stringResource(if (engine != EngineChoice.FREE) R.string.set_language_note else R.string.ss_translated_into),
              extraNote = if (language != "en") stringResource(R.string.ss_packs_english_only) else null) {
              val languages = AppSettings.GAME_LANGUAGES
@@ -14151,7 +14179,7 @@ index 2f822ad..e12ad62 100644
                  "ja" -> R.string.set_lang_ja
                  "de" -> R.string.set_lang_de
                  "fr" -> R.string.set_lang_fr
-@@ -273,7 +286,10 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -273,44 +292,69 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
      }
      Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
          SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
@@ -14163,18 +14191,107 @@ index 2f822ad..e12ad62 100644
      }
  }
  
-@@ -309,8 +325,10 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+ // MARK: Altyazı
+ 
++/** Altyazı: Görünüm, Yerleşim ve Menü sekmeleri; ilk ikisinde önizleme üstte sabit. */
+ @Composable
+-private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+-    val context = LocalContext.current
++private fun SubtitlesPage(title: String, onBack: () -> Unit, onOpen: (SettingsPageId) -> Unit) {
+     val settings = Services.settings
+     var target by remember { mutableStateOf(settings.target) }
+-    // Altyazının nerede gösterileceği tek yerde (eski Çıkış Ekranları sekmesi, Profil › Altyazı hedefi; iPhone ile aynı).
+-    Tile(Modifier.fillMaxWidth()) {
+-        SectionTitle(stringResource(R.string.ss_show_on))
+-        listOf(SubtitleTarget.TV, SubtitleTarget.PHONE, SubtitleTarget.BOTH, SubtitleTarget.OBS).forEach { option ->
+-            Tile(Modifier.fillMaxWidth(), style = if (option == target) TileStyle.ACTIVE else TileStyle.NORMAL,
+-                onClick = { target = option; settings.target = option }) {
+-                Text(stringResource(when (option) {
+-                    SubtitleTarget.TV -> R.string.set_out_tv
+-                    SubtitleTarget.PHONE -> R.string.ss_this_phone
+-                    SubtitleTarget.BOTH -> R.string.set_out_both
+-                    SubtitleTarget.OBS -> R.string.ss_stream_only
+-                }), style = Tokens.Type.headline, color = Tokens.Color.text)
+-                Caption(stringResource(when (option) {
+-                    SubtitleTarget.TV -> R.string.set_out_tv_note
+-                    SubtitleTarget.PHONE -> R.string.set_out_phone_note
+-                    SubtitleTarget.BOTH -> R.string.set_out_both_note
+-                    SubtitleTarget.OBS -> R.string.set_out_obs_note
+-                }))
++    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
++    val look = remember { LookState(settings) }
++    // Kısa ekranda (yatay telefon) sabit önizleme ayarlara yer bırakmaz; o zaman sayfayla birlikte kayar.
++    val pinned = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600
++    ScreenScaffold(scrollKey = tab, top = {
++        TopBar(title, onBack = onBack)
++        Segmented(listOf("Görünüm", "Yerleşim", "Menü"), tab) { tab = it }
++        if (pinned && tab != 2) Box(Modifier.padding(top = Tokens.Space.inline, bottom = Tokens.Space.hair)) {
++            SubtitlePreview(lines = 2, version = look.version, ratio = 2.1f)
++        }
++    }) {
++        StCalibrationNote()
++        if (!pinned && tab != 2) SubtitlePreview(lines = 3, version = look.version)
++        when (tab) {
++            0 -> LookTiles(look)
++            1 -> {
++                TargetTile(target, onOpen) { target = it; settings.target = it }
++                if (target.usesPlacement) PlacementTile { look.version++ }
++                StWaitTimes()
+             }
++            else -> StMenuSubtitles { onOpen(SettingsPageId.READING) }
+         }
++        if (tab != 2) TestSubtitleTile(target)
++    }
++}
++
++/** Altyazının nerede gösterileceği: tek satırda dört seçim, altında seçilenin açıklaması. */
++@Composable
++private fun TargetTile(target: SubtitleTarget, onOpen: (SettingsPageId) -> Unit, pick: (SubtitleTarget) -> Unit) {
++    val options = listOf(SubtitleTarget.TV, SubtitleTarget.PHONE, SubtitleTarget.BOTH, SubtitleTarget.OBS)
++    Tile(Modifier.fillMaxWidth()) {
++        SectionTitle(stringResource(R.string.ss_show_on))
++        Segmented(listOf("TV", "Telefon", "İkisi", "OBS"), options.indexOf(target)) { pick(options[it]) }
++        Caption(stringResource(when (target) {
++            SubtitleTarget.TV -> R.string.set_out_tv_note
++            SubtitleTarget.PHONE -> R.string.set_out_phone_note
++            SubtitleTarget.BOTH -> R.string.set_out_both_note
++            SubtitleTarget.OBS -> R.string.set_out_obs_note
++        }))
+         // OBS adresi Cihazlar › Yayın (OBS)'ta; seçilince oraya giden satır.
+         if (target == SubtitleTarget.OBS) SettingsLinkRow(stringResource(R.string.ss_obs), stringResource(R.string.ss_obs_note)) {
              onOpen(SettingsPageId.DEVICES)
          }
      }
-+    StCalibrationNote()
-     LookTiles()
-     if (target.usesPlacement) PlacementTile()
-+    StSubtitleExtras { onOpen(SettingsPageId.READING) }
+-    LookTiles()
+-    if (target.usesPlacement) PlacementTile()
++}
++
++@Composable
++private fun TestSubtitleTile(target: SubtitleTarget) {
++    val context = LocalContext.current
      Tile(Modifier.fillMaxWidth()) {
          var sent by remember { mutableStateOf(false) }
          var testNote by remember { mutableStateOf<String?>(null) }
-@@ -357,18 +375,39 @@ private fun LookTiles() {
+@@ -335,17 +379,15 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+  * adı göster ve ad rengi. Her değişiklik kaydedilir ve TV'ye gider.
+  */
+ @Composable
+-private fun LookTiles() {
++private fun LookTiles(look: LookState) {
+     val context = LocalContext.current
+     val settings = Services.settings
+-    val look = remember { LookState(settings) }
+     val version = look.version
+     val style = remember(version) { settings.style }
+     fun test() { TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text)) }
+     Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
+         Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
+             SectionTitle(stringResource(R.string.ss_look))
+-            SubtitlePreview(lines = 3, version = version)
+             AnimatedVisibility(SubtitlePalette.lowContrast(style), enter = fadeIn(), exit = fadeOut()) {
+                 Caption(stringResource(R.string.set_low_contrast), Tokens.Color.danger)
+             }
+@@ -357,18 +399,39 @@ private fun LookTiles() {
              look.change { fontSize = SubtitlePalette.fontSize(value.toInt()) }
          }, valueRange = 16f..50f, steps = 33, ends = "16" to "50", note = stringResource(R.string.ss_text_size_note),
              onValueChangeFinished = { test() })
@@ -14211,7 +14328,7 @@ index 2f822ad..e12ad62 100644
 +        }
 +        // GTA 6 kalibrasyonundaki renklerin aynısı.
 +        SettingUnit(stringResource(R.string.set_background_color)) {
-+            BoxColors(backgroundSelected ?: "") { hex ->
++            BoxColors(backgroundSelected ?: "", none = "Yok (zeminsiz)") { hex ->
                  look.change {
 -                    val hex = swatch.hex
 -                    if (hex != null) {
@@ -14223,7 +14340,7 @@ index 2f822ad..e12ad62 100644
                  }
                  test()
              }
-@@ -395,18 +434,6 @@ private fun LookTiles() {
+@@ -395,18 +458,6 @@ private fun LookTiles() {
                  test()
              }
          }
@@ -14242,7 +14359,39 @@ index 2f822ad..e12ad62 100644
          var bold by remember { mutableStateOf(settings.bold) }
          SwitchRow(stringResource(R.string.ss_bold), stringResource(R.string.ss_bold_note), bold) { bold = it; look.change { this.bold = it } }
      }
-@@ -484,11 +511,12 @@ private fun PlacementTile() {
+@@ -420,7 +471,7 @@ private fun LookTiles() {
+         val mode = remember(version) { settings.nameColorChoice }
+         SettingUnit(stringResource(R.string.ss_name_color), if (mode == NameColorMode.TEXT) stringResource(R.string.set_name_same_note) else null) {
+             val modes = listOf(NameColorMode.TEXT, NameColorMode.SINGLE, NameColorMode.SPEAKER, NameColorMode.LINE)
+-            Segmented(listOf(stringResource(R.string.set_name_same), stringResource(R.string.set_name_single), stringResource(R.string.set_name_speaker),
++            PairedChoice(listOf(stringResource(R.string.set_name_same), stringResource(R.string.set_name_single), stringResource(R.string.set_name_speaker),
+                 stringResource(R.string.set_name_line)), modes.indexOf(mode)) { index ->
+                 val chosen = modes[index]
+                 look.change { setNameColorChoice(chosen) }
+@@ -444,7 +495,7 @@ private fun LookTiles() {
+ 
+ /** Türkçenin Yeri (yalnız TV ve OBS): Örtsün, Üstünde, Altında, Sabit; Sabit'te ekrandaki yükseklik (iPhone ile aynı). */
+ @Composable
+-private fun PlacementTile() {
++private fun PlacementTile(changed: () -> Unit) {
+     val context = LocalContext.current
+     val settings = Services.settings
+     var placement by remember { mutableStateOf(settings.tvPlacement) }
+@@ -458,11 +509,12 @@ private fun PlacementTile() {
+             SubtitlePlacement.FIXED -> R.string.ss_placement_fixed_note
+         })) {
+             Caption(stringResource(R.string.ss_placement_note))
+-            Segmented(listOf(stringResource(R.string.settings_placement_cover), stringResource(R.string.settings_placement_above),
++            PairedChoice(listOf(stringResource(R.string.settings_placement_cover), stringResource(R.string.settings_placement_above),
+                 stringResource(R.string.settings_placement_below), stringResource(R.string.settings_placement_fixed)),
+                 placements.indexOf(placement).coerceAtLeast(0)) {
+                 placement = placements[it]
+                 settings.tvPlacement = placement
++                changed()
+             }
+         }
+         // "Sıkı örtü": yalnız Örtsün'de görünür (OverlayCover.tightCoverShown; Mac, iPhone ve Windows ile aynı).
+@@ -484,11 +536,12 @@ private fun PlacementTile() {
  
  // MARK: Okuma
  
@@ -14256,7 +14405,7 @@ index 2f822ad..e12ad62 100644
      // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
      SecondaryButton(stringResource(R.string.set_reset_areas)) {
          settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
-@@ -496,8 +524,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -496,8 +549,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      }
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
@@ -14271,7 +14420,7 @@ index 2f822ad..e12ad62 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
-@@ -525,25 +557,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -525,25 +582,12 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
              // Okuma alanı Tam ekranken otomatik ekran yazısı çalışmaz (TranslationService.offerScreenText; #1385).
              if (screenText != ScreenTextChoice.OFF && fullScreen) Caption(stringResource(R.string.ss_st_full_note), Tokens.Color.accentText)
          }
@@ -14299,16 +14448,97 @@ index 2f822ad..e12ad62 100644
      }
  }
  
-@@ -611,7 +630,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -568,7 +612,7 @@ private class LookState(val settings: AppSettings) {
+ 
+ /** TV önizlemesi: oyun sahnesi üstünde altyazı kutuları, ayarların renk ve boyuyla (Mac SubtitlePreviewBox gibi). */
+ @Composable
+-private fun SubtitlePreview(lines: Int, version: Int = 0) {
++private fun SubtitlePreview(lines: Int, version: Int = 0, ratio: Float = 16f / 9f) {
+     val settings = Services.settings
+     val style = remember(version) { settings.style }
+     val showNames = remember(version) { settings.showSpeakerNames }
+@@ -578,7 +622,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+     val plate = color(style.backgroundColor) ?: Color.Black
+     // Perde önizlemesi: sıcak oyun sahnesi, 16:9, 20 köşe, ekran çerçevesi (tasarim.json screenFrame).
+     val shape = RoundedCornerShape(Tokens.Radius.preview)
+-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).border(4.dp, Tokens.Color.screenFrame, shape)) {
++    Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(shape).border(4.dp, Tokens.Color.screenFrame, shape)) {
+     PerdeScene()
+     Column(
+         Modifier.fillMaxSize().padding(Tokens.Space.gap),
+@@ -608,24 +652,55 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+     }
+ }
+ 
++/**
++ * Tek satırlık, yana kayan seçim şeridi. Sağ kenarda yarım yuvarlak görünür (kaydırılabildiği anlaşılsın); seçili olan
++ * kendiliğinden görünür yere gelir.
++ */
++@Composable
++internal fun ColorStrip(count: Int, selected: Int, item: @Composable (Int) -> Unit) {
++    var width by remember { androidx.compose.runtime.mutableIntStateOf(0) }
++    val state = androidx.compose.foundation.rememberScrollState()
++    val density = androidx.compose.ui.platform.LocalDensity.current
++    val touch = with(density) { Tokens.Control.touch.toPx() }
++    // Sığan tam yuvarlak sayısı + yarım; hepsi sığıyorsa normal aralık.
++    val whole = ((width / touch) - 0.5f).toInt().coerceAtLeast(1)
++    val cell = if (width > 0 && count * touch > width) width / (whole + 0.5f) else touch
++    LaunchedEffect(selected, cell, width) {
++        if (selected >= 0 && width > 0) state.animateScrollTo((selected * cell - (width - cell) / 2).toInt().coerceAtLeast(0))
++    }
++    Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.horizontalScroll(state)) {
++        repeat(count) { index ->
++            Box(Modifier.width(with(density) { cell.toDp() }), contentAlignment = Alignment.Center) { item(index) }
++        }
++    }
++}
++
++/** Dört seçenek iki satırda: adlar kesilmez. */
++@Composable
++private fun PairedChoice(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
++    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
++        options.chunked(2).forEachIndexed { row, pair ->
++            Segmented(pair, if (selected >= 0 && selected / 2 == row) selected % 2 else -1) { onSelect(row * 2 + it) }
++        }
++    }
++}
++
  /** Renk yuvarlakları: seçiliyken sarı halka; "Zeminsiz" çizgili. Ekran okuyucu rengin adını okur. */
- @OptIn(ExperimentalLayoutApi::class)
+-@OptIn(ExperimentalLayoutApi::class)
  @Composable
 -private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?, size: Int = 32, pick: (SubtitlePalette.Swatch) -> Unit) {
+-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
+-        swatches.forEach { swatch ->
+-            val on = swatch.hex == selected
+-            val label = swatchName(swatch.name)
+-            Box(Modifier.size(Tokens.Control.touch).clip(CircleShape)
+-                .selectable(selected = on, role = Role.RadioButton) { pick(swatch) }
+-                .semantics { contentDescription = label },
+-                contentAlignment = Alignment.Center) {
+-                if (on) Box(Modifier.size((size + 10).dp).border(2.dp, Tokens.Color.accent, CircleShape))
+-                val fill = color(swatch.hex)
+-                Box(Modifier.size(size.dp).clip(CircleShape).background(fill ?: Tokens.Color.surface2)
+-                    .border(1.dp, Tokens.Color.borderStrong, CircleShape), contentAlignment = Alignment.Center) {
+-                    if (fill == null) Box(Modifier.size(width = (size * 1.2).dp, height = 2.dp).background(Tokens.Color.danger))
+-                }
 +internal fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?, size: Int = 32, pick: (SubtitlePalette.Swatch) -> Unit) {
-     FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-         swatches.forEach { swatch ->
-             val on = swatch.hex == selected
-@@ -633,7 +652,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
++    ColorStrip(swatches.size, swatches.indexOfFirst { it.hex == selected }) { index ->
++        val swatch = swatches[index]
++        val on = swatch.hex == selected
++        val label = swatchName(swatch.name)
++        Box(Modifier.size(Tokens.Control.touch).clip(CircleShape)
++            .selectable(selected = on, role = Role.RadioButton) { pick(swatch) }
++            .semantics { contentDescription = label },
++            contentAlignment = Alignment.Center) {
++            if (on) Box(Modifier.size((size + 10).dp).border(2.dp, Tokens.Color.accent, CircleShape))
++            val fill = color(swatch.hex)
++            Box(Modifier.size(size.dp).clip(CircleShape).background(fill ?: Tokens.Color.surface2)
++                .border(1.dp, Tokens.Color.borderStrong, CircleShape), contentAlignment = Alignment.Center) {
++                if (fill == null) Box(Modifier.size(width = (size * 1.2).dp, height = 2.dp).background(Tokens.Color.danger))
+             }
+         }
+     }
+@@ -633,7 +708,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -14317,7 +14547,7 @@ index 2f822ad..e12ad62 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -658,7 +677,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -658,7 +733,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -14328,7 +14558,7 @@ index 2f822ad..e12ad62 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -667,6 +688,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -667,6 +744,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -14338,7 +14568,7 @@ index 2f822ad..e12ad62 100644
      Text(stringResource(if (keys.isEmpty()) R.string.set_characters_empty else R.string.set_characters_more),
          style = Tokens.Type.caption, color = Tokens.Color.secondary)
  }
-@@ -842,7 +866,7 @@ private fun ObsAddress() {
+@@ -842,7 +922,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -14347,7 +14577,7 @@ index 2f822ad..e12ad62 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -1067,6 +1091,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1067,6 +1147,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var appearance by remember { mutableStateOf(settings.appearance) }
      var notifyDisconnect by remember { mutableStateOf(settings.notifyDisconnect) }
      var notifyPacks by remember { mutableStateOf(settings.notifyNewPacks) }
@@ -14355,7 +14585,7 @@ index 2f822ad..e12ad62 100644
      var backgroundPip by remember { mutableStateOf(settings.backgroundPip) }
      var screenOn by remember { mutableStateOf(settings.keepScreenOn) }
      var pool by remember { mutableStateOf(settings.sharePool) }
-@@ -1074,6 +1099,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1074,6 +1155,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -14367,7 +14597,7 @@ index 2f822ad..e12ad62 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1094,9 +1124,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1094,9 +1180,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      // Bildirimler, arka planda sürdürme ve ekranı açık tutma telefona özgü (masaüstü uygulaması arka planda zaten sürer).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
@@ -14385,7 +14615,7 @@ index 2f822ad..e12ad62 100644
          }
          SwitchRow(stringResource(R.string.settings_background_pip), stringResource(R.string.settings_background_pip_short), backgroundPip) {
              backgroundPip = it; settings.backgroundPip = it
-@@ -1106,6 +1142,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1106,6 +1198,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              screenOn = it; settings.keepScreenOn = it
          }
      }
@@ -14393,7 +14623,7 @@ index 2f822ad..e12ad62 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -1129,6 +1166,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1129,6 +1222,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -14407,10 +14637,10 @@ index 2f822ad..e12ad62 100644
      Tile(Modifier.fillMaxWidth()) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
 new file mode 100644
-index 0000000..805b560
+index 0000000..7d12423
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,358 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Altyazı sayfasının ek seçenekleri, Ayarlar › Asistan ve sıcaklık göstergesi.
 +package com.couchsubs.mobile.ui
@@ -14485,7 +14715,7 @@ index 0000000..805b560
 +}
 +
 +@Composable
-+internal fun StSubtitleExtras(onReading: () -> Unit) {
++internal fun StMenuSubtitles(onReading: () -> Unit) {
 +    val context = LocalContext.current
 +    val settings = Services.settings
 +    remember { StLookStore.load(context) }
@@ -14497,19 +14727,31 @@ index 0000000..805b560
 +        SectionTitle("Menü çevirisi")
 +        SettingsLinkRow("Hangi yazılar çevrilsin", "Ayarlar › Okuma", onClick = onReading)
 +        Text("Kutu arka plan rengi (GTA 6 modu dışında)", style = Tokens.Type.caption, color = Tokens.Color.secondary)
-+        BoxColors(color ?: "") { color = it; save() }
++        BoxColors(color ?: "", none = "oyunun kendi rengi") { color = it; save() }
 +        GhostButton(if (color == null) "Oyunun kendi rengi (seçili)" else "Oyunun kendi rengine dön") { color = null; save() }
 +        Text("Yazı boyutu", style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +        Segmented(listOf("Küçük", "Orta", "Büyük"), size) { size = it; save() }
 +        Text("Yazı hizası", style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +        Segmented(listOf("Oyundaki gibi", "Ortala"), if (centered) 1 else 0) { centered = it == 1; save() }
 +    }
++}
++
++/** Bekleme süreleri; tek dokunuşla önerilen değerlere dönülür. */
++@Composable
++internal fun StWaitTimes() {
++    val settings = Services.settings
 +    var misread by remember { mutableStateOf(settings.misreadWaitMs) }
 +    var partial by remember { mutableStateOf(settings.partialWaitMs) }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
 +        SectionTitle("Bekleme süreleri")
 +        WaitSlider("Bozuk okunan satır", "Önerilen: 0,8 sn.", misread) { misread = it; settings.misreadWaitMs = it }
 +        WaitSlider("Yarım okunan satır", "Önerilen: 0,3 sn.", partial) { partial = it; settings.partialWaitMs = it }
++        val misreadDefault = com.couchsubs.mobile.core.SubtitlePipeline.PACK_WAIT_MS
++        val partialDefault = com.couchsubs.mobile.core.SubtitlePipeline.CLEAN_WAIT_MS
++        if (misread != misreadDefault || partial != partialDefault) GhostButton("Önerilene dön") {
++            misread = misreadDefault; settings.misreadWaitMs = misreadDefault
++            partial = partialDefault; settings.partialWaitMs = partialDefault
++        }
 +    }
 +}
 +
@@ -14759,14 +15001,16 @@ index 0000000..805b560
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..86ff197
+index 0000000..010e7c2
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,539 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
 +
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.semantics.contentDescription
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.clickable
@@ -15066,29 +15310,28 @@ index 0000000..86ff197
 +)
 +
 +@Composable
-+internal fun BoxColors(picked: String, colors: List<Pair<String, String>> = boxColors, pick: (String) -> Unit) {
-+    colors.chunked(if (colors.size == 6) 6 else 5).forEach { row ->
-+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
-+            row.forEach { (_, hex) ->
-+                androidx.compose.foundation.layout.Box(
-+                    Modifier.weight(1f).clickable { pick(hex) }.padding(androidx.compose.ui.unit.Dp(4f)),
-+                    contentAlignment = androidx.compose.ui.Alignment.Center,
-+                ) {
-+                    val ring = if (hex == picked) Tokens.Color.accent else androidx.compose.ui.graphics.Color.Gray
-+                    androidx.compose.foundation.layout.Box(
-+                        Modifier.size(androidx.compose.ui.unit.Dp(if (hex == picked) 40f else 34f))
-+                            .background(ring, androidx.compose.foundation.shape.CircleShape)
-+                            .padding(androidx.compose.ui.unit.Dp(if (hex == picked) 3f else 1f))
-+                            .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex)),
-+                                androidx.compose.foundation.shape.CircleShape),
-+                    )
-+                }
-+            }
-+            repeat((if (colors.size == 6) 6 else 5) - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
++internal fun BoxColors(picked: String, colors: List<Pair<String, String>> = boxColors,
++                       none: String = "Otomatik (telefonun kendi rengi)", pick: (String) -> Unit) {
++    ColorStrip(colors.size, colors.indexOfFirst { it.second == picked }) { index ->
++        val (name, hex) = colors[index]
++        androidx.compose.foundation.layout.Box(
++            Modifier.size(Tokens.Control.touch)
++                .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { pick(hex) }
++                .semantics { contentDescription = name },
++            contentAlignment = androidx.compose.ui.Alignment.Center,
++        ) {
++            val ring = if (hex == picked) Tokens.Color.accent else androidx.compose.ui.graphics.Color.Gray
++            androidx.compose.foundation.layout.Box(
++                Modifier.size(androidx.compose.ui.unit.Dp(if (hex == picked) 40f else 34f))
++                    .background(ring, androidx.compose.foundation.shape.CircleShape)
++                    .padding(androidx.compose.ui.unit.Dp(if (hex == picked) 3f else 1f))
++                    .background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(hex)),
++                        androidx.compose.foundation.shape.CircleShape),
++            )
 +        }
 +    }
-+    Text("Seçili renk: " + (colors.firstOrNull { it.second == picked }?.first ?: "Otomatik (telefonun kendi rengi)"),
-+        style = Tokens.Type.caption, color = Tokens.Color.secondary)
++    val chosen = colors.firstOrNull { it.second == picked }?.first ?: if (picked.isEmpty()) none else "listede olmayan bir renk"
++    Text("Seçili renk: " + chosen, style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +}
 +
 +@Composable
@@ -15945,7 +16188,7 @@ index 0000000..7a5cb02
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
-index 3ef7b2e..17bdf9b 100644
+index 3ef7b2e..625d5bc 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 @@ -107,7 +107,7 @@ object Tokens {
@@ -16056,6 +16299,23 @@ index 3ef7b2e..17bdf9b 100644
          kind == ButtonKind.PRIMARY -> Modifier
              .shadow(if (active) 10.dp else 0.dp, shape, ambientColor = c.accentGlow, spotColor = c.accentGlow)
              .background(Brush.verticalGradient(listOf(if (pressed) c.accent else c.accentHi, c.accent)), shape)
+@@ -738,6 +746,7 @@ fun ScreenScaffold(
+     bottom: (@Composable ColumnScope.() -> Unit)? = null,
+     scroll: Boolean = true,
+     ambient: Boolean = LocalAmbient.current,
++    scrollKey: Any? = null,
+     content: @Composable ColumnScope.() -> Unit,
+ ) {
+     val density = LocalDensity.current
+@@ -754,6 +763,8 @@ fun ScreenScaffold(
+     CompositionLocalProvider(LocalHaze provides haze, LocalAmbient provides ambient) {
+         ScreenBackground(ambient) {
+             val state = rememberScrollState()
++            // Sekme değişince sayfa baştan başlar.
++            androidx.compose.runtime.LaunchedEffect(scrollKey) { if (scrollKey != null) state.scrollTo(0) }
+             // Çubuklar önce ölçülür, içerik onların yüksekliğini iç boşluk olarak alır (Scaffold gibi): ilk karede de içerik
+             // başlığın altında başlar, sonradan kaymaz. Çizim sırası içerik, sonra çubuklar (içerik altlarından kayar).
+             SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallFlow.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallFlow.kt
 new file mode 100644
 index 0000000..747e5ce
