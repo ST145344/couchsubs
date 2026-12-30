@@ -8631,13 +8631,15 @@ index 884e0ed..9247419 100644
          val body = trimmed.substring(match.range.last + 1).trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt
 new file mode 100644
-index 0000000..e56b6e2
+index 0000000..6c4f2c6
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,95 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: GTA 6 modu dışındaki menü ve ekran yazısı kutularının görünümü. Varsayılanda hiçbir şeyi değiştirmez.
 +package com.couchsubs.mobile.core
++
++import kotlin.math.abs
 +
 +object StLook {
 +    /** null: oyunun kendi rengi. */
@@ -8646,25 +8648,75 @@ index 0000000..e56b6e2
 +    @Volatile var size = 1
 +    @Volatile var centered = false
 +
++    /** Ayar her kaydedildiğinde artar: ekranda duran kutular yeni görünümle yeniden gönderilir. */
++    @Volatile var version = 0
++
++    private val factors = doubleArrayOf(0.85, 1.0, 1.18)
++
 +    fun apply(items: List<ScreenTranslation.Item>): List<ScreenTranslation.Item> {
 +        val color = color
-+        val factor = doubleArrayOf(0.85, 1.0, 1.18)[size.coerceIn(0, 2)]
++        val factor = factors[size.coerceIn(0, 2)]
 +        if (color == null && factor == 1.0 && !centered) return items
 +        return items.map { item ->
 +            // Oyun telefonu kendi ayarlarıyla çizilir.
-+            if (item.phone != null || item.panel != null) item else {
-+                var paint = item.paint
-+                if (paint != null && factor != 1.0) paint = paint.copy(pitch = paint.pitch * factor)
-+                if (paint != null && color != null) paint = paint.copy(background = color, background2 = null, direction = null, patterned = false)
++            if (item.phone != null || item.panel != null) item else style(item, color, factor)
++        }
++    }
++
++    private fun style(item: ScreenTranslation.Item, color: String?, factor: Double): ScreenTranslation.Item {
++        // TV yazı boyunu kutuya sığdırır: "Büyük"ün görünmesi için satır yüksekliğiyle birlikte kutu da büyür.
++        // "Küçük"te kutu küçülmez (İngilizce yazı altından görünmesin), yalnız yazı boyu küçülür.
++        val grow = maxOf(1.0, factor)
++        val align = if (centered) "center" else item.look?.align ?: "left"
++        fun scaled(box: TextBox): TextBox {
++            if (grow == 1.0) return box
++            val extraX = (box.right - box.left) * (grow - 1)
++            val extraY = (box.bottom - box.top) * (grow - 1) / 2
++            val before = when (align) { "right" -> extraX; "center" -> extraX / 2; else -> 0.0 }
++            return TextBox(
++                (box.left - before).coerceAtLeast(0.0), (box.top - extraY).coerceAtLeast(0.0),
++                (box.right + extraX - before).coerceAtMost(1.0), (box.bottom + extraY).coerceAtMost(1.0),
++            )
++        }
++        val box = scaled(item.box)
++        var paint = item.paint
++        if (paint != null) {
++            paint = paint.copy(pitch = paint.pitch * factor, cover = scaled(paint.cover), grow = paint.grow?.let(::scaled))
++            if (color != null) paint = paint.copy(background = color, background2 = null, direction = null, patterned = false)
++        }
++        // Renk seçiliyse görünüşü ölçülmemiş kutular da o renkle çizilir (yoksa TV kendi gri/siyah kutusunu koyuyordu).
++        var look = item.look ?: if (color != null) TextLook(true, false, align, false) else null
++        if (centered) look = look?.copy(align = "center")
++        return item.copy(
++            box = box, lineHeight = item.lineHeight * factor, room = item.room?.let { it.union(box) },
++            surface = color?.let { TextSurface(it, GtaMode.textOn(it), true) } ?: item.surface,
++            paint = paint, look = look,
++        )
++    }
++
++    /**
++     * Aynı yazı aynı yerde yeniden okununca önceki kutu korunur: hareketli arka planda ölçüm her turda biraz değişip
++     * çevirinin büyüyüp küçülmesine yol açıyordu. [holdColor]: zemin ve yazı rengi de ilk ölçümdeki gibi kalır.
++     */
++    fun settle(items: List<ScreenTranslation.Item>, before: List<ScreenTranslation.Item>, holdColor: Boolean): List<ScreenTranslation.Item> =
++        items.map { item ->
++            val old = before.firstOrNull { it.translation == item.translation && near(it, item) } ?: return@map item
++            if (item.phone != null || item.panel != null) item
++            else if (holdColor) old
++            else {
++                val paint = item.paint
++                val kept = old.paint
 +                item.copy(
-+                    lineHeight = item.lineHeight * factor,
-+                    surface = color?.let { TextSurface(it, GtaMode.textOn(it), true) } ?: item.surface,
-+                    paint = paint,
-+                    look = if (centered) item.look?.copy(align = "center") else item.look,
++                    box = old.box, lineHeight = old.lineHeight, room = old.room,
++                    paint = if (paint != null && kept != null) paint.copy(cover = kept.cover, pitch = kept.pitch, grow = kept.grow) else paint,
 +                )
 +            }
 +        }
-+    }
++
++    private fun near(a: ScreenTranslation.Item, b: ScreenTranslation.Item): Boolean =
++        abs((a.box.left + a.box.right) - (b.box.left + b.box.right)) < 0.03 &&
++            abs((a.box.top + a.box.bottom) - (b.box.top + b.box.bottom)) < 0.03 &&
++            abs(a.lineHeight - b.lineHeight) <= maxOf(a.lineHeight, b.lineHeight) * 0.3
 +}
 +
 +/**
@@ -8838,10 +8890,10 @@ index bd841c4..1680b3b 100644
      private fun clear() { ticket = null; approved = false; delivered = false; manualUntil = 0; cooldown = 0; rejected = null }
      /**
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
-index 1a49d2d..1ddf2c1 100644
+index 1a49d2d..c7d3886 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
-@@ -20,6 +20,31 @@ object SubtitlePalette {
+@@ -20,10 +20,37 @@ object SubtitlePalette {
          Swatch("White", "#FFFFFF"), Swatch("Cream", "#F3EEE4"), Swatch("Yellow", "#FFE066"), Swatch("Light Blue", "#BFE3FF"),
          Swatch("Black", "#111114"), Swatch("Navy", "#0E1A30"), Swatch("Dark Gray", "#2B2D33"),
      )
@@ -8873,6 +8925,13 @@ index 1a49d2d..1ddf2c1 100644
      val names = listOf(
          Swatch("Amber", "#F5B83D"), Swatch("Turquoise", "#4FD1C5"), Swatch("Pink", "#FF8FAB"), Swatch("Purple", "#B794F6"),
          Swatch("Green", "#68D391"), Swatch("Orange", "#F6874F"), Swatch("Red", "#F56565"), Swatch("Blue", "#63B3ED"),
+-    )
++    ) + matte.filter { it.name != "Mat Antrasit" } +
++        // ST STUDIO: yazı renklerinden koyu zeminde okunanlar da seçilebilir (sıralı otomatik renkler değişmez).
++        texts.filter { it.name !in listOf("Black", "Navy", "Dark Gray") }
+ 
+     /** Koyuluk: Açık / Orta / Koyu (Koyu tam örter, İngilizce altyazı görünmez). */
+     val darkness = listOf(45, 75, 100)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 index d5e13a1..7ee44b6 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
@@ -9329,7 +9388,7 @@ index d5e13a1..7ee44b6 100644
          sameSentence(tokens.drop(1).joinToString(" "), body) &&
          (before == null || similarNames(tokens[0], before.name))) return true
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 69d31b5..4ef7b0b 100644
+index 69d31b5..b5e5360 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -233,6 +233,9 @@ class SubtitleServer(
@@ -9365,11 +9424,17 @@ index 69d31b5..4ef7b0b 100644
          fun clearFrame() = frame("clear", emptyMap())
  
          /**
-@@ -366,10 +378,14 @@ class SubtitleServer(
+@@ -365,11 +377,19 @@ class SubtitleServer(
+             id: String, text: String, box: TextBox?, lineHeight: Double?, icons: List<IconPlacement>? = null,
              blocks: List<ScreenTranslation.Item>? = null,
          ): Map<String, Any?> {
-             val (text, blocks) = guarded(text, box, blocks)
+-            val (text, blocks) = guarded(text, box, blocks)
 -            val json = mutableMapOf<String, Any?>("id" to id, "text" to text)
++            val (text, guardedBlocks) = guarded(text, box, blocks)
++            // ST STUDIO: menü rengi seçiliyken tek parça gelen alan da o renkte çizilir.
++            val blocks = if (guardedBlocks.isNullOrEmpty() && text.isNotEmpty() && box != null && id != GAME_PHONE_ID &&
++                !GtaMode.on && StLook.color != null)
++                listOf(ScreenTranslation.Item(text, text, box, lineHeight ?: (box.bottom - box.top))) else guardedBlocks
 +            val painted = if (blocks.isNullOrEmpty() || text.isEmpty()) null
 +                else if (id == GAME_PHONE_ID) GtaMode.phonePaint(blocks) else GtaMode.restyle(blocks, id)
 +            // ST STUDIO: bloklarının hepsi başka alanda çizili olan alan boş gider; bloksuz gitseydi TV düz siyah kutu çizerdi.
@@ -9382,7 +9447,7 @@ index 69d31b5..4ef7b0b 100644
              if (box != null) json["box"] = boxJson(box)
              if (lineHeight != null) json["line"] = Json.Decimal(Math.round(lineHeight.coerceIn(0.0, 1.0) * 10000) / 10000.0)
              return json
-@@ -387,7 +403,8 @@ class SubtitleServer(
+@@ -387,7 +407,8 @@ class SubtitleServer(
           */
          fun screenFrame(items: List<ScreenTranslation.Item>, durationMs: Int): String {
              val kept = items.filter { area(it.box) <= MAX_BOX_AREA }
@@ -9392,7 +9457,7 @@ index 69d31b5..4ef7b0b 100644
          }
  
          /**
-@@ -654,11 +671,20 @@ class SubtitleServer(
+@@ -654,11 +675,20 @@ class SubtitleServer(
       * hiç "TV uygulamasını güncelle" çıkmıyordu (GitHub #884, #891). Windows ve Mac/iPhone ile aynı.
       */
      @Volatile var tvAppVersion: String? = null
@@ -9413,7 +9478,7 @@ index 69d31b5..4ef7b0b 100644
      /**
       * Bu telefonun paketindeki TV uygulamasının sürümü: `link` olayının `latest` alanıyla TV'ye bildirilir. TV'deki
       * uygulama bundan eskiyse TV'nin paneli "TV uygulaması eski" der (GitHub #1199: LG'de 0.9.71 kalmıştı, düzeltme
-@@ -741,7 +767,17 @@ class SubtitleServer(
+@@ -741,7 +771,18 @@ class SubtitleServer(
              legacyHoldUntil = System.currentTimeMillis() + legacyClearHoldMs(text.length)
          }
          val keep = synchronized(lock) { objective }
@@ -9424,7 +9489,8 @@ index 69d31b5..4ef7b0b 100644
 +        // Oyunda tek satır olan konuşma TV'de de tek satır kalır: TV dar İngilizce kutuya bakıp kısa cümleyi ikiye
 +        // bölüyordu. Kutu, Türkçenin tek satırda kapladığı ene kadar ortadan genişletilerek gönderilir.
 +        val wide = if (placed != null && placed == box) oneLine(text, placed) else null
-+        val shown = wide?.first ?: fixedLines(text, if (placed != box) 34 else 50)
++        val shown = wide?.first ?: placed?.takeIf { it == box }?.let { twoLines(text, it) }
++            ?: fixedLines(text, if (placed != box) 34 else 50)
 +        // Oyundan okunan satır (yeri belli) İngilizcesi kalkınca `clear` ile kapanır; süre dolduğu için erken kaybolmaz.
 +        val hold = if (box != null) maxOf(durationMs, 20000) else durationMs
 +        synchronized(lock) { sentAt = System.currentTimeMillis() }
@@ -9432,7 +9498,7 @@ index 69d31b5..4ef7b0b 100644
          onEvent?.invoke(SubtitleEvent.Subtitle(text, durationMs, replaces, box))
      }
  
-@@ -772,9 +808,19 @@ class SubtitleServer(
+@@ -772,9 +813,19 @@ class SubtitleServer(
       * sayar. Mac/iPhone ve Windows aynı olayı gönderir.
       */
      override fun sendSubtitleBox(box: TextBox) =
@@ -9453,7 +9519,7 @@ index 69d31b5..4ef7b0b 100644
          val frame = clearFrame()
          val (wait, generation) = synchronized(lock) { (legacyHoldUntil - System.currentTimeMillis()) to legacyHoldGeneration }
          if (wait <= 0 || !sendsToTv) {
-@@ -790,6 +836,51 @@ class SubtitleServer(
+@@ -790,6 +841,61 @@ class SubtitleServer(
              }
          }
          onEvent?.invoke(SubtitleEvent.Cleared)
@@ -9483,6 +9549,7 @@ index 69d31b5..4ef7b0b 100644
 +
 +    /** İngilizce satırın kutusu bundan alçaksa tek satırdır (ekrana oranla). */
 +    private val ONE_LINE_HEIGHT = 0.065
++    private val TWO_LINE_HEIGHT = 0.125
 +
 +    private fun oneLine(text: String, box: TextBox): Pair<String, TextBox>? {
 +        if (box.bottom - box.top > ONE_LINE_HEIGHT) return null
@@ -9496,6 +9563,15 @@ index 69d31b5..4ef7b0b 100644
 +        return line to TextBox(middle - width / 2, box.top, middle + width / 2, box.bottom)
 +    }
 +
++    /** Oyunda iki satır olan konuşma TV'de de iki satır kalır (çok uzun çeviri hariç). */
++    private fun twoLines(text: String, box: TextBox): String? {
++        val height = box.bottom - box.top
++        if (height <= ONE_LINE_HEIGHT || height > TWO_LINE_HEIGHT || text.contains('\n')) return null
++        if (text.codePointCount(0, text.length) !in 20..128) return null
++        val words = SubtitleWrap.tokens(text)
++        return if (words.size < 2) null else SubtitleWrap.balance(words, 2)
++    }
++
 +    private fun fixedLines(text: String, width: Int): String {
 +        val length = text.codePointCount(0, text.length)
 +        if (length <= width || text.contains('\n')) return text
@@ -9505,7 +9581,30 @@ index 69d31b5..4ef7b0b 100644
      }
  
      private var legacyHoldUntil = 0L
-@@ -852,6 +943,7 @@ class SubtitleServer(
+@@ -809,7 +915,21 @@ class SubtitleServer(
+         id: String, text: String, box: TextBox?, lineHeight: Double?, icons: List<IconPlacement>?,
+         blocks: List<ScreenTranslation.Item>?,
+     ) {
+-        val blocks = if (id != GAME_PHONE_ID && blocks != null) steadied(blocks.filter { area(it.box) <= MAX_BOX_AREA }) else blocks
++        var blocks = if (id != GAME_PHONE_ID && blocks != null) steadied(blocks.filter { area(it.box) <= MAX_BOX_AREA }) else blocks
++        var box = box
++        var lineHeight = lineHeight
++        // ST STUDIO: aynı yazı aynı yerdeyse kutu titremesin ([StLook.settle]). Renk yalnız "Yazı durdukça kalsın"
++        // açıkken ve alanda en çok iki yazı varken tutulur: menüde seçili satırın rengi takılı kalmasın.
++        val last = if (id == GAME_PHONE_ID || GtaMode.on) null else synchronized(screenStyle) { regionShown[id] }
++        val fresh = blocks
++        if (last != null && fresh != null) {
++            val settled = StLook.settle(fresh, last.blocks, StSticky.on && fresh.size <= 2)
++            blocks = settled
++            if (text == last.text && settled.size == last.blocks.size && settled.map { it.box } == last.blocks.map { it.box }) {
++                box = last.box
++                lineHeight = last.lineHeight
++            }
++        }
+         if (id != GAME_PHONE_ID) {
+             val visible = synchronized(screenStyle) {
+                 if (text.isEmpty() || blocks.isNullOrEmpty()) {
+@@ -852,6 +972,7 @@ class SubtitleServer(
      }
  
      override fun clearRegions() {
@@ -9513,7 +9612,16 @@ index 69d31b5..4ef7b0b 100644
          synchronized(screenStyle) {
              regionShown.clear()
              regionVisible.clear()
-@@ -916,7 +1008,9 @@ class SubtitleServer(
+@@ -878,6 +999,8 @@ class SubtitleServer(
+         presence.reset()
+     }
+ 
++    private var lookVersion = StLook.version
++
+     /** Ekrandaki çeviriler ve özgün yazılarının takibi ([ScreenPresence]). */
+     private val presence = ScreenPresence()
+     /** [ScreenPresence]'ın kaldırma ve geri getirme kararları altyazı günlüğüne ([DropLog]; sınırlı, tekrarsız). */
+@@ -916,7 +1039,9 @@ class SubtitleServer(
              screenShown?.let { if (it.second <= now) screenShown = null }
              val screen = screenShown?.first ?: emptyList()
              val regions = regionShown.entries.map { it.key to it.value }
@@ -9524,7 +9632,7 @@ index 69d31b5..4ef7b0b 100644
              if (all.none { ScreenPresence.tracks(it) } && screenVisible.isEmpty() && regionVisible.isEmpty()) return
              val visible = presence.visible(all, screen.size, frameTime, patch)
              val reasons = presence.reasons
-@@ -940,7 +1034,7 @@ class SubtitleServer(
+@@ -940,7 +1065,7 @@ class SubtitleServer(
              val previous = regionVisible.toMap()
              regionVisible.clear()
              for ((id, sent) in regions) {
@@ -9533,7 +9641,7 @@ index 69d31b5..4ef7b0b 100644
                  offset += sent.blocks.size
                  regionVisible[id] = part
                  val was = previous[id] ?: sent.blocks.map { true }
-@@ -1105,11 +1199,14 @@ class SubtitleServer(
+@@ -1105,11 +1230,14 @@ class SubtitleServer(
                      if (!obs) {
                          val version = tvAppVersion(request.parameter("v"))
                          tvAppVersion = version
@@ -9548,6 +9656,23 @@ index 69d31b5..4ef7b0b 100644
                      }
                      openStream(socket, obs, cors, checkedKey, unreported, ViewerLinkLog.kind(request.parameter("viewer")))
                  }
+@@ -1268,6 +1396,16 @@ class SubtitleServer(
+      */
+     internal fun refreshRegions() {
+         if (!regionsFresh()) return
++        // ST STUDIO: menü kutusu ayarı değiştiyse duran çeviriler yeni görünümle yeniden gönderilir.
++        if (lookVersion != StLook.version) {
++            lookVersion = StLook.version
++            val shown = synchronized(screenStyle) {
++                regionShown.map { (id, sent) -> id to sent.copy(blocks = sent.blocks.filter { !presence.hidden(it) }) }
++            }
++            for ((id, sent) in shown) {
++                if (sent.blocks.isNotEmpty()) emitRegion(id, sent.text, sent.box, sent.lineHeight, sent.icons, sent.blocks)
++            }
++        }
+         synchronized(lock) {
+             for ((id, json) in liveRegions.entries.sortedBy { it.key }) {
+                 if (id != GAME_PHONE_ID) broadcast(keptFrame(json), subtitle = true)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleStabilizer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleStabilizer.kt
 index 7816c18..e9531dc 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleStabilizer.kt
@@ -14729,7 +14854,7 @@ index d5c226c..8c8c3af 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2f822ad..c343ed0 100644
+index 2f822ad..6e00308 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -8,14 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
@@ -15181,7 +15306,7 @@ index 2f822ad..c343ed0 100644
      }
  }
  
-@@ -568,7 +638,7 @@ private class LookState(val settings: AppSettings) {
+@@ -568,17 +638,18 @@ private class LookState(val settings: AppSettings) {
  
  /** TV önizlemesi: oyun sahnesi üstünde altyazı kutuları, ayarların renk ve boyuyla (Mac SubtitlePreviewBox gibi). */
  @Composable
@@ -15190,7 +15315,10 @@ index 2f822ad..c343ed0 100644
      val settings = Services.settings
      val style = remember(version) { settings.style }
      val showNames = remember(version) { settings.showSpeakerNames }
-@@ -578,7 +648,7 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+     val speakerColors = remember(version) { settings.speakerColors }
++    val band = remember(version) { settings.tvBackgroundShape == SubtitleBackgroundShape.BAND }
+     val display = SubtitlePalette.display(style.fontSize)
+     val text = color(SubtitlePalette.textHex(style)) ?: Color.White
      val plate = color(style.backgroundColor) ?: Color.Black
      // Perde önizlemesi: sıcak oyun sahnesi, 16:9, 20 köşe, ekran çerçevesi (tasarim.json screenFrame).
      val shape = RoundedCornerShape(Tokens.Radius.preview)
@@ -15199,10 +15327,18 @@ index 2f822ad..c343ed0 100644
      PerdeScene()
      Column(
          Modifier.fillMaxSize().padding(Tokens.Space.gap),
-@@ -608,24 +678,55 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
-     }
- }
- 
+@@ -602,30 +673,62 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+                 fontWeight = if (style.bold) FontWeight.Bold else FontWeight.SemiBold,
+                 shadow = if (style.background == 0) Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 3f) else null),
+                 textAlign = TextAlign.Center,
+-                modifier = Modifier.background(background, RoundedCornerShape(style.corners.pick(4.dp, 0.dp))).padding(horizontal = Tokens.Space.inline, vertical = Tokens.Space.hair))
++                // "Tam genişlik bant" önizlemede de görünür (TV'de en yeni satır ekranın iki kenarına uzanır).
++                modifier = (if (band) Modifier.fillMaxWidth() else Modifier).background(background, RoundedCornerShape(if (band) 0.dp else style.corners.pick(4.dp, 0.dp))).padding(horizontal = Tokens.Space.inline, vertical = Tokens.Space.hair))
++        }
++    }
++    }
++}
++
 +/**
 + * Tek satırlık, yana kayan seçim şeridi. Sağ kenarda yarım yuvarlak görünür (kaydırılabildiği anlaşılsın); seçili olan
 + * kendiliğinden görünür yere gelir.
@@ -15222,8 +15358,8 @@ index 2f822ad..c343ed0 100644
 +    Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.horizontalScroll(state)) {
 +        repeat(count) { index ->
 +            Box(Modifier.width(with(density) { cell.toDp() }), contentAlignment = Alignment.Center) { item(index) }
-+        }
-+    }
+         }
+     }
 +}
 +
 +/** Dört seçenek iki satırda: adlar kesilmez. */
@@ -15233,9 +15369,9 @@ index 2f822ad..c343ed0 100644
 +        options.chunked(2).forEachIndexed { row, pair ->
 +            Segmented(pair, if (selected >= 0 && selected / 2 == row) selected % 2 else -1) { onSelect(row * 2 + it) }
 +        }
-+    }
-+}
-+
+     }
+ }
+ 
  /** Renk yuvarlakları: seçiliyken sarı halka; "Zeminsiz" çizgili. Ekran okuyucu rengin adını okur. */
 -@OptIn(ExperimentalLayoutApi::class)
  @Composable
@@ -15271,7 +15407,7 @@ index 2f822ad..c343ed0 100644
              }
          }
      }
-@@ -633,7 +734,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -633,7 +736,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -15280,7 +15416,7 @@ index 2f822ad..c343ed0 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -658,7 +759,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -658,7 +761,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -15291,7 +15427,7 @@ index 2f822ad..c343ed0 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -667,6 +770,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -667,6 +772,9 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -15301,7 +15437,7 @@ index 2f822ad..c343ed0 100644
      Text(stringResource(if (keys.isEmpty()) R.string.set_characters_empty else R.string.set_characters_more),
          style = Tokens.Type.caption, color = Tokens.Color.secondary)
  }
-@@ -727,7 +833,8 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -727,7 +835,8 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
              }
          }
          // Çevrimiçi motorlar yalnız İngilizce oyunları çevirir (Mac ve iPhone ile aynı uyarı).
@@ -15311,7 +15447,7 @@ index 2f822ad..c343ed0 100644
              Text(stringResource(R.string.set_language_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
          // Model seçimi üç hizmette de var (Mac ve Windows ile aynı liste ve varsayılanlar); yerel modelde ad yazılır.
          engine.aiProvider?.takeIf { it != AiProvider.LOCAL }?.let { provider -> androidx.compose.runtime.key(provider) { AiModelChoice(settings, provider) } }
-@@ -842,7 +949,7 @@ private fun ObsAddress() {
+@@ -842,7 +951,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -15320,7 +15456,7 @@ index 2f822ad..c343ed0 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -1067,6 +1174,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1067,6 +1176,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var appearance by remember { mutableStateOf(settings.appearance) }
      var notifyDisconnect by remember { mutableStateOf(settings.notifyDisconnect) }
      var notifyPacks by remember { mutableStateOf(settings.notifyNewPacks) }
@@ -15328,7 +15464,7 @@ index 2f822ad..c343ed0 100644
      var backgroundPip by remember { mutableStateOf(settings.backgroundPip) }
      var screenOn by remember { mutableStateOf(settings.keepScreenOn) }
      var pool by remember { mutableStateOf(settings.sharePool) }
-@@ -1074,6 +1182,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1074,6 +1184,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -15340,7 +15476,7 @@ index 2f822ad..c343ed0 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1094,9 +1207,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1094,9 +1209,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      // Bildirimler, arka planda sürdürme ve ekranı açık tutma telefona özgü (masaüstü uygulaması arka planda zaten sürer).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
@@ -15358,7 +15494,7 @@ index 2f822ad..c343ed0 100644
          }
          SwitchRow(stringResource(R.string.settings_background_pip), stringResource(R.string.settings_background_pip_short), backgroundPip) {
              backgroundPip = it; settings.backgroundPip = it
-@@ -1106,6 +1225,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1106,6 +1227,7 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              screenOn = it; settings.keepScreenOn = it
          }
      }
@@ -15366,7 +15502,7 @@ index 2f822ad..c343ed0 100644
      BackgroundLimitNote()
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -1129,6 +1249,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1129,6 +1251,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -15380,10 +15516,10 @@ index 2f822ad..c343ed0 100644
      Tile(Modifier.fillMaxWidth()) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
 new file mode 100644
-index 0000000..7d12423
+index 0000000..075c240
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
-@@ -0,0 +1,358 @@
+@@ -0,0 +1,359 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Altyazı sayfasının ek seçenekleri, Ayarlar › Asistan ve sıcaklık göstergesi.
 +package com.couchsubs.mobile.ui
@@ -15446,6 +15582,7 @@ index 0000000..7d12423
 +    fun save(context: Context, color: String?, size: Int, centered: Boolean) {
 +        prefs(context).edit().putString("color", color).putInt("size", size).putBoolean("centered", centered).apply()
 +        load(context)
++        StLook.version++
 +    }
 +}
 +
@@ -15744,10 +15881,10 @@ index 0000000..7d12423
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 0000000..010e7c2
+index 0000000..39b7fea
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,551 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -16044,7 +16181,19 @@ index 0000000..010e7c2
 +    "Mor" to "#6A1B9A", "Mat mor" to "#5E4B73",
 +    "Patlıcan" to "#543557", "Gece" to "#22202E",
 +    "Lavanta gri" to "#8C8596",
-+)
++) + (com.couchsubs.mobile.core.SubtitlePalette.matte + com.couchsubs.mobile.core.SubtitlePalette.texts)
++    .mapNotNull { swatch -> swatch.hex?.let { (if (swatch.name.startsWith("Mat ")) swatch.name else textName(it)) to it } }
++    .filter { (_, hex) -> hex !in listOf("#F2F3EE", "#E8E6D8", "#252432", "#1A237E", "#000000", "#1C1C1C") }
++
++private fun textName(hex: String) = when (hex) {
++    "#FFFFFF" -> "Beyaz"
++    "#F3EEE4" -> "Açık krem"
++    "#FFE066" -> "Sarı"
++    "#BFE3FF" -> "Açık mavi"
++    "#111114" -> "Yazı siyahı"
++    "#0E1A30" -> "Gece mavisi"
++    else -> "Koyu gri"
++}
 +
 +/** Gelen mesaj kartı ve eldeki telefon için renkler; kodları menü renkleriyle aynıdır, seçimleri ayrıdır. */
 +private val messageColors = listOf(
@@ -49379,7 +49528,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 06343e5..2703377 100644
+index 06343e5..44de092 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -3,7 +3,7 @@
@@ -49575,6 +49724,15 @@ index 06343e5..2703377 100644
      <string name="main_ready">Ready</string>
      <string name="main_ready_body">Open the game on your PS5, then start.</string>
      <string name="main_ready_body_xbox">Open the game on your Xbox, then start.</string>
+@@ -395,7 +400,7 @@
+     <string name="settings_engine_note">In games with a ready pack, this engine only translates missing lines.</string>
+     <string name="settings_color_white">White</string>
+     <string name="settings_color_yellow">Yellow</string>
+-    <string name="settings_background_area">Background area</string>
++    <string name="settings_background_area">Background width</string>
+     <string name="settings_background_fit">Fit the text</string>
+     <string name="settings_background_band">Full-width band</string>
+     <string name="settings_corners">Corners</string>
 @@ -413,16 +418,16 @@
      <string name="settings_ps5">PS5 and connection</string>
      <string name="settings_passcode">PS5 login passcode</string>
@@ -49893,7 +50051,7 @@ index 06343e5..2703377 100644
 +    <string name="st_assistant_hint">Gemini key and AI helper</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 74a8fbb..a633992 100644
+index 74a8fbb..8b1e2eb 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -3,7 +3,7 @@
@@ -50104,6 +50262,15 @@ index 74a8fbb..a633992 100644
      <string name="main_ready">Hazır</string>
      <string name="main_ready_body">PS5\'te oyunu aç, sonra başlat.</string>
      <string name="main_ready_body_xbox">Xbox\'ta oyunu aç, sonra başlat.</string>
+@@ -402,7 +407,7 @@
+     <string name="settings_engine_note">Hazır paketi olan oyunlarda bu motor yalnız eksik satırlar için çalışır.</string>
+     <string name="settings_color_white">Beyaz</string>
+     <string name="settings_color_yellow">Sarı</string>
+-    <string name="settings_background_area">Arka plan alanı</string>
++    <string name="settings_background_area">Zemin genişliği</string>
+     <string name="settings_background_fit">Yazı kadar</string>
+     <string name="settings_background_band">Tam genişlik bant</string>
+     <string name="settings_corners">Köşe</string>
 @@ -420,16 +425,16 @@
      <string name="settings_ps5">PS5 ve bağlantı</string>
      <string name="settings_passcode">PS5 giriş şifresi</string>
