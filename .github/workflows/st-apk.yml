@@ -11,7 +11,8 @@ jobs:
       - name: Değişiklikleri uygula
         run: |
           cp st.patch "$RUNNER_TEMP/st.patch"
-          git checkout -q 85b573e5f178dacd896a32e1d2f97a6a6dff99f6
+          git fetch -q https://github.com/yorulmazsinan/couchsubs.git 1f2a108de61868b14c22f32b2f57a0791e8e6a96
+          git checkout -q 1f2a108de61868b14c22f32b2f57a0791e8e6a96
           git apply "$RUNNER_TEMP/st.patch"
           git submodule update --init --depth 1 third-party/chiaki-ng
           git -C third-party/chiaki-ng submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
