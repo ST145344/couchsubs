@@ -8049,10 +8049,18 @@ index ed970ff1..980d3181 100644
              .shadow(if (active) 10.dp else 0.dp, shape, ambientColor = c.accentGlow, spotColor = c.accentGlow)
              .background(Brush.verticalGradient(listOf(if (pressed) c.accent else c.accentHi, c.accent)), shape)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
-index 51b9a544..d33a5a2f 100644
+index 51b9a544..da10d4ce 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
-@@ -610,3 +610,19 @@ internal fun phoneIpv4Address(networks: Iterable<NetworkAddressCandidate>): Stri
+@@ -3,6 +3,7 @@
+ // hedefi ekranından ve ana ekrandaki güncelleme önerisinden açılır.
+ package com.couchsubs.mobile.ui
+ 
++import android.content.Intent
+ import android.annotation.SuppressLint
+ import android.content.Context
+ import android.net.ConnectivityManager
+@@ -610,3 +611,19 @@ internal fun phoneIpv4Address(networks: Iterable<NetworkAddressCandidate>): Stri
  
      return addressFor { it.isWifi } ?: addressFor { it.isEthernet }
  }
