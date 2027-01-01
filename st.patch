@@ -1,5 +1,5 @@
 diff --git a/couchsubs-android/app/build.gradle b/couchsubs-android/app/build.gradle
-index 3ac583fd..89456cb1 100644
+index 3ac583f..89456cb 100644
 --- a/couchsubs-android/app/build.gradle
 +++ b/couchsubs-android/app/build.gradle
 @@ -53,6 +53,8 @@ android {
@@ -32,7 +32,7 @@ index 3ac583fd..89456cb1 100644
  
  // tasarim.json → DesignTokens.kt: renkler (açık/koyu ARGB), boşluk, köşe, ölçü ve hareket süreleri. Mac DSTokens ile
 diff --git a/couchsubs-android/app/src/main/AndroidManifest.xml b/couchsubs-android/app/src/main/AndroidManifest.xml
-index 35f6581f..46e626d7 100644
+index 35f6581..46e626d 100644
 --- a/couchsubs-android/app/src/main/AndroidManifest.xml
 +++ b/couchsubs-android/app/src/main/AndroidManifest.xml
 @@ -24,7 +24,7 @@
@@ -45,7 +45,7 @@ index 35f6581f..46e626d7 100644
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-index c92de07c..84430922 100644
+index c92de07..8443092 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 @@ -443,6 +443,7 @@ class RegionWatcher(
@@ -182,7 +182,7 @@ index c92de07c..84430922 100644
          synchronized(lock) { if (started == session) emit(area.id, "", null, null) }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt
 new file mode 100644
-index 00000000..5648d0dc
+index 0000000..5648d0d
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Assistant.kt
 @@ -0,0 +1,201 @@
@@ -389,7 +389,7 @@ index 00000000..5648d0dc
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt
 new file mode 100644
-index 00000000..d1a52362
+index 0000000..d1a5236
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/AssistantGame.kt
 @@ -0,0 +1,143 @@
@@ -537,7 +537,7 @@ index 00000000..d1a52362
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GameSense.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GameSense.kt
-index 4f6aee17..3fee5f76 100644
+index 4f6aee1..3fee5f7 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GameSense.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GameSense.kt
 @@ -138,6 +138,17 @@ class GameSense {
@@ -560,7 +560,7 @@ index 4f6aee17..3fee5f76 100644
       * eskimiştir ve silinir: yoksa PS5 bildirmeyi bırakınca (bağlantı kopunca) eski oyun geri gelir, paket araması da yine
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 new file mode 100644
-index 00000000..a86a543b
+index 0000000..a86a543
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/GtaMode.kt
 @@ -0,0 +1,779 @@
@@ -1345,7 +1345,7 @@ index 00000000..a86a543b
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 new file mode 100644
-index 00000000..c9d805f2
+index 0000000..c9d805f
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/KnownNames.kt
 @@ -0,0 +1,49 @@
@@ -1400,7 +1400,7 @@ index 00000000..c9d805f2
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 new file mode 100644
-index 00000000..6c145816
+index 0000000..6c14581
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/NameAbove.kt
 @@ -0,0 +1,54 @@
@@ -1459,7 +1459,7 @@ index 00000000..6c145816
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
-index 16f96b51..56883d5d 100644
+index 16f96b5..56883d5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PackLogSummary.kt
 @@ -16,7 +16,8 @@ object PackLogSummary {
@@ -1473,7 +1473,7 @@ index 16f96b51..56883d5d 100644
      fun state(packsEnabled: Boolean, sourceLanguage: String): State = when {
          !packsEnabled -> State.OFF_SETTING
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
-index 91224405..b6603560 100644
+index 9122440..b660356 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/PhoneRegionSession.kt
 @@ -264,6 +264,7 @@ internal class PhoneRegionSession(
@@ -1636,7 +1636,7 @@ index 91224405..b6603560 100644
      private fun followPage(page: Page) {
          val w = page.region.right - page.region.left
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
-index d6c81f67..a79d3f86 100644
+index d6c81f6..a79d3f8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ReadPace.kt
 @@ -4,19 +4,21 @@ package com.couchsubs.mobile.core
@@ -1664,7 +1664,7 @@ index d6c81f67..a79d3f86 100644
          else -> CRITICAL_INTERVAL_MS
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
-index 068ca100..4b008a5d 100644
+index 068ca10..4b008a5 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Reading.kt
 @@ -52,6 +52,8 @@ data class TextLine(
@@ -1685,7 +1685,7 @@ index 068ca100..4b008a5d 100644
          }
  
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
-index 9c840ad1..6372565a 100644
+index 9c840ad..6372565 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenPhoneCard.kt
 @@ -393,6 +393,18 @@ object ScreenPhoneCard {
@@ -1746,7 +1746,7 @@ index 9c840ad1..6372565a 100644
              dropped = true
              tops = alignedTops()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
-index 1e9f57c9..37c08881 100644
+index 1e9f57c..37c0888 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 @@ -1446,7 +1446,7 @@ object AutoText {
@@ -1759,7 +1759,7 @@ index 1e9f57c9..37c08881 100644
          })
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTranslation.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTranslation.kt
-index 55bdec43..b856b543 100644
+index 55bdec4..b856b54 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTranslation.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTranslation.kt
 @@ -828,6 +828,8 @@ object ScreenTranslation {
@@ -1772,7 +1772,7 @@ index 55bdec43..b856b543 100644
          val parts = plain.split(" & ")
          if (parts.size < 2) return false
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
-index 1803b066..476cb652 100644
+index 1803b06..476cb65 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerColors.kt
 @@ -44,6 +44,27 @@ object SpeakerColors {
@@ -1815,7 +1815,7 @@ index 1803b066..476cb652 100644
          return picked
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
-index 884e0ed5..92474197 100644
+index 884e0ed..9247419 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SpeakerPrefix.kt
 @@ -17,11 +17,12 @@ object SpeakerPrefix {
@@ -1834,7 +1834,7 @@ index 884e0ed5..92474197 100644
          val body = trimmed.substring(match.range.last + 1).trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt
 new file mode 100644
-index 00000000..6c4f2c6d
+index 0000000..6c4f2c6
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StLook.kt
 @@ -0,0 +1,95 @@
@@ -1935,7 +1935,7 @@ index 00000000..6c4f2c6d
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StVoices.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StVoices.kt
 new file mode 100644
-index 00000000..515a92e7
+index 0000000..515a92e
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StVoices.kt
 @@ -0,0 +1,101 @@
@@ -2040,8 +2040,114 @@ index 00000000..515a92e7
 +        emptyMap()
 +    }
 +}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleArchive.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleArchive.kt
+new file mode 100644
+index 0000000..cdd118f
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleArchive.kt
+@@ -0,0 +1,100 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: Altyazı Üretme. Oyun başına İngilizce → Türkçe arşivi ve JSON / TXT / SRT çıktıları.
++package com.couchsubs.mobile.core
++
++import org.json.JSONArray
++import org.json.JSONObject
++
++data class ArchiveLine(
++    val source: String, val translation: String, val speaker: String? = null,
++    val count: Int = 1, val edited: Boolean = false, val date: Long = 0,
++)
++
++/** Tek oyunun arşivi; satırlar ilk görülme sırasıyla durur. İş parçacığı güvenliği çağıranındır. */
++class SubtitleArchive(val game: String, private val limit: Int = LIMIT) {
++    private val map = LinkedHashMap<String, ArchiveLine>()
++    private var lastKey: String? = null
++
++    val size: Int get() = map.size
++    val lines: List<ArchiveLine> get() = map.values.toList()
++
++    /** Aynı satır bir kez tutulur; elle düzeltilmiş Türkçenin üstüne yazılmaz. Değişiklik olduysa true. */
++    fun add(source: String, translation: String, speaker: String? = null, date: Long = 0): Boolean {
++        val key = TextMatch.normalize(source)
++        val text = translation.trim()
++        if (key.isEmpty() || text.isEmpty()) return false
++        val old = map[key]
++        if (old != null) {
++            map[key] = old.copy(translation = if (old.edited) old.translation else text, count = old.count + 1, date = date)
++        } else {
++            // Az önceki satırın ufak farkla yeniden okunması yeni kayıt açmaz.
++            val previous = lastKey?.let { map[it] }
++            if (previous != null && !previous.edited && previous.count == 1 && date - previous.date < REREAD_MS &&
++                TextMatch.isSimilar(lastKey!!, key)) map.remove(lastKey)
++            if (map.size >= limit) map.keys.firstOrNull()?.let { map.remove(it) }
++            map[key] = ArchiveLine(source.trim(), text, speaker, date = date)
++        }
++        lastKey = key
++        return true
++    }
++
++    fun edit(source: String, translation: String) {
++        val key = TextMatch.normalize(source)
++        val old = map[key] ?: return
++        if (translation.isNotBlank()) map[key] = old.copy(translation = translation.trim(), edited = true)
++    }
++
++    fun remove(source: String) { map.remove(TextMatch.normalize(source)) }
++
++    /**
++     * Kayıt ve JSON çıktısı. "subtitles" nesnesi Oyun paketleri › İçe aktar ile doğrudan okunur; anahtarı aynı olan
++     * satırlardan düzeltilmiş (yoksa en yenisi) alınır, yoksa içe aktarıcı ikisini de atardı.
++     */
++    fun toJson(): String {
++        val best = LinkedHashMap<String, ArchiveLine>()
++        for (line in map.values) {
++            val key = PackKey.key(line.source) ?: continue
++            val old = best[key]
++            if (old == null || (line.edited && !old.edited) || (line.edited == old.edited && line.date >= old.date)) best[key] = line
++        }
++        val subtitles = JSONObject()
++        best.values.forEach { subtitles.put(flat(it.source), it.translation) }
++        val entries = JSONArray()
++        map.values.forEach {
++            entries.put(JSONObject().put("en", it.source).put("tr", it.translation).put("speaker", it.speaker ?: "")
++                .put("count", it.count).put("edited", it.edited).put("date", it.date))
++        }
++        return JSONObject().put("game", game).put("version", 1).put("subtitles", subtitles).put("entries", entries).toString(1)
++    }
++
++    /** Satır başına "İngilizce<TAB>Türkçe". */
++    fun toTxt(): String = map.values.joinToString("") { "${flat(it.source)}\t${flat(it.translation)}\n" }
++
++    /** İki dilli SRT. Zamanlar sıralıdır (3 saniyede bir satır); oyun videosuna göre değildir. */
++    fun toSrt(): String = map.values.withIndex().joinToString("") { (i, line) ->
++        "${i + 1}\n${time(i * 3000L)} --> ${time(i * 3000L + 2500)}\n${flat(line.source)}\n${flat(line.translation)}\n\n"
++    }
++
++    private fun flat(text: String) = text.split('\n', '\r', '\t').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
++
++    private fun time(ms: Long) = String.format(java.util.Locale.ROOT, "%02d:%02d:%02d,%03d",
++        ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
++
++    companion object {
++        const val LIMIT = 20_000
++        const val REREAD_MS = 5_000L
++
++        fun fromJson(text: String): SubtitleArchive {
++            val json = JSONObject(text)
++            val archive = SubtitleArchive(json.getString("game"))
++            val entries = json.getJSONArray("entries")
++            for (i in 0 until entries.length()) {
++                val item = entries.getJSONObject(i)
++                val source = item.getString("en")
++                archive.map[TextMatch.normalize(source)] = ArchiveLine(source, item.getString("tr"),
++                    item.optString("speaker").ifEmpty { null }, item.optInt("count", 1), item.optBoolean("edited"), item.optLong("date"))
++            }
++            return archive
++        }
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
-index 1a49d2d7..c7d3886b 100644
+index 1a49d2d..c7d3886 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePalette.kt
 @@ -20,10 +20,37 @@ object SubtitlePalette {
@@ -2084,7 +2190,7 @@ index 1a49d2d7..c7d3886b 100644
      /** Koyuluk: Açık / Orta / Koyu (Koyu tam örter, İngilizce altyazı görünmez). */
      val darkness = listOf(45, 75, 100)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
-index 5d9b50fd..4e6ab346 100644
+index 5d9b50f..4e6ab34 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitlePipeline.kt
 @@ -648,7 +648,7 @@ class SubtitlePipeline(
@@ -2124,7 +2230,7 @@ index 5d9b50fd..4e6ab346 100644
                  missionRegion = mission.region
              }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
-index 3fa1e7a6..af753380 100644
+index 3fa1e7a..af75338 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/SubtitleServer.kt
 @@ -373,6 +373,12 @@ class SubtitleServer(
@@ -2361,7 +2467,7 @@ index 3fa1e7a6..af753380 100644
                  if (id != GAME_PHONE_ID) broadcast(keptFrame(json), subtitle = true)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/TitleSense.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/TitleSense.kt
 new file mode 100644
-index 00000000..c98075b8
+index 0000000..c98075b
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/TitleSense.kt
 @@ -0,0 +1,61 @@
@@ -2427,7 +2533,7 @@ index 00000000..c98075b8
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PhoneDubber.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PhoneDubber.kt
-index a4272105..4ef91aa2 100644
+index a427210..4ef91aa 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PhoneDubber.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PhoneDubber.kt
 @@ -2,6 +2,7 @@
@@ -2521,7 +2627,7 @@ index a4272105..4ef91aa2 100644
              val voice = cast.voiceFor(line)
              if (cast.assignments != before) cast.toJson().let { json -> castJson = json; onCastChanged?.invoke(json) }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt
-index 5f5cb27f..97e8880e 100644
+index 5f5cb27..97e8880 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PipelineInputs.kt
 @@ -18,6 +18,8 @@ class PipelineInputs private constructor(
@@ -2580,7 +2686,7 @@ index 5f5cb27f..97e8880e 100644
          if (engine == old.engine && key != old.key) "anahtar" else null,
          if (packs != old.packs) "paketler ${if (packs) "açık" else "kapalı"}" else null,
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PlayedGame.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PlayedGame.kt
-index dbf651a7..7bf00ecc 100644
+index dbf651a..7bf00ec 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PlayedGame.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/PlayedGame.kt
 @@ -82,6 +82,7 @@ object PlayedGame {
@@ -2610,9 +2716,148 @@ index dbf651a7..7bf00ecc 100644
      /** PS5'in keşif yanıtındaki oyun (yoksa null). */
      fun consoleReported(game: RunningGame?) {
          sense.setConsole(game)
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StArchive.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StArchive.kt
+new file mode 100644
+index 0000000..f470cd9
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StArchive.kt
+@@ -0,0 +1,133 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: Altyazı Üretme arşivinin dosyaları (files/altyazi-arsivi, oyun başına bir JSON).
++package com.couchsubs.mobile.service
++
++import android.content.Context
++import com.couchsubs.mobile.core.GamePackImporter
++import com.couchsubs.mobile.core.SpeakerPrefix
++import com.couchsubs.mobile.core.SubtitleArchive
++import kotlinx.coroutines.flow.MutableStateFlow
++import java.io.File
++import java.util.concurrent.Executors
++import java.util.concurrent.TimeUnit
++
++object StArchive {
++    const val GENERAL = "Genel"
++
++    /** Her değişiklikte artar; ekran yeniden okur. */
++    val version = MutableStateFlow(0)
++
++    private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "ST archive").apply { isDaemon = true } }
++    private val loaded = HashMap<String, SubtitleArchive>()
++    private val dirty = HashSet<String>()
++    private var scheduled = false
++
++    private fun directory(context: Context) = File(context.applicationContext.filesDir, "altyazi-arsivi")
++    private fun file(context: Context, game: String) = File(directory(context), GamePackImporter.makeId(game) + ".json")
++    private fun prefs(context: Context) = context.getSharedPreferences("st_archive", Context.MODE_PRIVATE)
++
++    fun enabled(context: Context): Boolean = prefs(context).getBoolean("record", true)
++    fun setEnabled(context: Context, value: Boolean) = prefs(context).edit().putBoolean("record", value).apply()
++
++    /**
++     * Arşivi oyun paketi olarak kurar (ana iş parçacığında çağrılmaz). Aynı adla başka bir yerden içe aktarılmış paket
++     * varsa üstüne yazılmaz ve false döner.
++     */
++    fun installPack(context: Context, game: String, directory: File): Boolean {
++        val destination = File(directory, GamePackImporter.makeId(game) + ".json")
++        val mine = "pack:" + destination.name
++        if (destination.exists() && !prefs(context).getBoolean(mine, false)) return false
++        val json = read(context, game) { it.toJson() }
++        val preview = GamePackImporter.parse(json.toByteArray(Charsets.UTF_8), "arsiv.json")
++        GamePackImporter.install(preview, game, directory, true)
++        prefs(context).edit().putBoolean(mine, true).apply()
++        return true
++    }
++
++    @Synchronized private fun archive(context: Context, game: String): SubtitleArchive = loaded.getOrPut(game) {
++        val file = file(context, game)
++        if (!file.exists()) SubtitleArchive(game) else try {
++            SubtitleArchive.fromJson(file.readText())
++        } catch (error: Exception) {
++            // Bozuk dosya silinmez, kenara alınır.
++            file.renameTo(File(file.path + ".bozuk"))
++            SubtitleArchive(game)
++        }
++    }
++
++    /** Çeviri hizmeti her gösterilen satır için çağırır; dosya işi arka planda. */
++    fun record(context: Context, game: String?, source: String, translation: String) {
++        if (!enabled(context)) return
++        val app = context.applicationContext
++        val name = game?.takeIf { it.isNotBlank() } ?: GENERAL
++        val date = System.currentTimeMillis()
++        worker.execute {
++            runCatching {
++                synchronized(this) {
++                    val speaker = SpeakerPrefix.split(source)?.name
++                    if (!archive(app, name).add(source, translation, speaker, date)) return@runCatching
++                    dirty.add(name)
++                    if (!scheduled) {
++                        scheduled = true
++                        worker.schedule({ save(app) }, 5, TimeUnit.SECONDS)
++                    }
++                }
++                version.value++
++            }
++        }
++    }
++
++    /** Bekleyen satırları hemen yazar (çeviri durunca). */
++    fun flush(context: Context) {
++        val app = context.applicationContext
++        worker.execute { save(app) }
++    }
++
++    @Synchronized private fun save(context: Context) {
++        scheduled = false
++        for (game in dirty.toList()) {
++            val archive = loaded[game] ?: continue
++            runCatching {
++                val file = file(context, game)
++                file.parentFile?.mkdirs()
++                val temporary = File(file.path + ".tmp")
++                temporary.writeText(archive.toJson())
++                if (temporary.renameTo(file)) dirty.remove(game)
++            }
++        }
++    }
++
++    /** Arşivi olan oyunlar (ekran için; ana iş parçacığında çağrılmaz). */
++    @Synchronized fun games(context: Context): List<String> {
++        val saved = directory(context).listFiles { f -> f.name.endsWith(".json") }.orEmpty().mapNotNull { f ->
++            runCatching { org.json.JSONObject(f.readText()).getString("game") }.getOrNull()
++        }
++        return (saved + loaded.filterValues { it.size > 0 }.keys).distinct().sorted()
++    }
++
++    @Synchronized fun <T> read(context: Context, game: String, block: (SubtitleArchive) -> T): T = block(archive(context, game))
++
++    fun change(context: Context, game: String, block: (SubtitleArchive) -> Unit) {
++        val app = context.applicationContext
++        worker.execute {
++            synchronized(this) {
++                block(archive(app, game))
++                dirty.add(game)
++                save(app)
++            }
++            version.value++
++        }
++    }
++
++    fun delete(context: Context, game: String) {
++        val app = context.applicationContext
++        worker.execute {
++            synchronized(this) {
++                loaded.remove(game)
++                dirty.remove(game)
++                file(app, game).delete()
++            }
++            version.value++
++        }
++    }
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StEleven.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StEleven.kt
 new file mode 100644
-index 00000000..24de634e
+index 0000000..24de634
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/StEleven.kt
 @@ -0,0 +1,166 @@
@@ -2783,7 +3028,7 @@ index 00000000..24de634e
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index cea268f9..b1347e46 100644
+index cea268f..1bed1ea 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -85,6 +85,7 @@ class TranslationService : Service() {
@@ -3041,7 +3286,17 @@ index cea268f9..b1347e46 100644
                      server = this@TranslationService.server
                      onCastChanged = { json -> settings.dubbingCast = json }
                  }.speak(com.couchsubs.mobile.core.SpokenLine.of(pair.source, pair.translation), settings.dubbingCast, settings.dubbingOutput)
-@@ -1615,8 +1721,8 @@ class TranslationService : Service() {
+@@ -1599,6 +1705,9 @@ class TranslationService : Service() {
+                         Log.e(TAG, "packs identify", error)
+                     }
+                 }
++                // ST: Altyazı Üretme arşivi (aslıyla gösterilen ünlem kaydedilmez).
++                if (pair.origin != com.couchsubs.mobile.core.SubtitlePipeline.ORIGINAL)
++                    StArchive.record(this@TranslationService, playedGame, pair.source, pair.translation)
+                 Services.addToHistory(pair.source, pair.translation,
+                     if (pair.origin == "paket") com.couchsubs.mobile.core.SubtitleHistory.PACK else com.couchsubs.mobile.core.SubtitleHistory.ENGINE)
+                 // Paket başına oturumda bir kez (her satırda olay göndermeyelim); toplam sayı oturum sonunda gider.
+@@ -1615,8 +1724,8 @@ class TranslationService : Service() {
          // ortak havuza önerilmez (arayüz yazıları havuzu kirletmesin). Mac ve iPhone ile aynı.
          val areaReader = SubtitleReader(settings.sourceLanguage)
          // Ön okuma, bulut kotasını tüketmemeli veya paketin son eşleşmesini (oyun tanıma) değiştirmemeli.
@@ -3052,7 +3307,7 @@ index cea268f9..b1347e46 100644
          val watcher = com.couchsubs.mobile.core.RegionWatcher({ crop -> (regionReader ?: areaReader).read(crop.pixels as RegionPixels) },
              areaTranslator, sender,
              prefetchWork = regionPrefetch,
-@@ -1634,7 +1740,7 @@ class TranslationService : Service() {
+@@ -1634,7 +1743,7 @@ class TranslationService : Service() {
              // günlüğüne; kalıcı günlüğe de seyreltilerek ([diag], #1654).
              onLog = { diag(it) }
              // Ayarlar'daki ekran yazısı türleri (telefon, görev, yardım/eylemler, menüler, diğer).
@@ -3061,7 +3316,7 @@ index cea268f9..b1347e46 100644
              // "GTA 6 Telefon Mesajları: Yanda Panel / Balonların Üstünde"; panelin yazısı altyazı boyutuyla (Mac ile aynı).
              phonePanel = {
                  com.couchsubs.mobile.core.PhonePanelOptions(settings.phoneMessagesPanel,
-@@ -1981,6 +2087,27 @@ class TranslationService : Service() {
+@@ -1981,6 +2090,27 @@ class TranslationService : Service() {
  
      /** Düğmeye basıldı: sıradaki PS5 karesi tam okunsun. */
      private val screenRequested = AtomicBoolean(false)
@@ -3089,7 +3344,7 @@ index cea268f9..b1347e46 100644
      private val screenWork = Executors.newSingleThreadExecutor { Thread(it, "CouchSubs screen").apply { isDaemon = true } }
      private val screenExpiry = Executors.newSingleThreadScheduledExecutor { Thread(it, "CouchSubs screen expiry").apply { isDaemon = true } }
      /** Her istek ve kaldırma bir üst numara alır; eski işin sonuçları yok sayılır. */
-@@ -2199,7 +2326,7 @@ class TranslationService : Service() {
+@@ -2199,7 +2329,7 @@ class TranslationService : Service() {
                  val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
                  val reading = echo.filter(read, geometry = echo.hasRecent)
                  // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
@@ -3098,7 +3353,7 @@ index cea268f9..b1347e46 100644
                  // Yazıların içindeki kumanda simgeleri okunan kareden kesilir (ButtonIcons). Çeviriler özgün yazının
                  // stilinde kendi yerlerine çizilir; GTA 6 telefonunun yazıları yanında mesaj kartında (ScreenPhoneCard).
                  val phone = com.couchsubs.mobile.core.ScreenPhoneCard.phone(
-@@ -2258,6 +2385,8 @@ class TranslationService : Service() {
+@@ -2258,6 +2388,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -3107,7 +3362,7 @@ index cea268f9..b1347e46 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -2319,8 +2448,10 @@ class TranslationService : Service() {
+@@ -2319,8 +2451,10 @@ class TranslationService : Service() {
  
      private fun onlineEngine(free: TextTranslator): com.couchsubs.mobile.translation.SentenceTranslator<*>? {
          // Çevrimiçi motorlar yalnız İngilizce oyunları çevirir; diğer oyun dilleri ücretsiz çeviriyle (Mac/iPhone ile aynı).
@@ -3119,7 +3374,7 @@ index cea268f9..b1347e46 100644
          if (engine == EngineChoice.LOCAL) {
              // Yerel model: anahtar isteğe bağlıdır; adres ya da model geçersizse ücretsiz çeviri kullanılır.
              val server = settings.localAiServer ?: return null
-@@ -2332,8 +2463,14 @@ class TranslationService : Service() {
+@@ -2332,8 +2466,14 @@ class TranslationService : Service() {
          val key = settings.apiKey(engine)?.takeIf { it.isNotBlank() } ?: return null
          return when (engine) {
              EngineChoice.FREE -> null
@@ -3136,7 +3391,7 @@ index cea268f9..b1347e46 100644
              else -> {
                  val provider = when (engine) {
                      EngineChoice.GEMINI -> AiProvider.GEMINI
-@@ -2536,7 +2673,10 @@ class TranslationService : Service() {
+@@ -2536,7 +2676,10 @@ class TranslationService : Service() {
          sessionClaim.release(this) {
              Services.onLocalPacksChanged = null
              PlayedGame.stop()
@@ -3147,8 +3402,16 @@ index cea268f9..b1347e46 100644
          packs = null
          styleListener?.let(settings::removeListener)
          styleListener = null
+@@ -2579,6 +2722,7 @@ class TranslationService : Service() {
+     }
+ 
+     override fun onDestroy() {
++        StArchive.flush(this)
+         synchronized(lifecycle) { destroyed = true }
+         addressWatcher?.stop()
+         addressWatcher = null
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
-index 0ab32f16..fb375782 100644
+index 0ab32f1..fb37578 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/settings/AppSettings.kt
 @@ -258,7 +258,7 @@ class AppSettings(context: Context) : AreaStore {
@@ -3255,7 +3518,7 @@ index 0ab32f16..fb375782 100644
          /** Yüzde ölçekle yazı boyu (yuvarlanır). */
          fun scaledFontSize(base: Int, percent: Int): Int =
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt
-index 2dd7c7d1..243a573b 100644
+index 2dd7c7d..243a573 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/translation/OnlineTranslators.kt
 @@ -712,6 +712,8 @@ class DeepLTranslator(
@@ -3289,7 +3552,7 @@ index 2dd7c7d1..243a573b 100644
          }
          val (status, response) = try {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
-index 2287e79e..d56d2400 100644
+index 2287e79..d56d240 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/tv/samsung/SamsungLogin.kt
 @@ -174,9 +174,9 @@ object SamsungLogin {
@@ -3305,7 +3568,7 @@ index 2287e79e..d56d2400 100644
              val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; else -> "Not Found" }
              val body = page.toByteArray(Charsets.UTF_8)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
-index ca3f8796..a098bc8f 100644
+index ca3f879..a098bc8 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AreaTiles.kt
 @@ -269,6 +269,9 @@ fun AreaTile() {
@@ -3320,7 +3583,7 @@ index ca3f8796..a098bc8f 100644
              stringResource(R.string.area_custom)), presets.indexOf(preset)) { index ->
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
 new file mode 100644
-index 00000000..d7f86cb8
+index 0000000..d7f86cb
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/AssistantScreen.kt
 @@ -0,0 +1,519 @@
@@ -3844,7 +4107,7 @@ index 00000000..d7f86cb8
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
-index 38eff14e..b7515659 100644
+index 38eff14..b751565 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/BackgroundPip.kt
 @@ -89,7 +89,7 @@ fun PipSubtitleView(status: LiveStatus) {
@@ -3857,7 +4120,7 @@ index 38eff14e..b7515659 100644
          }
          val line = status.current.trim()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
-index 8005cb54..6aa36ec7 100644
+index 8005cb5..6aa36ec 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DeveloperSignature.kt
 @@ -7,48 +7,44 @@ package com.couchsubs.mobile.ui
@@ -3933,7 +4196,7 @@ index 8005cb54..6aa36ec7 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DubbingTile.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DubbingTile.kt
-index a7d407d1..849a72f3 100644
+index a7d407d..849a72f 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DubbingTile.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/DubbingTile.kt
 @@ -52,6 +52,23 @@ fun DubbingTile() {
@@ -3975,7 +4238,7 @@ index a7d407d1..849a72f3 100644
              TileLabel(stringResource(R.string.dubbing_unknown))
              Segmented(listOf(stringResource(R.string.dubbing_man), stringResource(R.string.dubbing_woman)),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
-index 1f189b19..a2e75201 100644
+index 1f189b1..a2e7520 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/GameAskCard.kt
 @@ -91,6 +91,9 @@ private fun GameAskCard() {
@@ -3989,7 +4252,7 @@ index 1f189b19..a2e75201 100644
              suggestions.forEachIndexed { index, name ->
                  if (index > 0) HorizontalDivider(color = Tokens.Color.border)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
-index 24114e09..2e36195a 100644
+index 24114e0..2e36195 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/HistoryScreen.kt
 @@ -37,6 +37,9 @@ import com.couchsubs.mobile.core.SubtitleHistory
@@ -4035,7 +4298,7 @@ index 24114e09..2e36195a 100644
 +    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("ST Subs", text))
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
-index 79b5c4e6..681c4a2d 100644
+index 79b5c4e..681c4a2 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Icons.kt
 @@ -14,6 +14,43 @@ import androidx.compose.ui.graphics.vector.path
@@ -4083,7 +4346,7 @@ index 79b5c4e6..681c4a2d 100644
      val Gamepad: ImageVector by lazy {
          icon("Gamepad") {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
-index e2e83bd2..662c3a3e 100644
+index e2e83bd..662c3a3 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/LogShareIntent.kt
 @@ -103,7 +103,7 @@ internal fun shareLogs(context: Context) {
@@ -4096,7 +4359,7 @@ index e2e83bd2..662c3a3e 100644
          send.clipData = ClipData.newRawUri(LogShare.FILE_NAME, uri)
          Handler(Looper.getMainLooper()).post {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
-index 23b8052b..45fd5d4e 100644
+index 23b8052..45fd5d4 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainActivity.kt
 @@ -32,7 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
@@ -4172,7 +4435,7 @@ index 23b8052b..45fd5d4e 100644
  
      /**
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
-index b13a83ce..172363a3 100644
+index b13a83c..172363a 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/MainScreens.kt
 @@ -19,8 +19,6 @@ import androidx.compose.ui.platform.LocalView
@@ -4603,7 +4866,7 @@ index b13a83ce..172363a3 100644
      com.couchsubs.mobile.translation.OnlineKeyState.UNREACHABLE -> R.string.online_issue_unreachable
      com.couchsubs.mobile.translation.OnlineKeyState.BUSY -> R.string.online_issue_busy
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
-index 8f877e32..af4a35e8 100644
+index 8f877e3..af4a35e 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/OnboardingScreens.kt
 @@ -73,9 +73,9 @@ import kotlinx.coroutines.withContext
@@ -4661,7 +4924,7 @@ index 8f877e32..af4a35e8 100644
          }
      }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
-index 4e09bb1f..49557247 100644
+index 4e09bb1..4955724 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Perde.kt
 @@ -10,6 +10,8 @@ package com.couchsubs.mobile.ui
@@ -4716,7 +4979,7 @@ index 4e09bb1f..49557247 100644
      }
  }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
-index 6fb59a78..648a5afd 100644
+index 6fb59a7..793099d 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PerdeControls.kt
 @@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
@@ -4818,7 +5081,7 @@ index 6fb59a78..648a5afd 100644
              call?.let {
                  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
                      Icon(Icons.Filled.Add, null, tint = Tokens.Color.accentText, modifier = Modifier.size(13.dp))
-@@ -562,18 +539,21 @@ val SettingsPageId.icon: ImageVector
+@@ -562,19 +539,24 @@ val SettingsPageId.icon: ImageVector
          SettingsPageId.SUBTITLES -> CouchIcons.TextSize
          SettingsPageId.READING -> CouchIcons.Viewfinder
          SettingsPageId.DEVICES -> CouchIcons.Tv
@@ -4826,6 +5089,7 @@ index 6fb59a78..648a5afd 100644
          SettingsPageId.APP -> Icons.Filled.Settings
          SettingsPageId.ADVANCED -> Icons.Filled.Settings
          SettingsPageId.DUBBING -> CouchIcons.Waveform
++        SettingsPageId.PRODUCE -> CouchIcons.TextSize
          SettingsPageId.EXTRA_AREAS -> CouchIcons.Viewfinder
 -        SettingsPageId.GAME_PROFILES -> CouchIcons.Gamepad
 +        SettingsPageId.GAME_PROFILES, SettingsPageId.CALIBRATION, SettingsPageId.CAL_GTA6,
@@ -4842,9 +5106,11 @@ index 6fb59a78..648a5afd 100644
 +    SettingsPageId.CAL_RDR2, SettingsPageId.CAL_PHANTOM -> Tokens.Color.olive
      SettingsPageId.ADVANCED -> Tokens.Color.live
      SettingsPageId.DUBBING -> Tokens.Color.plum
++    SettingsPageId.PRODUCE -> Tokens.Color.teal
      SettingsPageId.EXTRA_AREAS -> Tokens.Color.teal
+ }
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
-index 51b766d2..31060649 100644
+index 51b766d..3106064 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/PhoneSubtitleActivity.kt
 @@ -177,7 +177,7 @@ class PhoneSubtitleActivity : ComponentActivity() {
@@ -4857,7 +5123,7 @@ index 51b766d2..31060649 100644
                          previous = status.previous.takeIf { stackPrevious && it.isNotEmpty() && status.current.isNotEmpty() && it != status.current },
                          current = currentText, showHint = status.current.isEmpty(),
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
-index d4d1b5d9..5c38b490 100644
+index d4d1b5d..dccb209 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/ProfileScreens.kt
 @@ -86,7 +86,9 @@ fun SettingsScreen(onBack: (() -> Unit)?, actions: SettingsActions, initialPage:
@@ -4894,7 +5160,7 @@ index d4d1b5d9..5c38b490 100644
 +            "Çeviri ve altyazı" to listOf(SettingsPageId.TRANSLATION, SettingsPageId.SUBTITLES, SettingsPageId.READING, SettingsPageId.DUBBING),
 +            "Oyun" to listOf(SettingsPageId.CALIBRATION, SettingsPageId.GAME_PROFILES),
 +            "Yapay zekâ" to listOf(SettingsPageId.ASSISTANT),
-+            "Cihaz ve uygulama" to listOf(SettingsPageId.DEVICES, SettingsPageId.APP),
++            "Cihaz ve uygulama" to listOf(SettingsPageId.DEVICES, SettingsPageId.PRODUCE, SettingsPageId.APP),
 +        ).forEach { (header, pages) ->
 +            Text(header, style = Tokens.Type.label, color = Tokens.Color.secondary)
 +            RowList(pages.map { item ->
@@ -5015,7 +5281,7 @@ index d4d1b5d9..5c38b490 100644
 +    if (sending) LogSendDialog { sending = false }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
-index d5c226cc..8c8c3af2 100644
+index d5c226c..8c8c3af 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SecondScreenTile.kt
 @@ -65,7 +65,7 @@ fun SecondScreenTile(modifier: Modifier = Modifier, version: Int = 0) {
@@ -5028,7 +5294,7 @@ index d5c226cc..8c8c3af2 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2d56cd8b..6e00308c 100644
+index 2d56cd8..5e3c424 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -8,14 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
@@ -5066,7 +5332,7 @@ index 2d56cd8b..6e00308c 100644
  import com.couchsubs.mobile.BuildConfig
  import com.couchsubs.mobile.core.GamePacksChoice
  import com.couchsubs.mobile.core.GamePhoneChoice
-@@ -105,18 +107,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+@@ -105,20 +107,27 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
      SUBTITLES(R.string.ss_subtitles, R.string.ss_subtitles_hint),
      READING(R.string.ss_reading, R.string.ss_reading_hint),
      DEVICES(R.string.ss_devices, R.string.ss_devices_hint),
@@ -5075,6 +5341,7 @@ index 2d56cd8b..6e00308c 100644
      ADVANCED(R.string.set_advanced, R.string.ss_technical, APP),
 -    DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note, TRANSLATION),
 +    DUBBING(R.string.set_dubbing, R.string.ss_dubbing_note),
++    PRODUCE(R.string.st_produce, R.string.st_produce_hint),
      EXTRA_AREAS(R.string.ss_extra_areas, R.string.ss_extra_areas_note, READING),
 -    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note, READING);
 +    GAME_PROFILES(R.string.ss_game_profiles, R.string.ss_game_profiles_note),
@@ -5092,9 +5359,12 @@ index 2d56cd8b..6e00308c 100644
 -            READING, EXTRA_AREAS, GAME_PROFILES -> SettingsGroup.READING
 +            READING, EXTRA_AREAS, GAME_PROFILES, CALIBRATION, CAL_GTA6, CAL_RDR2, CAL_PHANTOM -> SettingsGroup.READING
              DEVICES -> SettingsGroup.DEVICES
-             APP -> SettingsGroup.APP
+-            APP -> SettingsGroup.APP
++            APP, PRODUCE -> SettingsGroup.APP
              ADVANCED -> SettingsGroup.ADVANCED
-@@ -154,17 +162,24 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
+         }
+ 
+@@ -154,25 +163,37 @@ enum class SettingsPageId(val title: Int, val hint: Int, val parent: SettingsPag
  class SettingsActions(
      val onPacks: () -> Unit = {}, val onTarget: () -> Unit = {}, val onPairing: () -> Unit = {}, val onTvInstall: () -> Unit = {},
      val onPlatform: () -> Unit = {}, val onDemo: () -> Unit = {}, val onPsn: () -> Unit = {}, val onSetupAgain: () -> Unit = {},
@@ -5120,7 +5390,9 @@ index 2d56cd8b..6e00308c 100644
              SettingsPageId.APP -> AppPage(onOpen, actions)
              SettingsPageId.ADVANCED -> AdvancedPage()
              SettingsPageId.DUBBING -> DubbingTile()
-@@ -173,6 +188,10 @@ fun SettingsPage(page: SettingsPageId, onBack: () -> Unit, onOpen: (SettingsPage
++            SettingsPageId.PRODUCE -> StProducePage()
+             SettingsPageId.EXTRA_AREAS -> ExtraAreasTile()
+             SettingsPageId.GAME_PROFILES -> {
                  AreaProfileTile()
                  GameProfilesTile()
              }
@@ -5131,7 +5403,7 @@ index 2d56cd8b..6e00308c 100644
          }
      }
  }
-@@ -203,18 +222,14 @@ private fun CustomChoiceNote(note: String) {
+@@ -203,18 +224,14 @@ private fun CustomChoiceNote(note: String) {
  /** Başka sayfaya giden satır: başlık, altında bir satır açıklama, sağda ok (Paketler ›, Ek Alanlar › …; iPhone SettingsLinkRow). */
  @Composable
  internal fun SettingsLinkRow(title: String, note: String, detail: String? = null, onClick: () -> Unit) {
@@ -5151,7 +5423,7 @@ index 2d56cd8b..6e00308c 100644
          Chevron()
      }
  }
-@@ -228,6 +243,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -228,6 +245,7 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
      EngineTile(settings) { engine = it }
      var pace by remember { mutableStateOf(settings.translationPace) }
      var language by remember { mutableStateOf(settings.sourceLanguage) }
@@ -5159,7 +5431,7 @@ index 2d56cd8b..6e00308c 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SettingUnit(stringResource(R.string.set_speed)) {
              val paces = TranslationPace.entries
-@@ -248,16 +264,30 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -248,16 +266,30 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
          SettingUnit(stringResource(R.string.ss_game_language),
              stringResource(if (engine != EngineChoice.FREE) R.string.set_language_note else R.string.ss_translated_into),
              extraNote = if (language != "en") stringResource(R.string.ss_packs_english_only) else null) {
@@ -5194,7 +5466,7 @@ index 2d56cd8b..6e00308c 100644
          }
      }
      var packs by remember { mutableStateOf(settings.gamePacksChoice) }
-@@ -279,44 +309,64 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
+@@ -279,44 +311,64 @@ private fun TranslationPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsA
      }
      Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
          SettingsLinkRow(stringResource(R.string.ss_packs), stringResource(R.string.ss_packs_note), onClick = actions.onPacks)
@@ -5282,7 +5554,7 @@ index 2d56cd8b..6e00308c 100644
      Tile(Modifier.fillMaxWidth()) {
          var sent by remember { mutableStateOf(false) }
          var testNote by remember { mutableStateOf<String?>(null) }
-@@ -337,22 +387,19 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -337,22 +389,19 @@ private fun SubtitlesPage(onOpen: (SettingsPageId) -> Unit) {
  }
  
  /**
@@ -5308,7 +5580,7 @@ index 2d56cd8b..6e00308c 100644
              AnimatedVisibility(SubtitlePalette.lowContrast(style), enter = fadeIn(), exit = fadeOut()) {
                  Caption(stringResource(R.string.set_low_contrast), Tokens.Color.danger)
              }
-@@ -364,18 +411,39 @@ private fun LookTiles(onTv: Boolean) {
+@@ -364,18 +413,39 @@ private fun LookTiles(onTv: Boolean) {
              look.change { fontSize = SubtitlePalette.fontSize(value.toInt()) }
          }, valueRange = 16f..50f, steps = 33, ends = "16" to "50", note = stringResource(R.string.ss_text_size_note),
              onValueChangeFinished = { test() })
@@ -5357,7 +5629,7 @@ index 2d56cd8b..6e00308c 100644
                  }
                  test()
              }
-@@ -393,14 +461,12 @@ private fun LookTiles(onTv: Boolean) {
+@@ -393,14 +463,12 @@ private fun LookTiles(onTv: Boolean) {
                  test()
              }
          }
@@ -5377,7 +5649,7 @@ index 2d56cd8b..6e00308c 100644
                  test()
              }
          }
-@@ -413,23 +479,16 @@ private fun LookTiles(onTv: Boolean) {
+@@ -413,23 +481,16 @@ private fun LookTiles(onTv: Boolean) {
                  test()
              }
          }
@@ -5409,7 +5681,7 @@ index 2d56cd8b..6e00308c 100644
          }
      }
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-@@ -442,7 +501,7 @@ private fun LookTiles(onTv: Boolean) {
+@@ -442,7 +503,7 @@ private fun LookTiles(onTv: Boolean) {
          val mode = remember(version) { settings.nameColorChoice }
          SettingUnit(stringResource(R.string.ss_name_color), if (mode == NameColorMode.TEXT) stringResource(R.string.set_name_same_note) else null) {
              val modes = listOf(NameColorMode.TEXT, NameColorMode.SINGLE, NameColorMode.SPEAKER, NameColorMode.LINE)
@@ -5418,7 +5690,7 @@ index 2d56cd8b..6e00308c 100644
                  stringResource(R.string.set_name_line)), modes.indexOf(mode)) { index ->
                  val chosen = modes[index]
                  look.change { setNameColorChoice(chosen) }
-@@ -464,12 +523,9 @@ private fun LookTiles(onTv: Boolean) {
+@@ -464,12 +525,9 @@ private fun LookTiles(onTv: Boolean) {
      }
  }
  
@@ -5433,7 +5705,7 @@ index 2d56cd8b..6e00308c 100644
      val context = LocalContext.current
      val settings = Services.settings
      var placement by remember { mutableStateOf(settings.tvPlacement) }
-@@ -481,27 +537,20 @@ private fun PlacementTile(enabled: Boolean) {
+@@ -481,27 +539,20 @@ private fun PlacementTile(enabled: Boolean) {
              SubtitlePlacement.ABOVE -> R.string.ss_placement_above_note
              SubtitlePlacement.BELOW -> R.string.ss_placement_below_note
              SubtitlePlacement.FIXED -> R.string.ss_placement_fixed_note
@@ -5466,7 +5738,7 @@ index 2d56cd8b..6e00308c 100644
                  onValueChangeFinished = { TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text)) })
          }
      }
-@@ -509,11 +558,12 @@ private fun PlacementTile(enabled: Boolean) {
+@@ -509,11 +560,12 @@ private fun PlacementTile(enabled: Boolean) {
  
  // MARK: Okuma
  
@@ -5480,7 +5752,7 @@ index 2d56cd8b..6e00308c 100644
      // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
      SecondaryButton(stringResource(R.string.set_reset_areas)) {
          settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
-@@ -521,7 +571,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -521,7 +573,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      }
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
@@ -5488,7 +5760,7 @@ index 2d56cd8b..6e00308c 100644
      // Alan bu sayfada (ya da oyun profiliyle) değişince not da yenilenir; Tam ekran'dan çıkılınca eski not kalıyordu.
      var fullScreen by remember(resets) { mutableStateOf(settings.areaPreset == com.couchsubs.mobile.core.AreaPreset.FULL) }
      DisposableEffect(settings) {
-@@ -531,7 +580,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -531,7 +582,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
@@ -5496,7 +5768,7 @@ index 2d56cd8b..6e00308c 100644
              val choices = ScreenTextChoice.SELECTABLE
              Segmented(listOf(stringResource(R.string.ss_off), stringResource(R.string.ss_objectives), stringResource(R.string.ss_all)),
                  choices.indexOf(screenText)) { index ->
-@@ -553,38 +601,27 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -553,38 +603,27 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
                      buttonPrompts = settings.translatesButtonPrompts
                  }
              }
@@ -5543,7 +5815,7 @@ index 2d56cd8b..6e00308c 100644
  
  private fun color(hex: String?): Color? = SubtitlePalette.rgb(hex)?.let { Color(it.first.toFloat(), it.second.toFloat(), it.third.toFloat()) }
  
-@@ -601,23 +638,24 @@ private class LookState(val settings: AppSettings) {
+@@ -601,23 +640,24 @@ private class LookState(val settings: AppSettings) {
  
  /** TV önizlemesi: oyun sahnesi üstünde altyazı kutuları, ayarların renk ve boyuyla (Mac SubtitlePreviewBox gibi). */
  @Composable
@@ -5571,7 +5843,7 @@ index 2d56cd8b..6e00308c 100644
          shown.forEachIndexed { index, (who, line) ->
              // Zemin TV'deki gibi (OverlayCover.boxOpacity; Mac ve iPhone önizlemesi aynı): "Örtsün"de en alttaki (en yeni)
              // satır her koyulukta tam opak, önceki satırlar koyuluğun %83'ü. Eskiden hepsi koyulukla çiziliyordu.
-@@ -635,30 +673,62 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -635,30 +675,62 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
                  fontWeight = if (style.bold) FontWeight.Bold else FontWeight.SemiBold,
                  shadow = if (style.background == 0) Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 3f) else null),
                  textAlign = TextAlign.Center,
@@ -5651,7 +5923,7 @@ index 2d56cd8b..6e00308c 100644
              }
          }
      }
-@@ -666,7 +736,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -666,7 +738,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -5660,7 +5932,7 @@ index 2d56cd8b..6e00308c 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -691,7 +761,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -691,7 +763,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -5671,7 +5943,7 @@ index 2d56cd8b..6e00308c 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -700,57 +772,50 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -700,57 +774,50 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -5745,7 +6017,7 @@ index 2d56cd8b..6e00308c 100644
                  else -> if (engine == EngineChoice.CLAUDE || engine == EngineChoice.DEEPSEEK || engine == EngineChoice.LOCAL) engine else EngineChoice.OPENAI
              })
          }
-@@ -761,45 +826,41 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -761,45 +828,41 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
              choose(when (it) { 1 -> EngineChoice.CLAUDE; 2 -> EngineChoice.DEEPSEEK; 3 -> EngineChoice.LOCAL; else -> EngineChoice.OPENAI })
          }
          if (engine == EngineChoice.OPENAI || engine == EngineChoice.CLAUDE || engine == EngineChoice.DEEPSEEK) Caption(stringResource(R.string.ss_other_engine_note))
@@ -5806,7 +6078,7 @@ index 2d56cd8b..6e00308c 100644
                      // Anahtardaki görünmez karakterler (araya giren boşluk, satır sonu, bölünmez boşluk…) her yerden silinir.
                      val typed = DeepLKey.clean(key)
                      checking = true
-@@ -830,14 +891,12 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -830,14 +893,12 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
                          if (KeyCheck.accepted(state) && !stored) Backend.breadcrumb("API anahtarı gizli depoya kaydedilemedi: $logName")
                          checking = false
                          if (stored) {
@@ -5823,7 +6095,7 @@ index 2d56cd8b..6e00308c 100644
                              if (KeyCheck.accepted(state)) keyNotStored = true else keyRejected = true
                          }
                      }
-@@ -845,26 +904,17 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -845,26 +906,17 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
                  AnimatedNote(when {
                      keyNotStored -> stringResource(R.string.settings_key_not_stored)
                      keyRejected -> deepLRejection?.let { deepLUsageText(it) }
@@ -5851,7 +6123,7 @@ index 2d56cd8b..6e00308c 100644
  /**
   * Kaydedilen yapay zekâ anahtarının denemesi hatayla bittiyse anahtarın altındaki notun metni: anahtar yine kaydedilir
   * (kota geçici olabilir) ama kullanıcı sorunu çeviri başlamadan görür (X @rithimfall: yeni Gemini anahtarı 429 aldı,
-@@ -901,7 +951,7 @@ private fun ObsAddress() {
+@@ -901,7 +953,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -5860,7 +6132,7 @@ index 2d56cd8b..6e00308c 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -931,7 +981,6 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -931,7 +983,6 @@ private fun DevicesPage(actions: SettingsActions) {
          if (settings.xbox) RowItem("Xbox", settings.xboxConsole?.name ?: stringResource(R.string.profile_not_paired), onClick = actions.onPairing)
          else {
              RowItem(stringResource(R.string.settings_ps5), settings.console?.name ?: stringResource(R.string.profile_not_paired), onClick = actions.onPairing)
@@ -5868,7 +6140,7 @@ index 2d56cd8b..6e00308c 100644
              RowItem(stringResource(R.string.profile_psn),
                  stringResource(if (settings.accountId != null) R.string.profile_psn_linked_short else R.string.profile_psn_missing), onClick = actions.onPsn)
          }
-@@ -944,6 +993,38 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -944,6 +995,38 @@ private fun DevicesPage(actions: SettingsActions) {
      }
      XboxSignOutRow()
      PsnSignOutRow()
@@ -5907,7 +6179,7 @@ index 2d56cd8b..6e00308c 100644
      // İkinci hesabın PS5 giriş şifresi: yalnız 4 hane gizli depoya (Keystore) yazılır; silinince kaldırılır.
      if (!settings.xbox) {
          var passcode by remember { mutableStateOf(settings.loginPasscode ?: "") }
-@@ -962,6 +1043,17 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -962,6 +1045,17 @@ private fun DevicesPage(actions: SettingsActions) {
          }
      }
      TvCard(actions)
@@ -5925,7 +6197,7 @@ index 2d56cd8b..6e00308c 100644
      Tile(Modifier.fillMaxWidth()) {
          SectionTitle(stringResource(R.string.ss_obs))
          Caption(stringResource(R.string.ss_obs_note))
-@@ -970,41 +1062,9 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -970,41 +1064,9 @@ private fun DevicesPage(actions: SettingsActions) {
      SecondScreenTile()
  }
  
@@ -5968,7 +6240,7 @@ index 2d56cd8b..6e00308c 100644
   */
  @Composable
  private fun TvCard(actions: SettingsActions) {
-@@ -1052,11 +1112,10 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1052,11 +1114,10 @@ private fun TvCard(actions: SettingsActions) {
              }
          }
          LaunchedEffect(sent) { if (sent) { kotlinx.coroutines.delay(1500); sent = false } }
@@ -5983,7 +6255,7 @@ index 2d56cd8b..6e00308c 100644
                  // Çeviri sürmüyorsa bekleme sunucusu açılır, TV uygulaması bağlanınca altyazı gider (iPhone ile aynı).
                  val waiting = TranslationService.connectedTvs() == 0
                  testNote = if (!TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text)))
-@@ -1069,9 +1128,9 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1069,9 +1130,9 @@ private fun TvCard(actions: SettingsActions) {
              // TV yoksa "TV'yi Bağla", eşli ama TV uygulaması bağlı değilse "TV'de CouchSubs'ı Aç" (eşleşme onayı açılır,
              // bağlanana dek düğme yükleniyor), bağlıyken eşleştirme düğmesi yok (önceden eşli ve bağlı TV'de de "TV'yi
              // Eşleştir" duruyordu; Mac, Windows ve iPhone ile aynı).
@@ -5995,7 +6267,7 @@ index 2d56cd8b..6e00308c 100644
                  enabled = !openingApp, busy = openingApp,
              ) { whenReachable {
                  openFailed = false
-@@ -1080,11 +1139,9 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1080,11 +1141,9 @@ private fun TvCard(actions: SettingsActions) {
                  if (!pairingOpened) openFailed = true
              } }
          }
@@ -6010,7 +6282,7 @@ index 2d56cd8b..6e00308c 100644
              if (live.connectedTvs > 0) {
                  openingApp = false
                  justConnected = true
-@@ -1106,17 +1163,7 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1106,17 +1165,7 @@ private fun TvCard(actions: SettingsActions) {
              Text(stringResource(R.string.settings_pair_tv_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
          if (settings.tvPlacement == SubtitlePlacement.FIXED)
              Caption(stringResource(R.string.settings_placement_fixed_note))
@@ -6029,7 +6301,7 @@ index 2d56cd8b..6e00308c 100644
      }
  }
  
-@@ -1137,6 +1184,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1137,6 +1186,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -6041,7 +6313,7 @@ index 2d56cd8b..6e00308c 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1146,23 +1198,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1146,23 +1200,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              }
          }
      }
@@ -6067,7 +6339,7 @@ index 2d56cd8b..6e00308c 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
          // İzin yokken bildirim gelmez: anahtarlar açık görünmez, açılınca izin istenir (iPhone ile aynı).
-@@ -1175,8 +1219,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1175,8 +1221,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              notifyDisconnect = it; settings.notifyDisconnect = it
              if (it) notifications.request()
          }
@@ -6084,7 +6356,7 @@ index 2d56cd8b..6e00308c 100644
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_privacy))
-@@ -1199,9 +1251,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1199,9 +1253,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -6102,7 +6374,7 @@ index 2d56cd8b..6e00308c 100644
          SecondaryButton(stringResource(R.string.log_send), Modifier.fillMaxWidth()) { sendingLog = true }
          Caption(stringResource(R.string.ss_log_send_note))
      }
-@@ -1274,14 +1333,27 @@ private fun AdvancedPage() {
+@@ -1274,14 +1335,27 @@ private fun AdvancedPage() {
              }
          }
      }
@@ -6135,7 +6407,7 @@ index 2d56cd8b..6e00308c 100644
              Segmented(listOf(stringResource(R.string.settings_display_mode_auto), stringResource(R.string.settings_display_mode_in_app),
                  stringResource(R.string.settings_display_mode_overlay)), displayMode.ordinal) {
                  displayMode = TvDisplayMode.entries[it]
-@@ -1289,7 +1361,7 @@ private fun AdvancedPage() {
+@@ -1289,7 +1363,7 @@ private fun AdvancedPage() {
              }
          }
          // Katmanda TV resmi büyütüyor mu (Mac, Windows ve iPhone ile aynı): bilinince örtü İngilizce satır boyunda kalır.
@@ -6146,7 +6418,7 @@ index 2d56cd8b..6e00308c 100644
                  stringResource(R.string.settings_overlay_zoom_zoomed)), overlayZoom.ordinal) {
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
 new file mode 100644
-index 00000000..1c9e9500
+index 0000000..1c9e950
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StExtras.kt
 @@ -0,0 +1,359 @@
@@ -6511,7 +6783,7 @@ index 00000000..1c9e9500
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 00000000..f4ea4259
+index 0000000..f4ea425
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 @@ -0,0 +1,666 @@
@@ -7183,7 +7455,7 @@ index 00000000..f4ea4259
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 new file mode 100644
-index 00000000..0d7e0e90
+index 0000000..0d7e0e9
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StHome.kt
 @@ -0,0 +1,340 @@
@@ -7527,9 +7799,209 @@ index 00000000..0d7e0e90
 +    }
 +    if (themes) StThemeDialog({ themes = false }) { StSkin.select(context, it) }
 +}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StProduceUi.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StProduceUi.kt
+new file mode 100644
+index 0000000..badd1f0
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StProduceUi.kt
+@@ -0,0 +1,194 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: Ayarlar › Altyazı Üretme.
++package com.couchsubs.mobile.ui
++
++import android.content.Context
++import android.net.Uri
++import android.widget.Toast
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import com.couchsubs.mobile.Services
++import com.couchsubs.mobile.core.ArchiveLine
++import com.couchsubs.mobile.core.DubbingOutput
++import com.couchsubs.mobile.core.GamePackImporter
++import com.couchsubs.mobile.core.SpokenLine
++import com.couchsubs.mobile.service.StArchive
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.withContext
++
++private const val PAGE = 30
++
++@Composable
++private fun Hint(text: String) = Text(text, style = Tokens.Type.caption, color = Tokens.Color.secondary)
++
++private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
++
++private fun write(context: Context, uri: Uri, text: String): Boolean = runCatching {
++    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray(Charsets.UTF_8)) }
++}.isSuccess
++
++@Composable
++internal fun StProducePage() {
++    val context = LocalContext.current
++    val scope = rememberCoroutineScope()
++    val version by StArchive.version.collectAsState()
++    var record by remember { mutableStateOf(StArchive.enabled(context)) }
++    var games by remember { mutableStateOf<List<String>>(emptyList()) }
++    var game by remember { mutableStateOf<String?>(null) }
++    var lines by remember { mutableStateOf<List<ArchiveLine>>(emptyList()) }
++    var query by remember { mutableStateOf("") }
++    var shown by remember { mutableStateOf(PAGE) }
++    var editing by remember { mutableStateOf<ArchiveLine?>(null) }
++    var confirmDelete by remember { mutableStateOf(false) }
++
++    LaunchedEffect(version, game) {
++        games = withContext(Dispatchers.IO) { StArchive.games(context) }
++        val current = game?.takeIf { it in games } ?: games.firstOrNull()
++        game = current
++        lines = if (current == null) emptyList()
++            else withContext(Dispatchers.IO) { StArchive.read(context, current) { it.lines.asReversed() } }
++    }
++
++    // Seçilen biçimin metni dosya seçildikten sonra üretilir.
++    var format by remember { mutableStateOf("json") }
++    fun save(uri: Uri?) {
++        val name = game ?: return
++        if (uri == null) return
++        val kind = format
++        scope.launch {
++            val done = withContext(Dispatchers.IO) {
++                val text = StArchive.read(context, name) {
++                    when (kind) {
++                        "txt" -> it.toTxt()
++                        "srt" -> it.toSrt()
++                        else -> it.toJson()
++                    }
++                }
++                write(context, uri, text)
++            }
++            toast(context, if (done) "Dosya kaydedildi." else "Dosya kaydedilemedi.")
++        }
++    }
++    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { save(it) }
++    val saveTxt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { save(it) }
++    val saveSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { save(it) }
++
++    fun makePack(name: String) = scope.launch {
++        val result = withContext(Dispatchers.IO) {
++            runCatching { StArchive.installPack(context, name, Services.importedPacksDirectory) }.getOrNull()
++        }
++        if (result == true) Services.localPacksChanged()
++        toast(context, when (result) {
++            true -> "Paket kuruldu. Aynı satırlar artık internetsiz gelir."
++            false -> "Bu adla içe aktarılmış başka bir paket var. Önce onu Oyun paketleri'nden sil."
++            null -> "Paket kurulamadı."
++        })
++    }
++
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SwitchRow("Çevirileri arşivle", "Oynarken çevrilen her altyazı oyununa göre kaydedilir.", record) {
++            record = it; StArchive.setEnabled(context, it)
++        }
++    }
++    val name = game
++    if (name == null) {
++        Hint("Henüz kayıt yok. Çeviriyi başlatıp oynadıkça satırlar burada birikir.")
++        return
++    }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SectionTitle("Oyun")
++        Select(games, games.indexOf(name).coerceAtLeast(0)) { game = games[it]; shown = PAGE; query = "" }
++        Hint("${lines.size} satır · ${lines.count { it.edited }} düzeltilmiş")
++        SectionTitle("Dışa aktar")
++        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
++            val file = GamePackImporter.makeId(name).removePrefix("community-")
++            SecondaryButton("JSON", Modifier.weight(1f)) { format = "json"; saveJson.launch("$file.json") }
++            SecondaryButton("SRT", Modifier.weight(1f)) { format = "srt"; saveSrt.launch("$file.srt") }
++            SecondaryButton("TXT", Modifier.weight(1f)) { format = "txt"; saveTxt.launch("$file.txt") }
++        }
++        if (name != StArchive.GENERAL) {
++            PrimaryButton("Oyun paketi olarak kur", Modifier.fillMaxWidth()) { makePack(name) }
++            Hint("Düzeltmelerin oyunda geçerli olsun diye paketi yeniden kur.")
++        }
++        GhostButton("Bu oyunun arşivini sil", color = Tokens.Color.danger) { confirmDelete = true }
++    }
++
++    Field(query, { query = it; shown = PAGE }, "Ara", placeholder = "İngilizce, Türkçe ya da karakter")
++    val found = remember(lines, query) {
++        if (query.isBlank()) lines else lines.filter {
++            it.source.contains(query, true) || it.translation.contains(query, true) || it.speaker?.contains(query, true) == true
++        }
++    }
++    if (found.isNotEmpty()) RowList(found.take(shown).map { line ->
++        {
++            Column(Modifier.fillMaxWidth().padding(vertical = Tokens.Space.inline),
++                verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
++                if (line.edited) Text("Düzeltildi", style = Tokens.Type.mono, color = Tokens.Color.accentText)
++                Text(line.source, style = Tokens.Type.caption, color = Tokens.Color.secondary)
++                Text(line.translation, style = Tokens.Type.body, color = Tokens.Color.text)
++                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
++                    GhostButton("▶ Dinle") {
++                        Services.dubber.game = name
++                        Services.dubber.speak(SpokenLine.of(line.source, line.translation), Services.settings.dubbingCast,
++                            DubbingOutput.PHONE)
++                    }
++                    GhostButton("Düzelt") { editing = line }
++                    GhostButton("Sil", color = Tokens.Color.danger) { StArchive.change(context, name) { it.remove(line.source) } }
++                }
++            }
++        }
++    })
++    if (found.size > shown) SecondaryButton("Daha fazla göster", Modifier.fillMaxWidth()) { shown += PAGE }
++
++    editing?.let { line ->
++        var text by remember(line) { mutableStateOf(line.translation) }
++        AlertDialog(
++            onDismissRequest = { editing = null },
++            title = { Text("Çeviriyi düzelt") },
++            text = {
++                Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
++                    Hint(line.source)
++                    Field(text, { text = it }, "Türkçe", lines = 3)
++                }
++            },
++            confirmButton = {
++                TextButton({
++                    val changed = text
++                    StArchive.change(context, name) { it.edit(line.source, changed) }
++                    editing = null
++                }) { Text("Kaydet") }
++            },
++            dismissButton = { TextButton({ editing = null }) { Text("Vazgeç") } },
++            containerColor = Tokens.Color.surface2,
++        )
++    }
++    if (confirmDelete) AlertDialog(
++        onDismissRequest = { confirmDelete = false },
++        title = { Text("$name arşivi silinsin mi?") },
++        text = { Text("Kayıtlı satırlar ve düzeltmeler silinir. Kurduğun paket kalır.") },
++        confirmButton = {
++            TextButton({ confirmDelete = false; StArchive.delete(context, name) }) { Text("Sil", color = Tokens.Color.danger) }
++        },
++        dismissButton = { TextButton({ confirmDelete = false }) { Text("Vazgeç") } },
++        containerColor = Tokens.Color.surface2,
++    )
++}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
 new file mode 100644
-index 00000000..ff3d389c
+index 0000000..ff3d389
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSkin.kt
 @@ -0,0 +1,346 @@
@@ -7881,7 +8353,7 @@ index 00000000..ff3d389c
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StVoiceUi.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StVoiceUi.kt
 new file mode 100644
-index 00000000..31f77e8e
+index 0000000..31f77e8
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StVoiceUi.kt
 @@ -0,0 +1,106 @@
@@ -7992,7 +8464,7 @@ index 00000000..31f77e8e
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
-index ed970ff1..73419d32 100644
+index ed970ff..73419d3 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/Theme.kt
 @@ -107,7 +107,7 @@ object Tokens {
@@ -8134,7 +8606,7 @@ index ed970ff1..73419d32 100644
              // Çubuklar önce ölçülür, içerik onların yüksekliğini iç boşluk olarak alır (Scaffold gibi): ilk karede de içerik
              // başlığın altında başlar, sonradan kaymaz. Çizim sırası içerik, sonra çubuklar (içerik altlarından kayar).
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
-index 51b9a544..da10d4ce 100644
+index 51b9a54..da10d4c 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/TvInstallScreen.kt
 @@ -3,6 +3,7 @@
@@ -61351,7 +61823,7 @@ zd<vJY+jCD&PjCN*gG<931HB@f;o%D%&4tp-w2<6mG!6WZpPs}&(E7iP|Gtp_>PMld
 d$-)%xOOSQ1x+=B+0000tubEyg(|3IOKL8HBfpP!<
 
 diff --git a/couchsubs-android/app/src/main/res/values-en/strings.xml b/couchsubs-android/app/src/main/res/values-en/strings.xml
-index 27f914c9..39d965b7 100644
+index 27f914c..e11ea6a 100644
 --- a/couchsubs-android/app/src/main/res/values-en/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values-en/strings.xml
 @@ -3,7 +3,7 @@
@@ -61768,12 +62240,14 @@ index 27f914c9..39d965b7 100644
      <string name="ss_log_send_note">Sends this session\'s log so a problem can be looked into; you get a code to share.</string>
      <string name="ss_setup_again_q">Set up again?</string>
      <string name="ss_setup_again_confirm">Set up again</string>
-@@ -1092,4 +1096,15 @@
+@@ -1092,4 +1096,17 @@
      <string name="ss_screen">Screen and Background</string>
      <string name="set_dim_on_start">Dim the Screen When Translation Starts</string>
      <string name="set_dim_on_start_note">Translation keeps running on a black screen: it saves battery and doesn\'t light up a dark room. Touch the screen to bring it back. The screen stays on while subtitles are shown on this phone.</string>
 +    <string name="st_calibration">Oyun Kalibrasyonu</string>
 +    <string name="st_calibration_hint">Oyuna özel ayarlar</string>
++    <string name="st_produce">Altyazı Üretme</string>
++    <string name="st_produce_hint">Oyun arşivi ve dışa aktarma</string>
 +    <string name="st_gta6" translatable="false">GTA 6</string>
 +    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
@@ -61785,7 +62259,7 @@ index 27f914c9..39d965b7 100644
 +    <string name="tvapp_update_short">Update available: %1$s</string>
  </resources>
 diff --git a/couchsubs-android/app/src/main/res/values/strings.xml b/couchsubs-android/app/src/main/res/values/strings.xml
-index 766a3afc..c0da3095 100644
+index 766a3af..f6f134b 100644
 --- a/couchsubs-android/app/src/main/res/values/strings.xml
 +++ b/couchsubs-android/app/src/main/res/values/strings.xml
 @@ -3,7 +3,7 @@
@@ -62204,12 +62678,14 @@ index 766a3afc..c0da3095 100644
      <string name="ss_log_send_note">Bir sorunun incelenebilmesi için bu oturumun günlüğünü gönderir; paylaşacağınız bir kod alırsınız.</string>
      <string name="ss_setup_again_q">Yeniden kurulsun mu?</string>
      <string name="ss_setup_again_confirm">Yeniden kur</string>
-@@ -1103,4 +1107,15 @@
+@@ -1103,4 +1107,17 @@
      <string name="ss_screen">Ekran ve Arka Plan</string>
      <string name="set_dim_on_start">Çeviri Başlayınca Ekranı Karart</string>
      <string name="set_dim_on_start_note">Çeviri siyah ekranda sürer: pil tasarrufu sağlar, karanlık odada ışık yapmaz. Ekranı geri getirmek için dokunun. Altyazı bu telefonda gösterilirken ekran kararmaz.</string>
 +    <string name="st_calibration">Oyun Kalibrasyonu</string>
 +    <string name="st_calibration_hint">Oyuna özel ayarlar</string>
++    <string name="st_produce">Altyazı Üretme</string>
++    <string name="st_produce_hint">Oyun arşivi ve dışa aktarma</string>
 +    <string name="st_gta6" translatable="false">GTA 6</string>
 +    <string name="st_rdr2" translatable="false">Red Dead Redemption 2</string>
 +    <string name="st_phantom" translatable="false">Phantom Blade Zero</string>
@@ -62221,7 +62697,7 @@ index 766a3afc..c0da3095 100644
 +    <string name="tvapp_update_short">Güncelleme var: %1$s</string>
  </resources>
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
-index 4946f640..fb4e8c35 100644
+index 4946f64..fb4e8c3 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/core/ReadPaceTest.kt
 @@ -15,7 +15,7 @@ class ReadPaceTest {
@@ -62234,7 +62710,7 @@ index 4946f640..fb4e8c35 100644
          assertEquals(1000L, ReadPace.intervalMs(3))
          assertEquals(1000L, ReadPace.intervalMs(6))
 diff --git a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
-index bbcb13bf..a44e5d68 100644
+index bbcb13b..a44e5d6 100644
 --- a/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
 +++ b/couchsubs-android/app/src/test/java/com/couchsubs/mobile/ui/screenshots/PerdeScreenshots.kt
 @@ -189,7 +189,7 @@ class PerdeScreenshots {
@@ -62247,7 +62723,7 @@ index bbcb13bf..a44e5d68 100644
  
      @Test fun paketler() = shoot("paketler", PhoneTab.SETTINGS) { PacksScreen(onBack = {}, packInUse = null) }
 diff --git a/design/yeni-arayuz/tasarim.json b/design/yeni-arayuz/tasarim.json
-index 43db5981..9ec0f860 100644
+index 43db598..9ec0f86 100644
 --- a/design/yeni-arayuz/tasarim.json
 +++ b/design/yeni-arayuz/tasarim.json
 @@ -17,12 +17,12 @@
