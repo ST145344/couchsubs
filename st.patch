@@ -3405,20 +3405,23 @@ index 35f6581f..46e626d7 100644
          android:theme="@style/Theme.CouchSubs"
          android:usesCleartextTraffic="true">
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-index c92de07c..b7a0c081 100644
+index c92de07c..14d51602 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/Areas.kt
-@@ -353,6 +353,9 @@ class RegionWatcher(
+@@ -353,6 +353,12 @@ class RegionWatcher(
      /** Oyunun dili İngilizce mi (kurucudaki sourceLanguage). */
      private val english = sourceLanguage == "en"
  
++    /** Ekran bir anda değişti (menü açıldı): sıradaki tur beklemeden başlar. */
++    fun hurry() = synchronized(lock) { lastPass = null }
++
 +    /** Menü hafızası; verilmezse her yazı kararlılık bekler. */
 +    var seenScreens: SeenScreens? = null
 +
      /** Tur aralığının çarpanı ([ReadPressure.slowdown]): altyazı okuması yavaşken ek alanlar seyrek okunur. */
      @Volatile var slowdown: () -> Int = { 1 }
  
-@@ -443,6 +446,7 @@ class RegionWatcher(
+@@ -443,6 +449,7 @@ class RegionWatcher(
  
          /** Alanın izindeki örneklerin bu kadarı bir turda değiştiyse görüntü bütünüyle değişmiştir: beklemeden kaldırılır. */
          internal const val BIG_CHANGE_SHARE = 0.5
@@ -3426,7 +3429,7 @@ index c92de07c..b7a0c081 100644
  
          /** Önceden çevirinin turun iş parçacığında sürdüğü varsayılan (testler): çeviri yine süre sınırıyla beklenir. */
          private val INLINE = Executor { it.run() }
-@@ -1255,6 +1259,18 @@ class RegionWatcher(
+@@ -1255,6 +1262,18 @@ class RegionWatcher(
                  portraitTwin = move(paint.portraitTwin))
          }
  
@@ -3445,7 +3448,7 @@ index c92de07c..b7a0c081 100644
          /** [cutAtAreaEdge] payı (karo genişliği cinsinden). */
          const val AREA_EDGE_TILES = 0.25
  
-@@ -1743,6 +1759,9 @@ class RegionWatcher(
+@@ -1743,6 +1762,9 @@ class RegionWatcher(
       * çevriliyordu (GitHub #1735, Windows beta.123 günlüğü 7 Ara). Yazı gidince aynı turda biter; tur dönmüyorsa son okumadan
       * [MAP_TEXT_HOLD_MS] sonra. Mac/iPhone ve Windows (MapRecentlyRead) aynı.
       */
@@ -3455,7 +3458,7 @@ index c92de07c..b7a0c081 100644
      val mapRecentlyRead: Boolean
          get() {
              val now = clock()
-@@ -1800,6 +1819,8 @@ class RegionWatcher(
+@@ -1800,6 +1822,8 @@ class RegionWatcher(
      )
  
      private class State {
@@ -3464,7 +3467,7 @@ index c92de07c..b7a0c081 100644
          var signature: ByteArray? = null
          /** Alanın son okunduğu karenin zamanı ([onAutoRejected]). */
          var readAt: Long? = null
-@@ -1817,6 +1838,8 @@ class RegionWatcher(
+@@ -1817,6 +1841,8 @@ class RegionWatcher(
           * tur daha geçerse bildirilir (Mac/iPhone ve Windows'ta aynı okumanın kararlı sayılıp reddedilmesi).
           */
          var rejectPending = false
@@ -3473,7 +3476,7 @@ index c92de07c..b7a0c081 100644
          var lastRead: String? = null
          var candidate: Candidate? = null
          var shown = ""
-@@ -2199,7 +2222,8 @@ class RegionWatcher(
+@@ -2199,7 +2225,8 @@ class RegionWatcher(
      fun offer(
          offered: List<ExtraArea>, crop: (CropRegion) -> Crop?, screen: (() -> Screen?)?, capturedAt: Long? = null, run: (Runnable) -> Unit,
      ): Boolean {
@@ -3483,7 +3486,7 @@ index c92de07c..b7a0c081 100644
          var manualDue = false
          var phone: PhoneRegionSession? = null
          val started = synchronized(lock) {
-@@ -2247,6 +2271,19 @@ class RegionWatcher(
+@@ -2247,6 +2274,19 @@ class RegionWatcher(
          return true
      }
  
@@ -3503,7 +3506,7 @@ index c92de07c..b7a0c081 100644
      /** Alanın izi son okunandan değişti mi (tur onu okuyacak; [visit]); bilinmeyen alan okunur. Kilit altında çağrılır. */
      private fun willRead(id: String, signature: ByteArray): Boolean =
          states[id]?.signature?.let { RegionSignature.changed(it, signature) } ?: true
-@@ -2529,6 +2566,7 @@ class RegionWatcher(
+@@ -2529,6 +2569,7 @@ class RegionWatcher(
              if (started != session) return
              states.getOrPut(area.id) { State() }
          }
@@ -3511,7 +3514,7 @@ index c92de07c..b7a0c081 100644
          val changed = rereadsEveryPass || (state.signature?.let { RegionSignature.changed(it, crop.signature) } ?: true)
          state.signature = crop.signature
          val before = state.passSignature
-@@ -2545,7 +2583,11 @@ class RegionWatcher(
+@@ -2545,7 +2586,11 @@ class RegionWatcher(
                  ownYield.reject(area.id, clock())
                  // Çizilmeyen alan yeniden önerilmez; haritanın yazısını okuduysa bu haritanın kapandığını göstermez.
                  synchronized(mapWatch) { mapWatch.release(area.id) }
@@ -3524,7 +3527,7 @@ index c92de07c..b7a0c081 100644
                  return
              }
              state.candidate?.let {
-@@ -2658,6 +2700,17 @@ class RegionWatcher(
+@@ -2658,6 +2703,17 @@ class RegionWatcher(
                  own = Reading(barless.lines.filterNot { line -> line.box?.let { OwnAreas.covers(taken, it.placedIn(area.region.box)) } ?: false })
              }
          }
@@ -3542,7 +3545,7 @@ index c92de07c..b7a0c081 100644
          // Okumadan önceki süzgeçlerin attığı satırlar da sayılır (#1774 tanısı; "yazı okunmadı" ret satırı).
          val tally = ReadTally(reading.lines.size)
          tally.dropped("telefon", reading.lines, shielded.kept.lines)
-@@ -2685,7 +2738,7 @@ class RegionWatcher(
+@@ -2685,7 +2741,7 @@ class RegionWatcher(
          // özgün stilinde, grup grup ve çizim kipiyle (yanına yazma, ikiz kutu) çizilir: önceden tek kutu tuş simgelerinin
          // üstünü örtüyor, yazı boyu her okumada alanın kutusuna göre değişiyordu. Mac ve Windows aynı.
          var candidate = candidate(text, area.region, crop.frame, keepPrompts = area.menu, auto = area.auto, styled = true,
@@ -3551,7 +3554,7 @@ index c92de07c..b7a0c081 100644
          // Haritanın yazısı okundu mu: tür kararından önce (Mac/iPhone ve Windows gibi). Menü durumunda yalnız tuş çubuğunu okuyan
          // alan reddedilip haritayı hiç göstermiyordu, çubuk "kapalı tür (MENU)" kalıyordu (CS-M56QGJ).
          // Otomatik alanda da (#1664): dedektör yan paneli olmayan haritayı bulmuyor; tuş çubuğu ("RECENTER", "2D VIEW") okunur.
-@@ -2717,7 +2770,7 @@ class RegionWatcher(
+@@ -2717,7 +2773,7 @@ class RegionWatcher(
              // Arayüz sözlüğündeki tek sözcüklük menü/ipucu etiketi ("Map", "Settings", "EXIT") ve tuş simgeli ipucu kısa
              // olsa da menü etiketi gibi çevrilir: kısa metin filtresi (en az 8 harf, iki sözcük) menü durumu kısa süre
              // kaçınca onları atıyordu (Sinan Bey, beta.93: "Map", "Settings", "EXIT" İngilizce kaldı; Mac ve Windows aynı).
@@ -3560,7 +3563,7 @@ index c92de07c..b7a0c081 100644
              // Reddin nedeni günlüğe (#1576 tanısı: Mortal Shell II menüleri ve eğitim kartları okunduğu hâlde hiçbir satır
              // yazılmadan çevrilmiyordu; hangi süzgecin attığı görünmüyordu). DropLog sınırlı yazar. Mac/iPhone ve Windows aynı.
              val rejected = when {
-@@ -2754,6 +2807,7 @@ class RegionWatcher(
+@@ -2754,6 +2810,7 @@ class RegionWatcher(
                      state.holds = 0
                      state.candidate = null
                      state.rejectPending = true
@@ -3568,7 +3571,7 @@ index c92de07c..b7a0c081 100644
                      ownYield.read(area.id, emptyList(), clock())
                      clearIfUnsteady(candidate, area, state, before, crop.signature, started)
                      return
-@@ -2765,7 +2819,7 @@ class RegionWatcher(
+@@ -2765,7 +2822,7 @@ class RegionWatcher(
                  ownYield.reject(area.id, clock())
                  // Çizilmeyen alan yeniden önerilmez; haritanın yazısını okuduysa bu haritanın kapandığını göstermez.
                  synchronized(mapWatch) { mapWatch.release(area.id) }
@@ -3577,7 +3580,7 @@ index c92de07c..b7a0c081 100644
                  return
              }
              val plain = candidate
-@@ -2806,11 +2860,15 @@ class RegionWatcher(
+@@ -2806,11 +2863,15 @@ class RegionWatcher(
          // Çevirisi gösterilen alanda art arda boş okuma (görüntü değişirken) yazının gittiğini tek başına kanıtlamaz: kaldırma
          // kararı [clearIfUnsteady]'de (özgün yazının izi ya da süre).
          val emptyWhileShown = candidate.key.isEmpty() && !state.renderedText.isNullOrEmpty()
@@ -3594,7 +3597,7 @@ index c92de07c..b7a0c081 100644
          } else {
              // Seçim kaydı (#1267): gösterilen bir satırın zemini açıktan koyuya (ya da tersine) döndüyse eski kutular o
              // satırın eski renginde kalıyor, yeni okuma doğrulanana dek bozuk çeviri görünüyordu. Eski kutular hemen kalkar;
-@@ -2829,7 +2887,7 @@ class RegionWatcher(
+@@ -2829,7 +2890,7 @@ class RegionWatcher(
              // Haritanın konum kartı da (#1391): imleç gezip kart kayınca yazısı aynı kalan blok çevirisiyle yeni yerine taşınır,
              // kart iki aynı okumayı beklerken kalkıp gelmez (yanıp sönmez).
              // Okuma paneli de (#1385): paragraf kaydırılınca çevirisi iki aynı okumayı beklemeden yeni yerine taşınır.
@@ -3603,7 +3606,7 @@ index c92de07c..b7a0c081 100644
              // Satır farkından sonra gösterilen kutuların zemini kutuların kendisinden (Mac: gösterilen öğelerin stili).
              val shownGrounds = if (state.renderedLayout == null) rendered.mapNotNull { item -> item.surface?.let { item.box to it.background } }
                  else grounds(state.renderedLayout, state.renderedStyles)
-@@ -2942,7 +3000,9 @@ class RegionWatcher(
+@@ -2942,7 +3003,9 @@ class RegionWatcher(
          val patience = synchronized(steadiness) { steadiness[area.id]?.patience ?: 0 }
          val bigChange = before != null && RegionSignature.changedShare(before, signature) >= BIG_CHANGE_SHARE
          // Kaldırılan yazı daha önce geri geldiyse (patience) boş okuma da art arda o kadar tur daha görülmeli.
@@ -5912,7 +5915,7 @@ index 9c840ad1..6372565a 100644
              dropped = true
              tops = alignedTops()
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
-index 1e9f57c9..f4cbdced 100644
+index 1e9f57c9..c4c0abaf 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/ScreenTextDetector.kt
 @@ -257,17 +257,34 @@ class ScreenTextDetector(private val clock: () -> Long = monotonicClock) {
@@ -5971,7 +5974,17 @@ index 1e9f57c9..f4cbdced 100644
          return ExtraArea(id, NAME, clipped, auto = true, menu = menu, map = menu && panel != null)
      }
  
-@@ -669,6 +688,7 @@ class ScreenTextDetector(private val clock: () -> Long = monotonicClock) {
+@@ -488,6 +507,9 @@ class ScreenTextDetector(private val clock: () -> Long = monotonicClock) {
+ 
+     fun finished(): Unit = synchronized(lock) { busy = false }
+ 
++    /** Ekran bir anda değişti: sıradaki örnek beklemeden alınır. */
++    fun hurry(): Unit = synchronized(lock) { lastSample = null }
++
+     /** Soluk görüntünün açılması ([DimTone], #1385); yalnız [sample]'da ([sampleLock] altında) kullanılır. */
+     private val tone = DimTone.limited()
+     private val sampleLock = Any()
+@@ -669,6 +691,7 @@ class ScreenTextDetector(private val clock: () -> Long = monotonicClock) {
              val bright = sample.bright[index]
              // Koyu zeminde açık yazı ya da tersi: açık zeminde koyu yazı (menüde seçili satır).
              val dark = sample.dark[index]
@@ -5979,7 +5992,7 @@ index 1e9f57c9..f4cbdced 100644
              val normal = bright in MIN_BRIGHT..MAX_BRIGHT && dark >= MIN_DARK
              // Menüde kontur yazı da (#1268): GTA 6 haritasının tuş listesi ("2D VIEW", "ADD MARKER") ve görev satırı doğrudan
              // açık, desenli haritanın üstünde beyaz harf + koyu kontur; yarı saydam kartın haritaya binen yarısı da yalnız orta
-@@ -1446,7 +1466,7 @@ object AutoText {
+@@ -1446,7 +1469,7 @@ object AutoText {
          val median = if (heights.size >= 3) heights[heights.size / 2] else null
          return Reading(lines.filterIndexed { i, l ->
              val small = median != null && l.box != null && l.box.bottom - l.box.top < 0.5 * median && l.text.none { it.isLowerCase() }
@@ -6165,10 +6178,10 @@ index 00000000..6c4f2c6d
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StMemory.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StMemory.kt
 new file mode 100644
-index 00000000..8d078625
+index 00000000..a7a7a728
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StMemory.kt
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,143 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: menü hafızası, altyazı yerini öğrenme ve küçük yazıyı büyütme (saf Kotlin; Android'e bağlı değil).
 +package com.couchsubs.mobile.core
@@ -6269,6 +6282,47 @@ index 00000000..8d078625
 +        }
 +        java.util.Arrays.fill(out, w * h, out.size, 128.toByte())
 +        return out
++    }
++}
++
++/** Akıllı mod: sol ve sağ üstteki görev yazısı için nöbet alanları. */
++object StCorners {
++    val areas = listOf(
++        ExtraArea("st-corner-left", "Sol üst", CropRegion(top = 0.03, bottom = 0.40, left = 0.01, right = 0.36)),
++        ExtraArea("st-corner-right", "Sağ üst", CropRegion(top = 0.03, bottom = 0.35, left = 0.64, right = 0.99)),
++    )
++}
++
++/**
++ * Menü açılışı: ekran bir anda büyük ölçüde değişir ve sonra durur. Oyunda kamera dönerken görüntü durmadığı için
++ * tetiklenmez. [cells] karenin kaba parlaklık ızgarasıdır.
++ */
++class SceneJump {
++    private var previous: IntArray? = null
++    private var jumped = false
++    private var firedAt: Long? = null
++
++    fun note(cells: IntArray, now: Long): Boolean {
++        val before = previous
++        previous = cells
++        if (before == null || before.size != cells.size || cells.isEmpty()) return false
++        val changed = cells.indices.count { kotlin.math.abs(cells[it] - before[it]) > CELL_CHANGE }.toDouble() / cells.size
++        if (changed >= JUMP_SHARE) {
++            jumped = true
++            return false
++        }
++        if (!jumped || changed > STILL_SHARE) return false
++        jumped = false
++        if (firedAt?.let { now - it < COOLDOWN_MS } == true) return false
++        firedAt = now
++        return true
++    }
++
++    companion object {
++        const val CELL_CHANGE = 25
++        const val JUMP_SHARE = 0.5
++        const val STILL_SHARE = 0.15
++        const val COOLDOWN_MS = 2000L
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StVoices.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/core/StVoices.kt
@@ -7979,7 +8033,7 @@ index 00000000..01262325
 +    }.getOrNull()
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index cea268f9..cb40b45d 100644
+index cea268f9..ef830108 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -85,6 +85,7 @@ class TranslationService : Service() {
@@ -8037,10 +8091,35 @@ index cea268f9..cb40b45d 100644
      /** "Telefon çevirisi kapalı, açmak ister misiniz?" ipucu (oturumda bir kez; [com.couchsubs.mobile.core.GamePhoneHint]). */
      private val gamePhoneHint = com.couchsubs.mobile.core.GamePhoneHint()
      @Volatile private var phoneTracking = false
-@@ -757,9 +764,110 @@ class TranslationService : Service() {
+@@ -757,9 +764,135 @@ class TranslationService : Service() {
  
      override fun onBind(intent: Intent?): IBinder? = null
  
++    private val sceneJump = com.couchsubs.mobile.core.SceneJump()
++    private var jumpCheckedAt = 0L
++    @Volatile private var cornerAreas: List<com.couchsubs.mobile.core.ExtraArea> = emptyList()
++
++    /** Akıllı mod (yalnız genel ayarlarda; kalibrasyon ve telefon ısınması önceliklidir). */
++    private fun smartMode(frame: com.couchsubs.mobile.remoteplay.VideoFrame, now: Long) {
++        val active = com.couchsubs.mobile.ui.StSmart.isOn(this) && !com.couchsubs.mobile.core.GtaMode.on &&
++            com.couchsubs.mobile.core.GtaMode.calibratedRegion == null && !fullScreenArea && settings.autoScreenText
++        cornerAreas = if (active && thermal < 2) com.couchsubs.mobile.core.StCorners.areas else emptyList()
++        if (!active || thermal >= 1 || now - jumpCheckedAt < 200) return
++        jumpCheckedAt = now
++        runCatching {
++            val buffer = frame.buffer
++            val cells = IntArray(32 * 18) { i ->
++                val x = (i % 32) * frame.width / 32 + frame.width / 64
++                val y = (i / 32) * frame.height / 18 + frame.height / 36
++                buffer.get(y * frame.rowStride + x).toInt() and 0xff
++            }
++            if (sceneJump.note(cells, now)) {
++                detector.hurry()
++                regionWatcher?.hurry()
++            }
++        }
++    }
++
 +    /** Kalibrasyonu açık oyunda altyazının nerede çıktığı not edilir; kalibrasyon sayfasında öneri olur. */
 +    private fun learnSubtitleArea(source: String) {
 +        if (!com.couchsubs.mobile.core.GtaMode.on) return
@@ -8149,7 +8228,7 @@ index cea268f9..cb40b45d 100644
              settings.gameAreaPresets, playedGame, settings.areaPreset, settings.extraAreas, settings.activeAreaProfile != null,
              phoneOpen)
      }
-@@ -809,6 +917,7 @@ class TranslationService : Service() {
+@@ -809,6 +942,7 @@ class TranslationService : Service() {
          }
          phoneSeen = seen
          phoneBounds = seenBounds
@@ -8157,7 +8236,7 @@ index cea268f9..cb40b45d 100644
          // Telefon indirildi (yerindeki sahne değişti): TV'deki telefon kutusu beklemeden kalkar; başka kapanışta kutu kısa süre
          // tutulur, telefon aynı yerde yeniden açılınca yeniden gönderilmez ([com.couchsubs.mobile.core.PhoneRegionSession.CLOSE_HOLD_MS];
          // Mac/iPhone ve Windows aynı).
-@@ -826,6 +935,7 @@ class TranslationService : Service() {
+@@ -826,6 +960,7 @@ class TranslationService : Service() {
          regionWatcher?.closePhone()
          phoneSeen = false
          phoneBounds = null
@@ -8165,7 +8244,7 @@ index cea268f9..cb40b45d 100644
          setPhoneOpen(false)
      }
  
-@@ -844,7 +954,7 @@ class TranslationService : Service() {
+@@ -844,7 +979,7 @@ class TranslationService : Service() {
          // Oyun telefonu açıkken ekranı telefon oturumu okur; otomatik ekran yazısı aynı yazıyı ikinci kez çevirmesin. Telefon
          // çevirisi kapalıyken de görünen telefonun ekranına kutu çizilmez ([phoneSeen]): telefonun yeri dışlanır, dışındaki
          // tuş çubuğu ("SCROLL / SEND / EXIT") yine çevrilir ([com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone]).
@@ -8174,7 +8253,16 @@ index cea268f9..cb40b45d 100644
              if (autoAreas.isNotEmpty()) resetScreenText()
              return
          }
-@@ -897,6 +1007,7 @@ class TranslationService : Service() {
+@@ -872,7 +1007,7 @@ class TranslationService : Service() {
+         // Kenar bildirimi ve bildirim kartı (NoticeCard, #1443) kendi alanında okunur: başlığı ikinci kez ekran yazısı olmaz
+         // (Mac/iPhone ve Windows aynı).
+         // Kullanıcının kendi ek alanı ayrı verilir: içindeki yazı önerilmez, kenarını aşan yazı bütün önerilir ([OwnAreas]).
+-        val owns = extraAreas.filter(com.couchsubs.mobile.core.OwnAreas::isOwn).map { it.region }
++        val owns = (extraAreas + cornerAreas).filter(com.couchsubs.mobile.core.OwnAreas::isOwn).map { it.region }
+         val excluded = extraAreas.filterNot(com.couchsubs.mobile.core.OwnAreas::isOwn).map { it.region } + noticeAreas.map { it.region } +
+             listOfNotNull(phone?.let { com.couchsubs.mobile.core.ScreenTextDetector.paddedPhone(it) })
+         val subtitle = region
+@@ -897,6 +1032,7 @@ class TranslationService : Service() {
      override fun onCreate() {
          super.onCreate()
          settings = AppSettings(this)
@@ -8182,7 +8270,7 @@ index cea268f9..cb40b45d 100644
          current = this
          // Kendi günlüğü olmayan bileşenlerin (ScreenPresence, translateAll) düşen satır notları logcat'e (Mac/iPhone
          // ve Windows'ta altyazı günlüğü); "Günlüğü Gönder" bunları da toplar.
-@@ -1143,14 +1254,10 @@ class TranslationService : Service() {
+@@ -1143,14 +1279,10 @@ class TranslationService : Service() {
          targetListener = settings.onTargetChanged { targetChanged() }
          // Xbox sesi çeviri sürerken hemen değişir; Xbox'a yeni oturum açılmaz (#871, iPhone/Mac/Windows ile aynı).
          xboxAudioListener = settings.onXboxAudioChanged { session?.setPlayAudio(settings.xboxAudioOnDevice) }
@@ -8199,7 +8287,7 @@ index cea268f9..cb40b45d 100644
              refreshPresetAreas()
          }
          try {
-@@ -1240,9 +1347,13 @@ class TranslationService : Service() {
+@@ -1240,9 +1372,13 @@ class TranslationService : Service() {
              if (menuSender?.poll() == true) pipeline?.skipForMenu()
              // Telefon izleyicisi altyazı okumasından önce bakar: telefon açık değilken onun bu aralıktaki araması altyazı
              // hattının da sonucudur, telefon kare iş parçacığında ikinci kez aranmaz ([GamePhoneTracker.unaided], CS-5KWE5M).
@@ -8214,7 +8302,7 @@ index cea268f9..cb40b45d 100644
                  val area = region
                  // Karenin geldiği an: gecikme buradan TV'ye gidene kadar ölçülür (hattın saatiyle).
                  val capturedAt = com.couchsubs.mobile.core.monotonicClock()
-@@ -1256,6 +1367,7 @@ class TranslationService : Service() {
+@@ -1256,6 +1392,7 @@ class TranslationService : Service() {
                      subtitlePhone = null
                      subtitlePhoneMisses = 0
                      subtitlePhoneGlow.reset()
@@ -8222,7 +8310,7 @@ index cea268f9..cb40b45d 100644
                      subtitlePhoneCandidate = null
                  } else if (now - subtitlePhoneAt >= com.couchsubs.mobile.core.GamePhoneTracker.INTERVAL_MS * subtitlePhoneFactor(now) ||
                      now < subtitlePhoneAt) {
-@@ -1276,17 +1388,22 @@ class TranslationService : Service() {
+@@ -1276,17 +1413,22 @@ class TranslationService : Service() {
                              null
                          }.also { regionWatcher?.timing?.add(com.couchsubs.mobile.core.RegionWatcher.STAGE_TRACK, System.nanoTime() - started) }
                      }
@@ -8249,7 +8337,15 @@ index cea268f9..cb40b45d 100644
                      subtitlePhone = next
                      subtitlePhoneMisses = misses
                      val (candidate, since) = com.couchsubs.mobile.core.SubtitlePipeline.candidate(
-@@ -1335,8 +1452,14 @@ class TranslationService : Service() {
+@@ -1322,6 +1464,7 @@ class TranslationService : Service() {
+             }
+             // Bulucuya ve izleyiciye verilen kare zamanı aynıdır: geç gelen ret sonradan değişen yazıyı düşürmez.
+             val frameAt = com.couchsubs.mobile.core.monotonicClock()
++            smartMode(frame, frameAt)
+             offerScreenText(frame, frameAt)
+             // Ek alanlar saniyede bir, kendi iş parçacığında okunur; altyazı okumasını beklemez, onu bekletmez.
+             // Oyun telefonu açıkken telefonun yazıları telefon okuyucusundadır; kenar bildirimi sayılmaz (telefon çevirisi
+@@ -1335,8 +1478,14 @@ class TranslationService : Service() {
              var screenTaken: RegionPixels? = null
              val screenText = com.couchsubs.mobile.core.ScreenTextDetector.outsidePhone(autoAreas, if (phoneSeen) phoneBounds else null)
              // "Menülerde Türkçeyi yanına yaz" kapalıyken (varsayılan) arayüz yazısı yerinde örtülür (Mac/iPhone ve Windows aynı).
@@ -8261,12 +8357,12 @@ index cea268f9..cb40b45d 100644
 +                settings.screenTextChoice != com.couchsubs.mobile.core.ScreenTextChoice.OFF && !fullScreenArea
 +            if (manual) checkMenu(frame)
 +            val watched = if (manual && com.couchsubs.mobile.core.GtaMode.solo < 0) gtaWatched() + notices
-+                else if (manual) gtaWatched() else extraAreas + presetAreas + missionAreas + notices + screenText
++                else if (manual) gtaWatched() else extraAreas + cornerAreas + presetAreas + missionAreas + notices + screenText
 +            regionWatcher?.offer(watched, crop = { r ->
                  SubtitleReader.copyRegion(frame, r)?.let {
                      com.couchsubs.mobile.core.RegionWatcher.Crop(it, com.couchsubs.mobile.core.RegionSignature.of(it.nv21, it.width, it.height), it.gray, it.color)
                  }
-@@ -1356,6 +1479,8 @@ class TranslationService : Service() {
+@@ -1356,6 +1505,8 @@ class TranslationService : Service() {
                  }
              })
              FramePreview.offer(frame, now)
@@ -8275,7 +8371,7 @@ index cea268f9..cb40b45d 100644
          }
          var wasUnreachable = false
          val onState: (SessionState) -> Unit = { state ->
-@@ -1409,11 +1534,15 @@ class TranslationService : Service() {
+@@ -1409,11 +1560,15 @@ class TranslationService : Service() {
              PlayedGame.packTitles = { packTitles?.filterKeys { it != GameSense.GENERAL_PACK }?.values?.toList() ?: emptyList() }
              // Elle seçilen oyunda satırlar yalnız o oyunun paketinde aranır, paketi yoksa hiç aranmaz (#218).
              PlayedGame.packs = library
@@ -8292,7 +8388,7 @@ index cea268f9..cb40b45d 100644
                  pipeline?.lightInkGame = playsGta6
                  refreshPresetAreas()
                  resetScreenText()
-@@ -1429,7 +1558,7 @@ class TranslationService : Service() {
+@@ -1429,7 +1584,7 @@ class TranslationService : Service() {
                  xbox = xboxConsole != null)
              // Oyun iki dakikada tanınmazsa kart açılır (ayar ve ortak havuz açıksa, oturumda bir kez).
              background.scheduleWithFixedDelay({ PlayedGame.checkAsk(System.currentTimeMillis()) }, 15, 15, TimeUnit.SECONDS)
@@ -8301,7 +8397,7 @@ index cea268f9..cb40b45d 100644
              if (xboxConsole == null) background.scheduleWithFixedDelay({
                  try {
                      // Her yoklamada güncel kayıt kullanılır (oturum PS5'i yeni adreste bulmuş olabilir); yanıt yoksa PS5 ağda
-@@ -1441,7 +1570,7 @@ class TranslationService : Service() {
+@@ -1441,7 +1596,7 @@ class TranslationService : Service() {
                  } catch (error: Exception) {
                      Log.w(TAG, "running game", error)
                  }
@@ -8310,7 +8406,7 @@ index cea268f9..cb40b45d 100644
          } else {
              // Klipte oyun seçimi geçmez: önceki oturumun seçimi paket aramasını sınırlamasın.
              PlayedGame.packs = null
-@@ -1456,7 +1585,11 @@ class TranslationService : Service() {
+@@ -1456,7 +1611,11 @@ class TranslationService : Service() {
                  ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, Services.xboxOpenSession, it, onFrame, stateOf, ::describeXbox,
                      playAudio = settings.xboxAudioOnDevice) }
                  ?: StreamSession(settings.console ?: console!!, accountId!!, onFrame, stateOf,
@@ -8323,7 +8419,7 @@ index cea268f9..cb40b45d 100644
          }
          sourceFactory = makeSource
          val source = makeSource()
-@@ -1582,7 +1715,12 @@ class TranslationService : Service() {
+@@ -1582,7 +1741,12 @@ class TranslationService : Service() {
                  LiveState.shown(pair, pair.packId?.let { packTitles?.get(it) ?: it })
                  // Türkçe dublaj (iPhone ve masaüstüyle aynı): yeni altyazının cümleleri telefonun Türkçe sesiyle okunur. Aslıyla
                  // gösterilen ünlem ("Hey!", #1576) seslendirilmez (iPhone ve masaüstünde de konuşma gitmez).
@@ -8336,7 +8432,7 @@ index cea268f9..cb40b45d 100644
                      server = this@TranslationService.server
                      onCastChanged = { json -> settings.dubbingCast = json }
                  }.speak(com.couchsubs.mobile.core.SpokenLine.of(pair.source, pair.translation), settings.dubbingCast, settings.dubbingOutput)
-@@ -1599,6 +1737,13 @@ class TranslationService : Service() {
+@@ -1599,6 +1763,13 @@ class TranslationService : Service() {
                          Log.e(TAG, "packs identify", error)
                      }
                  }
@@ -8350,7 +8446,7 @@ index cea268f9..cb40b45d 100644
                  Services.addToHistory(pair.source, pair.translation,
                      if (pair.origin == "paket") com.couchsubs.mobile.core.SubtitleHistory.PACK else com.couchsubs.mobile.core.SubtitleHistory.ENGINE)
                  // Paket başına oturumda bir kez (her satırda olay göndermeyelim); toplam sayı oturum sonunda gider.
-@@ -1615,15 +1760,16 @@ class TranslationService : Service() {
+@@ -1615,15 +1786,16 @@ class TranslationService : Service() {
          // ortak havuza önerilmez (arayüz yazıları havuzu kirletmesin). Mac ve iPhone ile aynı.
          val areaReader = SubtitleReader(settings.sourceLanguage)
          // Ön okuma, bulut kotasını tüketmemeli veya paketin son eşleşmesini (oyun tanıma) değiştirmemeli.
@@ -8370,7 +8466,7 @@ index cea268f9..cb40b45d 100644
              // Kendi ek alandaki tuş çubuğu da arayüz sözlüğünden (#1606; Mac/iPhone ve Windows gibi, hedef dil Türkçe).
              translatesUiCommands = settings.sourceLanguage == "en" && settings.targetLanguage == "tr"
              subtitleEcho = com.couchsubs.mobile.core.SubtitleEcho.shared
-@@ -1634,7 +1780,7 @@ class TranslationService : Service() {
+@@ -1634,7 +1806,7 @@ class TranslationService : Service() {
              // günlüğüne; kalıcı günlüğe de seyreltilerek ([diag], #1654).
              onLog = { diag(it) }
              // Ayarlar'daki ekran yazısı türleri (telefon, görev, yardım/eylemler, menüler, diğer).
@@ -8379,7 +8475,7 @@ index cea268f9..cb40b45d 100644
              // "GTA 6 Telefon Mesajları: Yanda Panel / Balonların Üstünde"; panelin yazısı altyazı boyutuyla (Mac ile aynı).
              phonePanel = {
                  com.couchsubs.mobile.core.PhonePanelOptions(settings.phoneMessagesPanel,
-@@ -1981,6 +2127,27 @@ class TranslationService : Service() {
+@@ -1981,6 +2153,27 @@ class TranslationService : Service() {
  
      /** Düğmeye basıldı: sıradaki PS5 karesi tam okunsun. */
      private val screenRequested = AtomicBoolean(false)
@@ -8407,7 +8503,7 @@ index cea268f9..cb40b45d 100644
      private val screenWork = Executors.newSingleThreadExecutor { Thread(it, "CouchSubs screen").apply { isDaemon = true } }
      private val screenExpiry = Executors.newSingleThreadScheduledExecutor { Thread(it, "CouchSubs screen expiry").apply { isDaemon = true } }
      /** Her istek ve kaldırma bir üst numara alır; eski işin sonuçları yok sayılır. */
-@@ -2199,7 +2366,7 @@ class TranslationService : Service() {
+@@ -2199,7 +2392,7 @@ class TranslationService : Service() {
                  val echo = com.couchsubs.mobile.core.SubtitleEcho.shared
                  val reading = echo.filter(read, geometry = echo.hasRecent)
                  // Yapay zekâda ekranın bütün yazıları tek istekte gider (bkz. AiTranslator.translateAll).
@@ -8416,7 +8512,7 @@ index cea268f9..cb40b45d 100644
                  // Yazıların içindeki kumanda simgeleri okunan kareden kesilir (ButtonIcons). Çeviriler özgün yazının
                  // stilinde kendi yerlerine çizilir; GTA 6 telefonunun yazıları yanında mesaj kartında (ScreenPhoneCard).
                  val phone = com.couchsubs.mobile.core.ScreenPhoneCard.phone(
-@@ -2258,6 +2425,8 @@ class TranslationService : Service() {
+@@ -2258,6 +2451,8 @@ class TranslationService : Service() {
              val current = pipeline ?: return
              // Bekleme ayarları çeviri sürerken de değişebilir (Ayarlar'daki kaydırıcılar); her karede güncel değer uygulanır.
              current.applyWaits(settings.misreadWaitMs, settings.partialWaitMs)
@@ -8425,7 +8521,7 @@ index cea268f9..cb40b45d 100644
              val maxReuse = if (settings.fastSubtitleDetection) FAST_MAX_REUSE else DEFAULT_MAX_REUSE
              val reused = pixels.signature == lastSignature && reusedReads < maxReuse
              reusedReads = if (reused) reusedReads + 1 else 0
-@@ -2319,8 +2488,10 @@ class TranslationService : Service() {
+@@ -2319,8 +2514,10 @@ class TranslationService : Service() {
  
      private fun onlineEngine(free: TextTranslator): com.couchsubs.mobile.translation.SentenceTranslator<*>? {
          // Çevrimiçi motorlar yalnız İngilizce oyunları çevirir; diğer oyun dilleri ücretsiz çeviriyle (Mac/iPhone ile aynı).
@@ -8437,7 +8533,7 @@ index cea268f9..cb40b45d 100644
          if (engine == EngineChoice.LOCAL) {
              // Yerel model: anahtar isteğe bağlıdır; adres ya da model geçersizse ücretsiz çeviri kullanılır.
              val server = settings.localAiServer ?: return null
-@@ -2332,8 +2503,14 @@ class TranslationService : Service() {
+@@ -2332,8 +2529,14 @@ class TranslationService : Service() {
          val key = settings.apiKey(engine)?.takeIf { it.isNotBlank() } ?: return null
          return when (engine) {
              EngineChoice.FREE -> null
@@ -8454,7 +8550,7 @@ index cea268f9..cb40b45d 100644
              else -> {
                  val provider = when (engine) {
                      EngineChoice.GEMINI -> AiProvider.GEMINI
-@@ -2536,7 +2713,10 @@ class TranslationService : Service() {
+@@ -2536,7 +2739,10 @@ class TranslationService : Service() {
          sessionClaim.release(this) {
              Services.onLocalPacksChanged = null
              PlayedGame.stop()
@@ -8465,7 +8561,7 @@ index cea268f9..cb40b45d 100644
          packs = null
          styleListener?.let(settings::removeListener)
          styleListener = null
-@@ -2579,6 +2759,7 @@ class TranslationService : Service() {
+@@ -2579,6 +2785,7 @@ class TranslationService : Service() {
      }
  
      override fun onDestroy() {
@@ -10359,7 +10455,7 @@ index d5c226cc..8c8c3af2 100644
          }
          Text(stringResource(R.string.second_screen_caption), style = Tokens.Type.caption, color = Tokens.Color.secondary)
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
-index 2d56cd8b..78df8094 100644
+index 2d56cd8b..474aab0f 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/SettingsPages.kt
 @@ -8,14 +8,15 @@ import androidx.compose.animation.AnimatedVisibility
@@ -10823,15 +10919,20 @@ index 2d56cd8b..78df8094 100644
      // Alanları Sıfırla: okuma alanı Alt hazır seçimine döner (Mac ve iPhone ile aynı).
      SecondaryButton(stringResource(R.string.set_reset_areas)) {
          settings.selectAreaPreset(com.couchsubs.mobile.core.AreaPreset.BOTTOM)
-@@ -521,7 +579,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -521,7 +579,11 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      }
      var screenText by remember { mutableStateOf(settings.screenTextChoice) }
      var buttonPrompts by remember { mutableStateOf(settings.translatesButtonPrompts) }
 -    var phone by remember { mutableStateOf(settings.gamePhoneChoice) }
++    StSmartTiles(settings) {
++        screenText = settings.screenTextChoice
++        buttonPrompts = settings.translatesButtonPrompts
++        resets++
++    }
      // Alan bu sayfada (ya da oyun profiliyle) değişince not da yenilenir; Tam ekran'dan çıkılınca eski not kalıyordu.
      var fullScreen by remember(resets) { mutableStateOf(settings.areaPreset == com.couchsubs.mobile.core.AreaPreset.FULL) }
      DisposableEffect(settings) {
-@@ -531,7 +588,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -531,7 +593,6 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          // Ekran yazıları: yedi eski anahtarın yerine tek seçim. Eski değerler uymuyorsa Özel görünür, seçilemez, dokunulmaz.
          SettingUnit(stringResource(R.string.ss_screen_text)) {
@@ -10839,11 +10940,11 @@ index 2d56cd8b..78df8094 100644
              val choices = ScreenTextChoice.SELECTABLE
              Segmented(listOf(stringResource(R.string.ss_off), stringResource(R.string.ss_objectives), stringResource(R.string.ss_all)),
                  choices.indexOf(screenText)) { index ->
-@@ -553,38 +609,27 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
+@@ -553,38 +614,27 @@ private fun ReadingPage(onOpen: (SettingsPageId) -> Unit) {
                      buttonPrompts = settings.translatesButtonPrompts
                  }
              }
-+            var sticky by remember { mutableStateOf(settings.stickyScreenText) }
++            var sticky by remember(resets) { mutableStateOf(settings.stickyScreenText) }
 +            SwitchRow("Yazı durdukça çeviri kalsın", "Menü ve görev yazıları: kamera dönse de çeviri silinmez, asıl yazı kalkınca silinir.",
 +                sticky) { sticky = it; settings.stickyScreenText = it }
 +            if (sticky && screenText == ScreenTextChoice.OFF) Caption("Çalışması için yukarıdan ekran yazılarını aç.", Tokens.Color.accentText)
@@ -10886,7 +10987,7 @@ index 2d56cd8b..78df8094 100644
  
  private fun color(hex: String?): Color? = SubtitlePalette.rgb(hex)?.let { Color(it.first.toFloat(), it.second.toFloat(), it.third.toFloat()) }
  
-@@ -601,23 +646,24 @@ private class LookState(val settings: AppSettings) {
+@@ -601,23 +651,24 @@ private class LookState(val settings: AppSettings) {
  
  /** TV önizlemesi: oyun sahnesi üstünde altyazı kutuları, ayarların renk ve boyuyla (Mac SubtitlePreviewBox gibi). */
  @Composable
@@ -10914,7 +11015,7 @@ index 2d56cd8b..78df8094 100644
          shown.forEachIndexed { index, (who, line) ->
              // Zemin TV'deki gibi (OverlayCover.boxOpacity; Mac ve iPhone önizlemesi aynı): "Örtsün"de en alttaki (en yeni)
              // satır her koyulukta tam opak, önceki satırlar koyuluğun %83'ü. Eskiden hepsi koyulukla çiziliyordu.
-@@ -635,30 +681,64 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
+@@ -635,30 +686,64 @@ private fun SubtitlePreview(lines: Int, version: Int = 0) {
                  fontWeight = if (style.bold) FontWeight.Bold else FontWeight.SemiBold,
                  shadow = if (style.background == 0) Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 3f) else null),
                  textAlign = TextAlign.Center,
@@ -10996,7 +11097,7 @@ index 2d56cd8b..78df8094 100644
              }
          }
      }
-@@ -666,7 +746,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
+@@ -666,7 +751,7 @@ private fun SwatchRow(swatches: List<SubtitlePalette.Swatch>, selected: String?,
  
  /** Renk adının ekrandaki karşılığı (Mac kataloğundaki İngilizce adlar). */
  @Composable
@@ -11005,7 +11106,7 @@ index 2d56cd8b..78df8094 100644
      "Black" -> R.string.set_color_black
      "Navy" -> R.string.set_color_navy
      "Dark Gray" -> R.string.set_color_dark_gray
-@@ -691,7 +771,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
+@@ -691,7 +776,9 @@ private fun swatchName(name: String): String = stringResource(when (name) {
  @Composable
  private fun CharacterColors(chosen: Map<String, String>, pick: (String, String) -> Unit) {
      val known = SpeakerColors.session.known
@@ -11016,7 +11117,7 @@ index 2d56cd8b..78df8094 100644
      keys.forEach { key ->
          val current = chosen[key] ?: known.firstOrNull { it.first == key }?.second
          Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
-@@ -700,57 +782,50 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
+@@ -700,57 +787,50 @@ private fun CharacterColors(chosen: Map<String, String>, pick: (String, String)
              SwatchRow(SubtitlePalette.names, current?.uppercase(), size = 24) { swatch -> swatch.hex?.let { pick(key, it) } }
          }
      }
@@ -11090,7 +11191,7 @@ index 2d56cd8b..78df8094 100644
                  else -> if (engine == EngineChoice.CLAUDE || engine == EngineChoice.DEEPSEEK || engine == EngineChoice.LOCAL) engine else EngineChoice.OPENAI
              })
          }
-@@ -761,45 +836,41 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -761,45 +841,41 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
              choose(when (it) { 1 -> EngineChoice.CLAUDE; 2 -> EngineChoice.DEEPSEEK; 3 -> EngineChoice.LOCAL; else -> EngineChoice.OPENAI })
          }
          if (engine == EngineChoice.OPENAI || engine == EngineChoice.CLAUDE || engine == EngineChoice.DEEPSEEK) Caption(stringResource(R.string.ss_other_engine_note))
@@ -11151,7 +11252,7 @@ index 2d56cd8b..78df8094 100644
                      // Anahtardaki görünmez karakterler (araya giren boşluk, satır sonu, bölünmez boşluk…) her yerden silinir.
                      val typed = DeepLKey.clean(key)
                      checking = true
-@@ -830,14 +901,12 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -830,14 +906,12 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
                          if (KeyCheck.accepted(state) && !stored) Backend.breadcrumb("API anahtarı gizli depoya kaydedilemedi: $logName")
                          checking = false
                          if (stored) {
@@ -11168,7 +11269,7 @@ index 2d56cd8b..78df8094 100644
                              if (KeyCheck.accepted(state)) keyNotStored = true else keyRejected = true
                          }
                      }
-@@ -845,26 +914,17 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
+@@ -845,26 +919,17 @@ private fun EngineTile(settings: AppSettings, onEngine: (EngineChoice) -> Unit =
                  AnimatedNote(when {
                      keyNotStored -> stringResource(R.string.settings_key_not_stored)
                      keyRejected -> deepLRejection?.let { deepLUsageText(it) }
@@ -11196,7 +11297,7 @@ index 2d56cd8b..78df8094 100644
  /**
   * Kaydedilen yapay zekâ anahtarının denemesi hatayla bittiyse anahtarın altındaki notun metni: anahtar yine kaydedilir
   * (kota geçici olabilir) ama kullanıcı sorunu çeviri başlamadan görür (X @rithimfall: yeni Gemini anahtarı 429 aldı,
-@@ -901,7 +961,7 @@ private fun ObsAddress() {
+@@ -901,7 +966,7 @@ private fun ObsAddress() {
          }
          Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.gap)) {
              SecondaryButton(stringResource(if (addressCopied) R.string.history_copied else R.string.history_copy), Modifier.weight(1f)) {
@@ -11205,7 +11306,7 @@ index 2d56cd8b..78df8094 100644
                  addressCopied = true
              }
              SecondaryButton(stringResource(R.string.share), Modifier.weight(1f)) {
-@@ -931,7 +991,6 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -931,7 +996,6 @@ private fun DevicesPage(actions: SettingsActions) {
          if (settings.xbox) RowItem("Xbox", settings.xboxConsole?.name ?: stringResource(R.string.profile_not_paired), onClick = actions.onPairing)
          else {
              RowItem(stringResource(R.string.settings_ps5), settings.console?.name ?: stringResource(R.string.profile_not_paired), onClick = actions.onPairing)
@@ -11213,7 +11314,7 @@ index 2d56cd8b..78df8094 100644
              RowItem(stringResource(R.string.profile_psn),
                  stringResource(if (settings.accountId != null) R.string.profile_psn_linked_short else R.string.profile_psn_missing), onClick = actions.onPsn)
          }
-@@ -944,6 +1003,38 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -944,6 +1008,38 @@ private fun DevicesPage(actions: SettingsActions) {
      }
      XboxSignOutRow()
      PsnSignOutRow()
@@ -11252,7 +11353,7 @@ index 2d56cd8b..78df8094 100644
      // İkinci hesabın PS5 giriş şifresi: yalnız 4 hane gizli depoya (Keystore) yazılır; silinince kaldırılır.
      if (!settings.xbox) {
          var passcode by remember { mutableStateOf(settings.loginPasscode ?: "") }
-@@ -962,6 +1053,17 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -962,6 +1058,17 @@ private fun DevicesPage(actions: SettingsActions) {
          }
      }
      TvCard(actions)
@@ -11270,7 +11371,7 @@ index 2d56cd8b..78df8094 100644
      Tile(Modifier.fillMaxWidth()) {
          SectionTitle(stringResource(R.string.ss_obs))
          Caption(stringResource(R.string.ss_obs_note))
-@@ -970,41 +1072,9 @@ private fun DevicesPage(actions: SettingsActions) {
+@@ -970,41 +1077,9 @@ private fun DevicesPage(actions: SettingsActions) {
      SecondScreenTile()
  }
  
@@ -11313,7 +11414,7 @@ index 2d56cd8b..78df8094 100644
   */
  @Composable
  private fun TvCard(actions: SettingsActions) {
-@@ -1052,11 +1122,10 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1052,11 +1127,10 @@ private fun TvCard(actions: SettingsActions) {
              }
          }
          LaunchedEffect(sent) { if (sent) { kotlinx.coroutines.delay(1500); sent = false } }
@@ -11328,7 +11429,7 @@ index 2d56cd8b..78df8094 100644
                  // Çeviri sürmüyorsa bekleme sunucusu açılır, TV uygulaması bağlanınca altyazı gider (iPhone ile aynı).
                  val waiting = TranslationService.connectedTvs() == 0
                  testNote = if (!TranslationService.testSubtitle(context, context.getString(R.string.test_subtitle_text)))
-@@ -1069,9 +1138,9 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1069,9 +1143,9 @@ private fun TvCard(actions: SettingsActions) {
              // TV yoksa "TV'yi Bağla", eşli ama TV uygulaması bağlı değilse "TV'de CouchSubs'ı Aç" (eşleşme onayı açılır,
              // bağlanana dek düğme yükleniyor), bağlıyken eşleştirme düğmesi yok (önceden eşli ve bağlı TV'de de "TV'yi
              // Eşleştir" duruyordu; Mac, Windows ve iPhone ile aynı).
@@ -11340,7 +11441,7 @@ index 2d56cd8b..78df8094 100644
                  enabled = !openingApp, busy = openingApp,
              ) { whenReachable {
                  openFailed = false
-@@ -1080,11 +1149,9 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1080,11 +1154,9 @@ private fun TvCard(actions: SettingsActions) {
                  if (!pairingOpened) openFailed = true
              } }
          }
@@ -11355,7 +11456,7 @@ index 2d56cd8b..78df8094 100644
              if (live.connectedTvs > 0) {
                  openingApp = false
                  justConnected = true
-@@ -1106,17 +1173,7 @@ private fun TvCard(actions: SettingsActions) {
+@@ -1106,17 +1178,7 @@ private fun TvCard(actions: SettingsActions) {
              Text(stringResource(R.string.settings_pair_tv_note), style = Tokens.Type.caption, color = Tokens.Color.secondary)
          if (settings.tvPlacement == SubtitlePlacement.FIXED)
              Caption(stringResource(R.string.settings_placement_fixed_note))
@@ -11374,7 +11475,7 @@ index 2d56cd8b..78df8094 100644
      }
  }
  
-@@ -1137,6 +1194,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1137,6 +1199,11 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
      var showAbout by remember { mutableStateOf(false) }
      var sendingLog by remember { mutableStateOf(false) }
      var confirmSetupAgain by remember { mutableStateOf(false) }
@@ -11386,7 +11487,7 @@ index 2d56cd8b..78df8094 100644
      Tile(Modifier.fillMaxWidth()) {
          SettingUnit(stringResource(R.string.ss_theme), stringResource(R.string.ss_theme_note)) {
              val options = listOf(AppAppearance.DARK, AppAppearance.LIGHT, AppAppearance.SYSTEM)
-@@ -1146,23 +1208,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1146,23 +1213,15 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              }
          }
      }
@@ -11412,7 +11513,7 @@ index 2d56cd8b..78df8094 100644
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_notifications))
          // İzin yokken bildirim gelmez: anahtarlar açık görünmez, açılınca izin istenir (iPhone ile aynı).
-@@ -1175,8 +1229,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1175,8 +1234,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              notifyDisconnect = it; settings.notifyDisconnect = it
              if (it) notifications.request()
          }
@@ -11429,7 +11530,7 @@ index 2d56cd8b..78df8094 100644
      // Gizlilik: ortak havuz ve kullanım verisi (eski Oyun Paketleri sayfasındaydı).
      Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
          SectionTitle(stringResource(R.string.ss_privacy))
-@@ -1199,9 +1261,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
+@@ -1199,9 +1266,16 @@ private fun AppPage(onOpen: (SettingsPageId) -> Unit, actions: SettingsActions)
              open(context, context.getString(R.string.url_help))
          }
          SettingsLinkRow(stringResource(R.string.settings_about), stringResource(R.string.ss_about_note), BuildConfig.VERSION_NAME) { showAbout = true }
@@ -11447,7 +11548,7 @@ index 2d56cd8b..78df8094 100644
          SecondaryButton(stringResource(R.string.log_send), Modifier.fillMaxWidth()) { sendingLog = true }
          Caption(stringResource(R.string.ss_log_send_note))
      }
-@@ -1274,14 +1343,27 @@ private fun AdvancedPage() {
+@@ -1274,14 +1348,27 @@ private fun AdvancedPage() {
              }
          }
      }
@@ -11480,7 +11581,7 @@ index 2d56cd8b..78df8094 100644
              Segmented(listOf(stringResource(R.string.settings_display_mode_auto), stringResource(R.string.settings_display_mode_in_app),
                  stringResource(R.string.settings_display_mode_overlay)), displayMode.ordinal) {
                  displayMode = TvDisplayMode.entries[it]
-@@ -1289,7 +1371,7 @@ private fun AdvancedPage() {
+@@ -1289,7 +1376,7 @@ private fun AdvancedPage() {
              }
          }
          // Katmanda TV resmi büyütüyor mu (Mac, Windows ve iPhone ile aynı): bilinince örtü İngilizce satır boyunda kalır.
@@ -11856,10 +11957,10 @@ index 00000000..1c9e9500
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 00000000..e9237b74
+index 00000000..5cf10501
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,868 @@
+@@ -0,0 +1,876 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -12088,8 +12189,16 @@ index 00000000..e9237b74
 +        "mediagallery", "playstationstore", "playstationplus", "sharefactory", "webbrowser", "ps5", "ps4",
 +    )
 +
++    fun autoAddOn(context: Context) = store(context).getBoolean("autoAdd", false)
++
++    fun setAutoAdd(context: Context, on: Boolean) {
++        store(context).edit().putBoolean("autoAdd", on).apply()
++        if (on) sync(context, PlayedGame.sense.current?.name)
++    }
++
 +    /** PS5 yeni bir oyun bildirince kalibrasyonu adıyla kendiliğinden eklenir. */
 +    private fun autoAdd(context: Context, name: String?) {
++        if (!autoAddOn(context)) return
 +        if (PlayedGame.sense.source != com.couchsubs.mobile.core.GameSense.Source.CONSOLE) return
 +        val title = name?.trim()?.take(60) ?: return
 +        val key = gameKey(title)
@@ -12413,7 +12522,7 @@ index 00000000..e9237b74
 +        }
 +        Field(name, { name = it }, "Oyunun adı (PS5'te göründüğü gibi)")
 +        SecondaryButton("Oyun ekle", Modifier.fillMaxWidth(), enabled = name.isNotBlank()) { add(name) }
-+        Text("PS5'te açtığınız yeni oyun kendiliğinden eklenir. Eklenen oyun açılınca kendi kalibrasyonu kendiliğinden devreye girer; kapanınca genel ayarlar döner.",
++        Text("Okuma sayfasındaki anahtar açıksa yeni oyun kendiliğinden eklenir. Eklenen oyun açılınca kendi kalibrasyonu kendiliğinden devreye girer; kapanınca genel ayarlar döner.",
 +            style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +    }
 +}
@@ -13674,6 +13783,92 @@ index 00000000..ff3d389c
 +            if (selected) Box(Modifier.size(28.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
 +                Icon(Icons.Filled.Check, "Seçili", tint = if (index == 5 || index == 9 || index == 11 || index == 12) Color.Black else Color.White, modifier = Modifier.size(18.dp))
 +            }
++        }
++    }
++}
+diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSmartUi.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSmartUi.kt
+new file mode 100644
+index 00000000..b4727ccb
+--- /dev/null
++++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StSmartUi.kt
+@@ -0,0 +1,80 @@
++// SPDX-License-Identifier: AGPL-3.0-only
++// ST STUDIO: Okuma sayfasındaki "Akıllı mod" ve "Yeni oyunları kalibrasyona ekle" anahtarları.
++package com.couchsubs.mobile.ui
++
++import android.content.Context
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import com.couchsubs.mobile.core.AreaPreset
++import com.couchsubs.mobile.core.ScreenTextChoice
++import com.couchsubs.mobile.settings.AppSettings
++
++object StSmart {
++    private fun store(context: Context) = context.getSharedPreferences("st_smart", Context.MODE_PRIVATE)
++
++    fun isOn(context: Context) = store(context).getBoolean("on", false)
++
++    /** Açarken eski ayarlar saklanır, kapatınca geri gelir. */
++    fun set(context: Context, s: AppSettings, on: Boolean) {
++        val p = store(context)
++        if (on == isOn(context)) return
++        if (on) {
++            p.edit()
++                .putBoolean("autoScreen", s.autoScreenText).putBoolean("presets", s.gameAreaPresets)
++                .putBoolean("mission", s.screenTextMission).putBoolean("help", s.screenTextHelp)
++                .putBoolean("menus", s.screenTextMenus).putBoolean("other", s.screenTextOther)
++                .putBoolean("sticky", s.stickyScreenText).putString("preset", s.areaPreset.name)
++                .putBoolean("on", true).apply()
++            s.setScreenTextChoice(ScreenTextChoice.ALL)
++            s.stickyScreenText = true
++            // Tam ekran alanında ekran yazısı araması çalışmaz.
++            if (s.areaPreset == AreaPreset.FULL) s.selectAreaPreset(AreaPreset.BOTTOM)
++        } else {
++            s.autoScreenText = p.getBoolean("autoScreen", false)
++            s.gameAreaPresets = p.getBoolean("presets", false)
++            s.screenTextMission = p.getBoolean("mission", true)
++            s.screenTextHelp = p.getBoolean("help", true)
++            s.screenTextMenus = p.getBoolean("menus", false)
++            s.screenTextOther = p.getBoolean("other", false)
++            s.stickyScreenText = p.getBoolean("sticky", false)
++            if (p.getString("preset", null) == AreaPreset.FULL.name) s.selectAreaPreset(AreaPreset.FULL)
++            p.edit().putBoolean("on", false).apply()
++        }
++    }
++}
++
++@Composable
++internal fun StSmartTiles(settings: AppSettings, changed: () -> Unit) {
++    val context = LocalContext.current
++    var on by remember { mutableStateOf(StSmart.isOn(context)) }
++    var autoAdd by remember { mutableStateOf(StProfiles.autoAddOn(context)) }
++    var note by remember { mutableStateOf<String?>(null) }
++    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++        SwitchRow("Akıllı mod", "Menüleri bulup çevirir, üst köşelerde görev nöbeti tutar, menü açılınca hemen okur. " +
++            "Telefon ısınınca nöbet durur.", on) { value ->
++            // Kalibrasyon açıkken genel ayarlar geçicidir; yedek yanlış alınmasın.
++            if (context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE).getString("active", null) != null) {
++                note = "Bir oyunun kalibrasyonu açık. Oyun ya da çeviri kapanınca deneyin."
++            } else {
++                StSmart.set(context, settings, value)
++                on = value
++                note = null
++                changed()
++            }
++        }
++        note?.let { Text(it, style = Tokens.Type.caption, color = Tokens.Color.warning) }
++    }
++    Tile(Modifier.fillMaxWidth()) {
++        SwitchRow("Yeni oyunları kalibrasyona ekle", "Kapalıyken yeni oyunlarda genel ayarlar çalışır.", autoAdd) {
++            autoAdd = it
++            StProfiles.setAutoAdd(context, it)
 +        }
 +    }
 +}
