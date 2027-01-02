@@ -7665,7 +7665,7 @@ index 00000000..24de634e
 +    }
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
-index cea268f9..6486bd33 100644
+index cea268f9..b0850745 100644
 --- a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/service/TranslationService.kt
 @@ -85,6 +85,7 @@ class TranslationService : Service() {
@@ -7676,6 +7676,15 @@ index cea268f9..6486bd33 100644
          /** Değişmeyen bölgenin son okuması kaç kare yeniden kullanılır (Mac/iPhone/Windows ReadScheduler ile aynı). */
          private const val DEFAULT_MAX_REUSE = 20
          private const val FAST_MAX_REUSE = 2
+@@ -92,7 +93,7 @@ class TranslationService : Service() {
+         private const val NOTIFICATION_ID = 1
+         private const val ACTION_STOP = "com.couchsubs.mobile.STOP"
+         /** PS5'e çalışan oyunun sorulma aralığı (ortak havuz). */
+-        private const val GAME_PROBE_MS = 2 * 60 * 1000L
++        private const val GAME_PROBE_MS = 20 * 1000L
+         /** TV bağlantısı koptuktan sonra en çok bu kadar "yeniden bağlanılıyor" gösterilir (Mac/iPhone/Windows ile aynı). */
+         const val TV_RECONNECT_MS = 60_000L
+         /** Çeviri başlayınca TV uygulaması bu sürede bağlanmazsa ne yapılacağı gösterilir (iPhone `tvWaitLimit` ile aynı). */
 @@ -310,7 +311,7 @@ class TranslationService : Service() {
              val text = pendingTest ?: return
              pendingTest = null
@@ -7954,6 +7963,24 @@ index cea268f9..6486bd33 100644
                  pipeline?.lightInkGame = playsGta6
                  refreshPresetAreas()
                  resetScreenText()
+@@ -1429,7 +1543,7 @@ class TranslationService : Service() {
+                 xbox = xboxConsole != null)
+             // Oyun iki dakikada tanınmazsa kart açılır (ayar ve ortak havuz açıksa, oturumda bir kez).
+             background.scheduleWithFixedDelay({ PlayedGame.checkAsk(System.currentTimeMillis()) }, 15, 15, TimeUnit.SECONDS)
+-            // Bağlıyken iki dakikada bir PS5'e çalışan oyun sorulur (Xbox'ta bu soru yok; oyun paketten tanınır).
++            // Açılan oyun hemen tanınsın: bağlıyken 20 saniyede bir PS5'e çalışan oyun sorulur (Xbox'ta bu soru yok; oyun paketten tanınır).
+             if (xboxConsole == null) background.scheduleWithFixedDelay({
+                 try {
+                     // Her yoklamada güncel kayıt kullanılır (oturum PS5'i yeni adreste bulmuş olabilir); yanıt yoksa PS5 ağda
+@@ -1441,7 +1555,7 @@ class TranslationService : Service() {
+                 } catch (error: Exception) {
+                     Log.w(TAG, "running game", error)
+                 }
+-            }, GAME_PROBE_MS / 4, GAME_PROBE_MS, TimeUnit.MILLISECONDS)
++            }, 5_000L, GAME_PROBE_MS, TimeUnit.MILLISECONDS)
+         } else {
+             // Klipte oyun seçimi geçmez: önceki oturumun seçimi paket aramasını sınırlamasın.
+             PlayedGame.packs = null
 @@ -1456,7 +1570,11 @@ class TranslationService : Service() {
                  ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, Services.xboxOpenSession, it, onFrame, stateOf, ::describeXbox,
                      playAudio = settings.xboxAudioOnDevice) }
@@ -11485,10 +11512,10 @@ index 00000000..1c9e9500
 +}
 diff --git a/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
 new file mode 100644
-index 00000000..200147dd
+index 00000000..b64c5c62
 --- /dev/null
 +++ b/couchsubs-android/app/src/main/java/com/couchsubs/mobile/ui/StGameProfiles.kt
-@@ -0,0 +1,743 @@
+@@ -0,0 +1,861 @@
 +// SPDX-License-Identifier: AGPL-3.0-only
 +// ST STUDIO: Ayarlar › Oyun Kalibrasyonu. Her oyunun kendi sayfası ve kayıtlı ayarları vardır.
 +package com.couchsubs.mobile.ui
@@ -11581,6 +11608,8 @@ index 00000000..200147dd
 +    fun add(context: Context, title: String): StCustomGame? {
 +        val name = title.trim().take(60)
 +        if (gameKey(name).isEmpty()) return null
++        // Elle eklenen oyun yeniden kendiliğinden de tanınabilir.
++        unblock(context, name)
 +        custom(context).firstOrNull { gameKey(it.title) == gameKey(name) }?.let { return it }
 +        val game = StCustomGame("C${System.currentTimeMillis()}", name)
 +        saveCustom(context, custom(context) + game)
@@ -11588,15 +11617,15 @@ index 00000000..200147dd
 +        return game
 +    }
 +
-+    /** Yalnız bu oyunun kayıtları silinir. */
++    /** Yalnız bu oyunun kayıtları silinir; 24 saat geri getirilebilir. */
 +    @Synchronized
 +    fun remove(context: Context, id: String) {
-+        if (custom(context).none { it.id == id }) return
++        val game = custom(context).firstOrNull { it.id == id } ?: return
 +        if (store(context).getString("active", null) == id) restore(context)
++        trash(context, id, game.title)
 +        saveCustom(context, custom(context).filter { it.id != id })
-+        val edit: android.content.SharedPreferences.Editor = store(context).edit()
-+        store(context).all.keys.filter { it.startsWith("$id.") }.forEach { key: String -> edit.remove(key) }
-+        edit.apply()
++        // Silinen oyun açılınca kendiliğinden yeniden eklenmez.
++        saveBlocked(context, blocked(context) + gameKey(game.title))
 +        sync(context, PlayedGame.sense.current?.name)
 +    }
 +
@@ -11607,18 +11636,124 @@ index 00000000..200147dd
 +    fun removeBuiltIn(context: Context, game: StGame) {
 +        if (game == StGame.GTA6) return
 +        if (store(context).getString("active", null) == game.name) restore(context)
-+        val edit: android.content.SharedPreferences.Editor = store(context).edit()
-+        store(context).all.keys.filter { it.startsWith("${game.name}.") }.forEach { key: String -> edit.remove(key) }
-+        edit.putBoolean("${game.name}.deleted", true).apply()
++        trash(context, game.name, builtInTitle(game))
++        store(context).edit().putBoolean("${game.name}.deleted", true)
++            .putLong("${game.name}.deletedAt", System.currentTimeMillis()).apply()
 +        sync(context, PlayedGame.sense.current?.name)
 +    }
 +
-+    /** Silinen hazır oyunlar ilk ayarlarıyla geri gelir. */
-+    fun restoreBuiltIns(context: Context) {
++    private const val TRASH_MS = 24L * 60 * 60 * 1000
++
++    fun builtInTitle(game: StGame) = when (game) {
++        StGame.GTA6 -> "GTA 6"
++        StGame.RDR2 -> "Red Dead Redemption 2"
++        StGame.PHANTOM -> "Phantom Blade Zero"
++    }
++
++    private fun trashList(context: Context): List<org.json.JSONObject> = runCatching {
++        val list = org.json.JSONArray(store(context).getString("trash", "[]"))
++        (0 until list.length()).map { list.getJSONObject(it) }
++    }.getOrDefault(emptyList())
++
++    private fun saveTrash(context: Context, entries: List<org.json.JSONObject>) {
++        val list = org.json.JSONArray()
++        entries.forEach { list.put(it) }
++        store(context).edit().putString("trash", list.toString()).commit()
++    }
++
++    /** Oyunun ayarları silinenler listesine taşınır. */
++    private fun trash(context: Context, id: String, title: String) {
++        val saved = org.json.JSONObject()
 +        val edit: android.content.SharedPreferences.Editor = store(context).edit()
-+        StGame.entries.forEach { edit.remove("${it.name}.deleted") }
-+        edit.apply()
++        val all: Map<String, Any?> = store(context).all
++        all.forEach { entry ->
++            if (entry.key.startsWith("$id.") && entry.key != "$id.deleted" && entry.key != "$id.deletedAt") {
++                saved.put(entry.key, entry.value)
++                edit.remove(entry.key)
++            }
++        }
++        edit.commit()
++        val item = org.json.JSONObject().put("id", id).put("title", title)
++            .put("time", System.currentTimeMillis()).put("prefs", saved)
++        saveTrash(context, trashList(context).filter { it.getString("id") != id } + item)
++    }
++
++    /** Silinen oyun: kimliği, adı ve kalan saati. */
++    data class Deleted(val id: String, val title: String, val hours: Int)
++
++    /** Son 24 saatte silinenler; süresi dolanlar kalıcı olarak atılır. */
++    @Synchronized
++    fun recentlyDeleted(context: Context): List<Deleted> {
++        // Önceki sürümde silinen hazır oyunların süresi şimdi başlar.
++        StGame.entries.filter { deleted(context, it) && !store(context).contains("${it.name}.deletedAt") }.forEach {
++            trash(context, it.name, builtInTitle(it))
++            store(context).edit().putLong("${it.name}.deletedAt", System.currentTimeMillis()).commit()
++        }
++        val now = System.currentTimeMillis()
++        val all = trashList(context)
++        val live = all.filter { now - it.getLong("time") in 0 until TRASH_MS }
++        if (live.size != all.size) saveTrash(context, live)
++        return live.map {
++            val left = TRASH_MS - (now - it.getLong("time"))
++            Deleted(it.getString("id"), it.getString("title"), ((left + 3_599_999) / 3_600_000).toInt())
++        }
++    }
++
++    /** Silinen oyun kayıtlı ayarlarıyla geri gelir. */
++    @Synchronized
++    fun restoreDeleted(context: Context, id: String) {
++        if (recentlyDeleted(context).none { it.id == id }) return
++        val item = trashList(context).firstOrNull { it.getString("id") == id } ?: return
++        val title = item.getString("title")
++        val builtIn = StGame.entries.firstOrNull { it.name == id }
++        if (builtIn == null) {
++            // Aynı adla yeniden eklenmişse eski ayarlar onun yerini alır.
++            custom(context).filter { gameKey(it.title) == gameKey(title) }.forEach { remove(context, it.id) }
++            saveCustom(context, custom(context) + StCustomGame(id, title))
++            unblock(context, title)
++        }
++        val saved = item.getJSONObject("prefs")
++        val edit: android.content.SharedPreferences.Editor = store(context).edit()
++        val keys = saved.keys()
++        while (keys.hasNext()) {
++            val key: String = keys.next()
++            val value: Any = saved.get(key)
++            if (value is Boolean) edit.putBoolean(key, value)
++            else if (value is Int) edit.putInt(key, value)
++            else if (value is String) edit.putString(key, value)
++        }
++        if (builtIn != null) edit.remove("$id.deleted").remove("$id.deletedAt")
++        edit.commit()
++        saveTrash(context, trashList(context).filter { it.getString("id") != id })
 +        sync(context, PlayedGame.sense.current?.name)
++    }
++
++    private fun blocked(context: Context): Set<String> =
++        store(context).getString("noauto", "")!!.split(",").filter { it.isNotEmpty() }.toSet()
++
++    private fun saveBlocked(context: Context, names: Set<String>) {
++        store(context).edit().putString("noauto", names.joinToString(",")).apply()
++    }
++
++    private fun unblock(context: Context, title: String) = saveBlocked(context, blocked(context) - gameKey(title))
++
++    /** PS5'in çalışıyor diye bildirdiği ama oyun olmayan uygulamalar. */
++    private val apps = listOf(
++        "youtube", "netflix", "primevideo", "amazon", "disney", "spotify", "twitch", "crunchyroll", "appletv", "applemusic",
++        "plex", "hbomax", "paramount", "mubi", "exxen", "blutv", "tabii", "gain", "todtv", "beinconnect", "mediaplayer",
++        "mediagallery", "playstationstore", "playstationplus", "sharefactory", "webbrowser", "ps5", "ps4",
++    )
++
++    /** PS5 yeni bir oyun bildirince kalibrasyonu adıyla kendiliğinden eklenir. */
++    private fun autoAdd(context: Context, name: String?) {
++        if (PlayedGame.sense.source != com.couchsubs.mobile.core.GameSense.Source.CONSOLE) return
++        val title = name?.trim()?.take(60) ?: return
++        val key = gameKey(title)
++        if (key.length < 2 || apps.any { key == it || (it.length >= 6 && key.startsWith(it)) }) return
++        // GTA 6 kendi sayfasından elle başlatılır.
++        if (key == "gta6" || key == "gtavi" || key.startsWith("grandtheftautovi")) return
++        if (gameOf(title) != null || customFor(context, title) != null || key in blocked(context)) return
++        saveCustom(context, custom(context) + StCustomGame("C${System.currentTimeMillis()}", title))
 +    }
 +
 +    /** Genel ayar sayfalarından çıkınca açık kalibrasyon yeniden öne geçer. */
@@ -11644,6 +11779,7 @@ index 00000000..200147dd
 +    /** [session]: çeviri oturumu açık. Kapalıyken genel ayarlara dönülür. */
 +    @Synchronized
 +    fun sync(context: Context, name: String?, session: Boolean = LiveState.status.value.running) {
++        if (session) autoAdd(context, name)
 +        // Oynanan oyunun kendi kalibrasyonu varsa o açılır; elle başlatılan GTA 6 onu ezmez.
 +        val own = customFor(context, name)?.takeIf { store(context).getBoolean("${it.id}.enabled", true) }
 +        val detected = if (own != null) null else gameOf(name)?.takeIf {
@@ -11664,12 +11800,14 @@ index 00000000..200147dd
 +    CropRegion(top = 0.50, bottom = 0.98, left = 0.55, right = 0.99),
 +    CropRegion(top = 0.30, bottom = 0.88, left = 0.02, right = 0.30),
 +)
++/** Eklenen oyunlarda sol alan sol üstteki görev yazısını da kapsar. */
++private val customLeft = CropRegion(top = 0.03, bottom = 0.88, left = 0.02, right = 0.34)
 +private val gtaAreaNames = listOf("1 · Altyazı", "2 · Sağ alt", "3 · Sol")
 +
 +private fun gtaArea(p: SharedPreferences, id: String, index: Int): CropRegion = runCatching {
 +    val r = p.getString("$id.area$index", null)!!.split(",").map { it.toDouble() }
 +    CropRegion(r[0], r[1], r[2], r[3])
-+}.getOrDefault(gtaDefaults[index])
++}.getOrDefault(if (index == 2 && id.startsWith("C")) customLeft else gtaDefaults[index])
 +
 +private fun store(context: Context) = context.getSharedPreferences("st_profiles", Context.MODE_PRIVATE)
 +
@@ -11772,7 +11910,7 @@ index 00000000..200147dd
 +        }
 +            .map { ExtraArea("gta-$it", gtaAreaNames[it], gtaArea(p, id, it)) }
 +    }
-+    GtaMode.words = gta && p.getBoolean("$id.words", !custom)
++    GtaMode.words = gta && !custom && p.getBoolean("$id.words", true)
 +    GtaMode.smartSubtitle = false
 +    GtaMode.fullMenu = false
 +    GtaMode.on = gta
@@ -11873,7 +12011,7 @@ index 00000000..200147dd
 +    var games: List<StCustomGame> by remember { mutableStateOf(StProfiles.custom(context)) }
 +    var openId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 +    var name by remember { mutableStateOf("") }
-+    var restored by remember { mutableStateOf(false) }
++    var restored by remember { mutableStateOf(0) }
 +    val open: StCustomGame? = games.firstOrNull { it.id == openId }
 +    if (open != null) {
 +        androidx.activity.compose.BackHandler { openId = null }
@@ -11912,8 +12050,15 @@ index 00000000..200147dd
 +            val on = store(context).getBoolean("${game.id}.enabled", true)
 +            SettingsLinkRow(game.title, if (on) "Oyun açılınca" else "Kapalı") { openId = game.id }
 +        }
-+        if (!restored && StGame.entries.any { StProfiles.deleted(context, it) }) {
-+            GhostButton("Silinen hazır oyunları geri getir") { StProfiles.restoreBuiltIns(context); restored = true }
++        // Silinen oyun 24 saat boyunca geri getirilebilir.
++        androidx.compose.runtime.key(restored) {
++            StProfiles.recentlyDeleted(context).forEach { item ->
++                GhostButton("Geri getir: ${item.title} (${item.hours} saat kaldı)") {
++                    StProfiles.restoreDeleted(context, item.id)
++                    games = StProfiles.custom(context)
++                    restored++
++                }
++            }
 +        }
 +    }
 +    Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
@@ -11924,7 +12069,7 @@ index 00000000..200147dd
 +        }
 +        Field(name, { name = it }, "Oyunun adı (PS5'te göründüğü gibi)")
 +        SecondaryButton("Oyun ekle", Modifier.fillMaxWidth(), enabled = name.isNotBlank()) { add(name) }
-+        Text("Eklenen oyun açılınca kendi kalibrasyonu kendiliğinden devreye girer; kapanınca genel ayarlar döner.",
++        Text("PS5'te açtığınız yeni oyun kendiliğinden eklenir. Eklenen oyun açılınca kendi kalibrasyonu kendiliğinden devreye girer; kapanınca genel ayarlar döner.",
 +            style = Tokens.Type.caption, color = Tokens.Color.secondary)
 +    }
 +}
@@ -12110,8 +12255,8 @@ index 00000000..200147dd
 +            GtaSwitch(p, "$id.areaOn2", "Sol: görev listesi", "Menüde ve haritada soldaki liste.", ::changed)
 +            GtaSwitch(p, "$id.mapCard", "Haritadaki görev kartı", "Yalnız harita açıkken okunur. Sağ alt alanı da kullanır.", ::changed, initial = own == null)
 +        }
-+        Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
-+            GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed, initial = own == null)
++        if (own == null) Tile(Modifier.fillMaxWidth(), spacing = Tokens.Space.unit) {
++            GtaSwitch(p, "$id.words", "Sabit GTA sözlüğü", "Sık telefon ve harita yazıları anında, hep aynı çevrilir.", ::changed)
 +        }
 +        var picked by remember { mutableStateOf(p.getInt("$id.solo", -1).coerceAtLeast(0)) }
 +        var solo by remember { mutableStateOf(p.getInt("$id.solo", -1)) }
@@ -12224,7 +12369,7 @@ index 00000000..200147dd
 +                val label = own?.title ?: if (game == StGame.RDR2) "Red Dead Redemption 2" else "Phantom Blade Zero"
 +                Text("$label silinsin mi?")
 +            },
-+            text = { Text("Yalnız bu oyunun kalibrasyon ayarları silinir.") },
++            text = { Text("Yalnız bu oyunun kalibrasyon ayarları silinir. 24 saat içinde geri getirebilirsiniz.") },
 +            confirmButton = {
 +                androidx.compose.material3.TextButton({ confirm = false; onDelete() }) { Text("Sil", color = Tokens.Color.danger) }
 +            },
